@@ -8,10 +8,10 @@ import { Wordmark } from "@/components/brand";
 import { TrackedLink } from "@/components/tracked-link";
 
 const links = [
+  ["Home", "/"],
   ["How it works", "/#how-it-works"],
   ["Features", "/#pillars"],
-  ["For families", "/#families"],
-  ["Download", "/download"],
+  ["Downloads", "/download"],
   ["Support", "/support"],
   ["FAQ", "/faq"],
 ] as const;
@@ -21,15 +21,12 @@ export function SiteNav() {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const waitlistHref = pathname === "/" || pathname === "/waitlist" ? "#join" : "/waitlist";
 
   useEffect(() => {
     if (!open) return;
 
     function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !navRef.current?.contains(event.target)) {
-        setOpen(false);
-      }
+      if (event.target instanceof Node && !navRef.current?.contains(event.target)) setOpen(false);
     }
 
     function dismissOnEscape(event: KeyboardEvent) {
@@ -47,18 +44,6 @@ export function SiteNav() {
     };
   }, [open]);
 
-  const waitlistLink = (className: string) => (
-    <TrackedLink
-      className={`nav-waitlist ${className}`}
-      href={waitlistHref}
-      event="homepage_cta_clicked"
-      properties={{ destination: "waitlist", placement: "navigation" }}
-      onClick={() => setOpen(false)}
-    >
-      Join waitlist <ArrowRight aria-hidden="true" />
-    </TrackedLink>
-  );
-
   return (
     <header className="site-header">
       <nav
@@ -69,10 +54,16 @@ export function SiteNav() {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}
       >
-        <div className="nav-brand">
-          <Wordmark onClick={() => setOpen(false)} />
-        </div>
-        {waitlistLink("nav-waitlist-compact")}
+        <div className="nav-brand"><Wordmark onClick={() => setOpen(false)} /></div>
+        <TrackedLink
+          className="nav-action nav-action-primary nav-mobile-download"
+          href="/download"
+          event="homepage_cta_clicked"
+          properties={{ destination: "download", placement: "navigation" }}
+          onClick={() => setOpen(false)}
+        >
+          Get Bloom <ArrowRight aria-hidden="true" />
+        </TrackedLink>
         <button
           className="nav-toggle"
           type="button"
@@ -86,12 +77,44 @@ export function SiteNav() {
         </button>
         <div id="site-navigation-links" className={`nav-links${open ? " nav-links-open" : ""}`}>
           {links.map(([label, href], index) => (
-            <Link key={href} className={index >= 4 ? "nav-support-link" : undefined} href={href} onClick={() => setOpen(false)} aria-current={pathname === href ? "page" : undefined}>
+            <Link
+              key={href}
+              className={index >= 4 ? "nav-support-link" : undefined}
+              href={href}
+              onClick={() => setOpen(false)}
+              aria-current={pathname === href ? "page" : undefined}
+            >
               {label}
             </Link>
           ))}
+          <TrackedLink
+            className="nav-mobile-updates"
+            href="/waitlist#join"
+            event="homepage_cta_clicked"
+            properties={{ destination: "waitlist", placement: "navigation" }}
+            onClick={() => setOpen(false)}
+          >
+            Get launch updates <ArrowRight aria-hidden="true" />
+          </TrackedLink>
         </div>
-        {waitlistLink("nav-waitlist-wide")}
+        <div className="nav-actions">
+          <TrackedLink
+            className="nav-action nav-action-secondary"
+            href="/waitlist#join"
+            event="homepage_cta_clicked"
+            properties={{ destination: "waitlist", placement: "navigation" }}
+          >
+            Get updates
+          </TrackedLink>
+          <TrackedLink
+            className="nav-action nav-action-primary"
+            href="/download"
+            event="homepage_cta_clicked"
+            properties={{ destination: "download", placement: "navigation" }}
+          >
+            Get Bloom <ArrowRight aria-hidden="true" />
+          </TrackedLink>
+        </div>
       </nav>
     </header>
   );

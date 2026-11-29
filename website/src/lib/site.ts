@@ -10,26 +10,13 @@ function configuredOrigin() {
 
 export const site = {
   name: "Bloom",
-  description: "Build a more intentional relationship with screen time. Move, learn, read and get things done with Bloom.",
+  description: "Grow through exercise, education, reading and tasks. Make more intentional choices about screen time with Bloom.",
   origin: configuredOrigin(),
 };
 
 export const allowIndexing = Boolean(site.origin && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview");
 
 export const publishedCanonical = (path: string) => site.origin ? `${site.origin}${path}` : undefined;
-
-export const faqs = [
-  { q: "How does Bloom connect activities and screen time?", a: "Bloom brings exercise, study, reading and tasks into one place. When earned screen time is available on your device, you can connect selected activities with screen time credits. Your device’s permissions and platform support affect how distraction controls work." },
-  { q: "Do I have to earn every minute of screen time?", a: "No. Bloom has three approaches: earn screen time through activities, start a voluntary blocking session when you want focus, or set a recurring schedule where supported. Choose the approach that suits your routine." },
-  { q: "Which platforms can I download today?", a: "Bloom does not currently have a verified public production download link. Android and macOS releases are being prepared for a public launch. You can join the waitlist for any platform. Windows is planned, with no release date announced." },
-  { q: "How much does Bloom cost? Is there a free trial?", a: "Bloom is a paid product. Public pricing and subscription availability are not yet published, and there is no general free tier or public free trial. Selected beta testers may be offered complimentary access for testing, which does not promise a permanent free subscription." },
-  { q: "Can I use Bloom on my own?", a: "Yes. Personal use is designed to work without family or organization supervision. Family features are optional." },
-  { q: "How does the family experience work?", a: "Bloom supports separate family accounts and wallets with optional parent-child supervision. Supervision is intended to support cooperation and age-appropriate independence. Device and guardian features depend on the available build and permissions." },
-  { q: "When will Bloom be available on iPhone?", a: "There is no public release date yet. Select iPhone when you join the Bloom waitlist. Beta consideration is a separate, optional choice and is not guaranteed." },
-  { q: "What does beta participation mean?", a: "You can separately opt in to be considered for a selective iPhone beta. Registration does not guarantee an invitation. Selected testers may receive complimentary access during testing, subject to TestFlight availability and Apple’s requirements." },
-  { q: "How do I manage my account or request deletion?", a: "Use the account deletion page to sign in and submit a request securely. Your subscription, if any, must be canceled separately with the store or billing provider that manages it." },
-  { q: "Does Bloom track everything I do on my device?", a: "Bloom's app controls depend on operating-system permissions. The public site does not ask for information about children. Optional website analytics stay off until you consent." },
-] as const;
 
 export const platforms = ([
   { id: "android", name: "Android™", state: "preparing", label: "In preparation", detail: "A public Google Play listing has not been verified yet." },
@@ -47,3 +34,80 @@ export const platforms = ([
   integrityChecksumSha256: null as string | null,
   lastUpdated: null as string | null,
 }));
+
+const platformSummary = platforms.map(({ name, label }) => `${name}: ${label.toLowerCase()}`).join("; ");
+
+export const faqs = [
+  {
+    id: "what-is-bloom",
+    q: "What is Bloom?",
+    a: "Bloom is a personal growth and screen-time app built around Exercise, Education, Reading, and Tasks. You can use it on your own, and choose how screen time fits around the activities that matter to you.",
+  },
+  {
+    id: "earned-time",
+    q: "How does earned screen time work?",
+    a: "When rewards are enabled, eligible activities can add credits to your shared Bloom account balance after the server accepts them. A timed access window can continue counting down while a selected app is idle. Your app selections and blocking permissions remain specific to each device where the operating system requires it. Offline activity stays pending until accepted, and a cached balance cannot authorize spending.",
+  },
+  {
+    id: "personal-use",
+    q: "Can I use Bloom without family features?",
+    a: "Yes. Personal Mode works without a family or organization supervising your account. Family features are optional, and family members keep separate accounts and wallets.",
+  },
+  {
+    id: "device-availability",
+    q: "Will Bloom be available on my device?",
+    a: `Current release status: ${platformSummary}. Public download links will appear when a release has been verified. You can join the waitlist to get launch updates for your devices.`,
+  },
+  {
+    id: "exercise",
+    q: "What can I do in Exercise?",
+    a: "Exercise supports workout planning, sessions, recovery, and progression. Eligible sessions can earn credits if you enable rewards; recording an activity does not require rewards to be on.",
+  },
+  {
+    id: "study",
+    q: "How does Study work?",
+    a: "Education brings study plans, lessons, practice, documents, and exam preparation into one place. Rewards are optional, and only eligible activities can add credits when rewards are enabled.",
+  },
+  {
+    id: "read",
+    q: "How does Reading work?",
+    a: "Reading helps you keep a library, make time for reading sessions, and follow your progress. Reading can be used with or without screen-time rewards.",
+  },
+  {
+    id: "tasks",
+    q: "What can I organize with Tasks?",
+    a: "Tasks gives routines, responsibilities, projects, and milestones a place in your plans. Eligible tasks can earn credits only when rewards are enabled.",
+  },
+  {
+    id: "blocking",
+    q: "Can I block apps without earning credits?",
+    a: "Yes. You can start a voluntary blocking session or set recurring schedules on supported devices. Blocking and enforcement depend on the operating system, selected apps, and permissions you grant.",
+  },
+  {
+    id: "pricing",
+    q: "How much does Bloom cost?",
+    a: "Bloom is planned as a paid app, but public pricing and subscription details have not been announced. There is no general free tier or public free trial. Selected beta testers may receive complimentary access during testing; that does not promise a permanent free subscription.",
+  },
+  {
+    id: "family",
+    q: "How do family features work?",
+    a: "Family features are optional. Each family member has a separate account and wallet, and guardians can share only the information permitted by the family settings and supported build.",
+  },
+  {
+    id: "privacy",
+    q: "Does Bloom track everything I do on my device?",
+    a: "Bloom’s app controls depend on operating-system permissions. The public website does not ask for information about children, and optional website analytics stay off until you consent.",
+  },
+  {
+    id: "deletion",
+    q: "How do I request account deletion?",
+    a: "Use the secure account deletion page to sign in and submit a request. Any subscription must be canceled separately with the store or billing provider that manages it.",
+  },
+  {
+    id: "iphone-beta",
+    q: "When will Bloom be available on iPhone?",
+    a: "There is no public iPhone release date yet. Join the waitlist and select iPhone for launch updates. Beta consideration is a separate, optional choice and is not guaranteed.",
+  },
+] as const;
+
+export const homeFaqs = faqs.slice(0, 4);

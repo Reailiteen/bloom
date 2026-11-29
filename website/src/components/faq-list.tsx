@@ -1,11 +1,56 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Minus, Plus } from "lucide-react";
 import { faqs } from "@/lib/site";
 import { track } from "@/lib/analytics";
 
-export function FAQList() {
-  return <div className="faq-list">{faqs.map((item, index) => <details key={item.q} onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) track("faq_opened", { item: String(index + 1) }); }}>
-    <summary><span>{item.q}</span><ChevronRight aria-hidden="true"/></summary><p>{item.a}</p>
-  </details>)}</div>;
+type FAQItem = typeof faqs[number];
+
+export function FAQList({ items = faqs }: { items?: readonly FAQItem[] }) {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let frame = 0;
+
+    function openLinkedAnswer() {
+      cancelAnimationFrame(frame);
+      const answer = document.getElementById(window.location.hash.slice(1));
+      if (!(answer instanceof HTMLDetailsElement) || !listRef.current?.contains(answer)) return;
+
+      answer.open = true;
+      frame = requestAnimationFrame(() => {
+        answer.querySelector("summary")?.focus({ preventScroll: true });
+        answer.scrollIntoView({ behavior: "instant", block: "start" });
+      });
+    }
+
+    openLinkedAnswer();
+    window.addEventListener("hashchange", openLinkedAnswer);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", openLinkedAnswer);
+    };
+  }, []);
+
+  return (
+    <div className="faq-list" ref={listRef}>
+      {items.map((item, index) => (
+        <details
+          id={item.id}
+          key={item.id}
+          onToggle={(event) => {
+            if (event.currentTarget.open) track("faq_opened", { item: String(index + 1) });
+          }}
+        >
+          <summary>
+            <span>{item.q}</span>
+            <Plus className="faq-expand-icon" aria-hidden="true" />
+            <Minus className="faq-collapse-icon" aria-hidden="true" />
+          </summary>
+          <p>{item.a}</p>
+        </details>
+      ))}
+    </div>
+  );
 }
