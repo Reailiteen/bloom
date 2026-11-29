@@ -4,11 +4,11 @@ import Link from "next/link";
 export function BloomMark({ className = "", decorative = false }: { className?: string; decorative?: boolean }) {
   return (
     <Image
-      src="/images/bloom-petals.webp"
+      src="/images/bloom-v3/bloom-logo-trimmed.png"
       className={`bloom-mark ${className}`}
       alt={decorative ? "" : "Bloom mark"}
-      width={384}
-      height={384}
+      width={400}
+      height={400}
       unoptimized
     />
   );

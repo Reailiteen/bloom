@@ -1,0 +1,271 @@
+:root {
+  --bloom-ease-enter: cubic-bezier(.22, 1, .36, 1);
+  --bloom-ease-feedback: cubic-bezier(.2, .7, .3, 1);
+  --bloom-motion-quick: 160ms;
+  --bloom-motion-standard: 250ms;
+  --bloom-motion-enter: 480ms;
+  --bloom-motion-slow: 720ms;
+  --bloom-motion-stagger: 100ms;
+}
+
+/* Animate only after an observer has seen a target. The server renders the final state. */
+.home-control-coins,
+.home-control-check,
+.home-device-motion > g {
+  opacity: 0;
+}
+
+.home-hero-line { display: contents; }
+
+.home-device-art { position: relative; }
+.home-device-motion {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-bloom-entered] .home-hero-line {
+    display: inline-block;
+    max-inline-size: 100%;
+    animation: bloom-rise var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
+  }
+
+  .home-hero-line:nth-of-type(2) { --bloom-delay: var(--bloom-motion-stagger); }
+  .home-hero-line:nth-of-type(3) { --bloom-delay: calc(var(--bloom-motion-stagger) * 2); }
+  .home-hero[data-bloom-entered] .home-hero-lede {
+    animation: bloom-rise var(--bloom-motion-enter) var(--bloom-ease-enter) 300ms backwards;
+  }
+  .home-hero[data-bloom-entered] .home-actions {
+    animation: bloom-soft-rise var(--bloom-motion-enter) var(--bloom-ease-enter) 400ms backwards;
+  }
+  .home-hero[data-bloom-entered] .home-hero-photo {
+    animation: bloom-hero-photo 920ms var(--bloom-ease-enter) backwards;
+  }
+
+  .home-problem-photo[data-bloom-entered] {
+    animation: bloom-photo-reveal var(--bloom-motion-slow) var(--bloom-ease-enter) backwards;
+  }
+
+  .home-solution[data-bloom-entered] .home-process-card {
+    animation: bloom-rise var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
+  }
+  .home-process-card:nth-child(1) .home-process-connector { --bloom-delay: 250ms; }
+  .home-process-card:nth-child(2) { --bloom-delay: 425ms; }
+  .home-process-card:nth-child(2) .home-process-connector { --bloom-delay: 730ms; }
+  .home-process-card:nth-child(3) { --bloom-delay: 900ms; }
+  .home-solution[data-bloom-entered] .home-process-connector {
+    animation: bloom-connector var(--bloom-motion-standard) var(--bloom-ease-enter) var(--bloom-delay) backwards;
+  }
+  .home-solution[data-bloom-entered] .home-process-card:nth-child(2) img {
+    animation: bloom-petals var(--bloom-motion-enter) var(--bloom-ease-enter) 570ms backwards;
+  }
+  .home-solution[data-bloom-entered] .home-solution-device {
+    animation: bloom-phone 620ms var(--bloom-ease-enter) 1230ms backwards;
+  }
+
+  .home-pillar-slide:nth-child(2) { --bloom-delay: var(--bloom-motion-stagger); }
+  .home-pillar-slide:nth-child(3) { --bloom-delay: calc(var(--bloom-motion-stagger) * 2); }
+  .home-pillar-slide:nth-child(4) { --bloom-delay: calc(var(--bloom-motion-stagger) * 3); }
+  .home-pillar-card[data-bloom-entered] {
+    animation: bloom-soft-rise var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
+  }
+  .home-hero[data-bloom-entered] .home-actions:focus-within,
+  .home-pillar-card[data-bloom-entered]:focus-within {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+
+  /* The brief coin and check strokes live inside their existing icon footprints. */
+  .home-control-grid[data-bloom-entered] .home-control-card-1 > svg > :is(line, circle) {
+    animation: bloom-icon-restore var(--bloom-motion-slow) var(--bloom-ease-enter) backwards;
+  }
+  .home-control-grid[data-bloom-entered] .home-control-coins {
+    animation: bloom-coins var(--bloom-motion-slow) var(--bloom-ease-enter);
+  }
+  .home-control-grid[data-bloom-entered] .home-control-coins ellipse {
+    animation: bloom-coin-drop 420ms var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
+  }
+  .home-control-coins ellipse:nth-child(2) { --bloom-delay: 75ms; }
+  .home-control-coins ellipse:nth-child(3) { --bloom-delay: 150ms; }
+  .home-control-grid[data-bloom-entered] .home-control-card-2 > svg path {
+    animation: bloom-play-outline 620ms var(--bloom-ease-enter) 140ms backwards;
+  }
+  .home-control-grid[data-bloom-entered] .home-control-card-3 > svg {
+    animation: bloom-symbol var(--bloom-motion-enter) var(--bloom-ease-enter) 260ms backwards;
+  }
+  .home-control-grid[data-bloom-entered] .home-control-check {
+    animation: bloom-calendar-check var(--bloom-motion-slow) var(--bloom-ease-enter) 350ms backwards;
+  }
+
+  .home-family-photo[data-bloom-entered] {
+    animation: bloom-photo-reveal var(--bloom-motion-slow) var(--bloom-ease-enter) backwards;
+  }
+  .home-family-features[data-bloom-entered] article > svg {
+    animation: bloom-symbol var(--bloom-motion-enter) var(--bloom-ease-enter) 160ms backwards;
+  }
+  .home-family-features[data-bloom-entered] article:nth-child(2) > svg { animation-delay: 280ms; }
+  .home-family-features[data-bloom-entered] article:nth-child(3) > svg {
+    animation-name: bloom-guardian;
+    animation-delay: 400ms;
+  }
+
+  .home-device-art[data-bloom-entered] img {
+    animation: bloom-device-mask 1150ms steps(1, end);
+  }
+  .home-device-art[data-bloom-entered] .home-device-motion > g { opacity: 1; }
+  .home-device-art[data-bloom-entered] mask :is(path, rect) {
+    animation: bloom-device-in var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
+  }
+  .home-device-mask-tablet { --bloom-delay: 240ms; }
+  .home-device-mask-phone { --bloom-delay: 470ms; }
+  .home-device-motion > g > * { opacity: 0; }
+  .home-device-art[data-bloom-entered] .home-device-motion > g > * {
+    animation: bloom-screen-sync var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay) backwards;
+  }
+  .home-device-sync-laptop { --bloom-delay: 930ms; }
+  .home-device-sync-tablet { --bloom-delay: 1030ms; }
+  .home-device-sync-phone { --bloom-delay: 1130ms; }
+
+  .home-privacy-inner[data-bloom-entered] :is(.home-privacy-title > svg, p > svg) {
+    animation: bloom-symbol var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
+  }
+  .home-privacy-inner > p:nth-of-type(1) { --bloom-delay: var(--bloom-motion-stagger); }
+  .home-privacy-inner > p:nth-of-type(2) { --bloom-delay: calc(var(--bloom-motion-stagger) * 2); }
+  .home-privacy-inner > p:nth-of-type(3) { --bloom-delay: calc(var(--bloom-motion-stagger) * 3); }
+
+  @supports (animation-timeline: view()) {
+    .home-cta { view-timeline-name: --bloom-sunrise; }
+    .home-cta-photo {
+      animation: bloom-sunrise-parallax linear both;
+      animation-timeline: --bloom-sunrise;
+      animation-range: cover;
+    }
+  }
+  @supports not (animation-timeline: view()) {
+    .home-cta-photo {
+      transform: translateY(var(--bloom-sunrise-shift, 0px)) scale(var(--bloom-sunrise-scale, 1));
+    }
+  }
+
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+    .home-faq details { interpolate-size: allow-keywords; }
+    .home-faq details::details-content {
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition:
+        block-size var(--bloom-motion-standard) var(--bloom-ease-enter),
+        opacity var(--bloom-motion-standard) var(--bloom-ease-feedback),
+        content-visibility var(--bloom-motion-standard) allow-discrete;
+    }
+    .home-faq details[open]::details-content { block-size: auto; opacity: 1; }
+  }
+
+  .home-faq .faq-list details summary .faq-expand-icon { display: block; }
+  .home-faq .faq-list details summary .faq-collapse-icon { display: none; }
+  .home-faq .faq-expand-icon path:nth-child(2) {
+    transform-origin: center;
+    transition: scale var(--bloom-motion-standard) var(--bloom-ease-enter), opacity var(--bloom-motion-standard) var(--bloom-ease-feedback);
+  }
+  .home-faq details[open] .faq-expand-icon path:nth-child(2) { scale: 1 0; opacity: 0; }
+
+  body:has(.bloom-home) .site-header {
+    transition: box-shadow var(--bloom-motion-standard) var(--bloom-ease-feedback);
+  }
+  .site-header[data-bloom-scrolled] {
+    box-shadow: 0 1px 0 #17203b12, 0 5px 16px rgb(23 32 59 / .075);
+  }
+
+  :is(.bloom-home .home-button, .bloom-home .home-launch-link, .bloom-home .home-cta-link, body:has(.bloom-home) .nav-action, body:has(.bloom-home) .nav-toggle) {
+    transition:
+      background var(--bloom-motion-standard) var(--bloom-ease-feedback),
+      transform var(--bloom-motion-quick) var(--bloom-ease-enter),
+      scale var(--bloom-motion-quick) var(--bloom-ease-enter);
+  }
+  :is(.bloom-home .home-button, .bloom-home .home-launch-link, .bloom-home .home-cta-link, body:has(.bloom-home) .nav-action, body:has(.bloom-home) .nav-toggle):active {
+    scale: .98;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .home-pillar-photo { transition: scale var(--bloom-motion-enter) var(--bloom-ease-enter); }
+    .home-pillar-card:hover .home-pillar-photo { scale: 1.045; }
+    .home-pillar-overlay::after {
+      position: absolute;
+      inset: 0;
+      background: rgb(var(--pillar-shade) / .15);
+      opacity: 0;
+      transition: opacity var(--bloom-motion-standard) var(--bloom-ease-feedback);
+      content: "";
+    }
+    .home-pillar-card:hover .home-pillar-overlay::after { opacity: 1; }
+    .home-pillar-content > svg { transition: translate var(--bloom-motion-standard) var(--bloom-ease-enter); }
+    .home-pillar-card:hover .home-pillar-content > svg { translate: 0 -2px; }
+    :is(.home-pillar-arrow, .home-button, .home-text-link, .home-launch-link, .nav-action) > svg.lucide-arrow-right {
+      transition: translate var(--bloom-motion-standard) var(--bloom-ease-enter);
+    }
+    .home-pillar-card:hover .home-pillar-arrow > svg { translate: 4px; }
+    :is(.home-button, .home-text-link, .home-launch-link, .nav-action):hover > svg.lucide-arrow-right { translate: 3px; }
+    .home-launch-link:hover > svg.lucide-bell { animation: bloom-ring 520ms var(--bloom-ease-feedback); }
+
+    body:has(.bloom-home) .nav-links > a:not(.nav-mobile-updates) {
+      text-decoration: underline;
+      text-decoration-color: transparent;
+      text-underline-offset: 6px;
+      transition: text-decoration-color var(--bloom-motion-standard) var(--bloom-ease-feedback);
+    }
+    body:has(.bloom-home) .nav-links > a:is(:hover, :focus-visible, [aria-current="page"]) { text-decoration-color: currentColor; }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .home-hero-secondary:hover { background: #e9eaf8; }
+  .home-text-link:hover { text-decoration: underline; }
+  .home-pillar-arrow:hover { background: rgb(255 255 255 / .2); }
+  .home-launch-link:hover { background: #e6e3f6; }
+  .home-cta-link:hover { background: rgb(12 24 51 / .85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bloom-home .home-button:hover,
+  body:has(.bloom-home) .nav-action:hover { transform: none; }
+}
+
+@keyframes bloom-rise { from { opacity: 0; translate: 0 14px; } }
+@keyframes bloom-soft-rise { from { opacity: .28; translate: 0 12px; } }
+@keyframes bloom-hero-photo { from { scale: 1.035; } to { scale: 1; } }
+@keyframes bloom-photo-reveal { from { clip-path: inset(4% 0 13% round 16px); opacity: .52; } to { clip-path: inset(0 round 16px); opacity: 1; } }
+@keyframes bloom-connector { from { opacity: 0; translate: -5px 0; } }
+@keyframes bloom-petals { from { scale: .7; opacity: .3; } }
+@keyframes bloom-phone { from { opacity: 0; translate: 0 15px; rotate: -2deg; } }
+@keyframes bloom-symbol { from { opacity: 0; translate: 0 4px; scale: .92; } }
+@keyframes bloom-guardian { from { opacity: 0; rotate: -18deg; } }
+@keyframes bloom-icon-restore { 0%, 48% { opacity: 0; } }
+@keyframes bloom-coins { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bloom-coin-drop { from { opacity: 0; translate: 0 -4px; } }
+@keyframes bloom-play-outline {
+  from { stroke-dasharray: 64; stroke-dashoffset: 64; }
+  to { stroke-dasharray: 64; stroke-dashoffset: 0; }
+}
+@keyframes bloom-calendar-check {
+  0% { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  12% { opacity: 1; }
+  55%, 75% { opacity: 1; stroke-dasharray: 1; stroke-dashoffset: 0; }
+  100% { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes bloom-device-mask { from, to { mask-image: url(#bloom-device-entrance); } }
+@keyframes bloom-device-in { from { opacity: 0; } }
+@keyframes bloom-screen-sync { 0%, 100% { opacity: 0; } 35% { opacity: .14; } }
+@keyframes bloom-ring {
+  0%, 100% { rotate: 0deg; }
+  23% { rotate: 11deg; }
+  48% { rotate: -8deg; }
+  73% { rotate: 4deg; }
+}
+@keyframes bloom-sunrise-parallax {
+  0%, 50%, 100% { transform: none; }
+  25% { transform: translateY(12px) scale(1.105); }
+  75% { transform: translateY(-12px) scale(1.105); }
+}

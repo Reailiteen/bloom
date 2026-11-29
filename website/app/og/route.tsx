@@ -10,17 +10,20 @@ export function GET() {
       display: "flex",
       flexDirection: "column",
       justifyContent: "space-between",
-      padding: "66px 82px",
-      background: "#111d44",
-      color: "#f7f9ff",
+      padding: "64px 78px",
+      background: "#101a38",
+      color: "#f7f8ff",
       fontFamily: "sans-serif",
     }}>
-      <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: "-2px" }}>bloom</div>
-      <div style={{ display: "flex", flexDirection: "column", fontSize: 92, letterSpacing: "-6px", lineHeight: 1 }}>
-        <div>Make screen time</div>
-        <div style={{ color: "#b6c5ff" }}>worth it.</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 31, fontWeight: 700, letterSpacing: "-2px" }}>
+        <span style={{ display: "flex", width: 30, height: 30, borderRadius: 15, background: "linear-gradient(135deg, #54c5ff, #8255e9 58%, #f15aa7)" }} />
+        bloom
       </div>
-      <div style={{ fontSize: 24, color: "#e1e7fb" }}>Exercise, study, read and get things done with Bloom.</div>
+      <div style={{ display: "flex", flexDirection: "column", fontSize: 86, fontWeight: 700, letterSpacing: "-6px", lineHeight: .98 }}>
+        <div>Reclaim your time.</div>
+        <div style={{ color: "#c1a3ff" }}>Build something better.</div>
+      </div>
+      <div style={{ fontSize: 22, color: "#e1e7fb" }}>Exercise, education, reading and tasks — with more intentional screen time.</div>
     </div>,
     {
       width: 1200,
