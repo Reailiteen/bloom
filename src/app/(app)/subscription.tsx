@@ -5,17 +5,41 @@ import { Linking, Platform } from 'react-native';
 import { Body, Button, ErrorText, Field, Heading, Label, Panel, Screen } from '../../components/bloom-ui';
 import { trackEvent } from '../../lib/analytics';
 import { useAuth } from '../../lib/auth';
-import { billingAccount, money, syncStoreBilling, tapBilling, type BillingCatalog, type BillingFeature, type BillingHistory,
-  type BillingProduct, type BillingQuote, type BillingSeatList, type Checkout, type RefundReview } from '../../lib/billing';
+import {
+  billingAccount,
+  isWebBillingProvider,
+  money,
+  syncStoreBilling,
+  tapBilling,
+  webBilling,
+  type BillingCatalog,
+  type BillingFeature,
+  type BillingHistory,
+  type BillingProduct,
+  type BillingQuote,
+  type BillingSeatList,
+  type Checkout,
+  type RefundReview,
+  type WebPortalSession,
+} from '../../lib/billing';
 import { useBilling } from '../../lib/billing-context';
 import { useLocale } from '../../lib/locale-context';
 import { isMacDesktop } from '../../lib/macos-blocking';
+import { getActiveWebBillingProvider } from '../../lib/payments/registry';
 import { captureException } from '../../lib/sentry';
-import { purchaseStorePlan, redeemAppleCode, restoreStorePurchases, storeBillingAvailable, storeOffer,
-  storePlans, type StoreOffer, type StorePlan } from '../../lib/store-billing';
+import {
+  purchaseStorePlan,
+  redeemAppleCode,
+  restoreStorePurchases,
+  storeBillingAvailable,
+  storeOffer,
+  storePlans,
+  type StoreOffer,
+  type StorePlan,
+} from '../../lib/store-billing';
 
 const periodLabels = { week: 'Weekly', month: 'Monthly', year: 'Yearly' };
-const providers = { app_store: 'App Store', play_store: 'Google Play', tap: 'Bloom website' };
+const providers = { app_store: 'App Store', play_store: 'Google Play', dodo: 'Bloom website', tap: 'Bloom website' };
 const paymentStates: Record<string, readonly [string, string]> = {
   ready: ['Awaiting payment', 'في انتظار الدفع'],
   pending: ['Processing', 'قيد المعالجة'],
@@ -45,13 +69,19 @@ export default function SubscriptionScreen() {
   const { profileId, childProfile } = useAuth();
   const { locale, language } = useLocale();
   const { summary, error: summaryError, stale: summaryStale, refresh } = useBilling();
-  const { attempt, tap_id: tapId } = useLocalSearchParams<{ attempt?: string; tap_id?: string }>();
-  const provider = Platform.OS === 'ios' ? 'app_store' : Platform.OS === 'android' ? 'play_store' : 'tap';
-  const native = provider !== 'tap';
-  const browser = provider === 'tap' && !isMacDesktop();
+  const { attempt, tap_id: tapId, session_id: sessionId, subscription_id: dodoSubId } = useLocalSearchParams<{
+    attempt?: string;
+    tap_id?: string;
+    session_id?: string;
+    subscription_id?: string;
+  }>();
+  const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
+  const activeWebProvider = catalog?.active_web_provider ?? getActiveWebBillingProvider();
+  const provider = Platform.OS === 'ios' ? 'app_store' : Platform.OS === 'android' ? 'play_store' : activeWebProvider;
+  const native = provider === 'app_store' || provider === 'play_store';
+  const browser = !native && !isMacDesktop();
   const operationInFlightRef = useRef(false);
   const [cancelledNotice, setCancelledNotice] = useState(false);
-  const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
   const [store, setStore] = useState<StorePlan[]>([]);
   const [history, setHistory] = useState<BillingHistory | null>(null);
   const [seats, setSeats] = useState<BillingSeatList | null>(null);
@@ -87,8 +117,11 @@ export default function SubscriptionScreen() {
     setCatalog(nextCatalog);
     setHouseholdId(current => current || nextCatalog.households[0]?.id || '');
     if (native && storeBillingAvailable) setStore(await storePlans(profileId));
-    if (browser) setHistory(await tapBilling<BillingHistory>('history'));
-  }, [browser, childProfile, native, profileId]);
+    const webProvider = nextCatalog.active_web_provider ?? getActiveWebBillingProvider();
+    if (!native && !isMacDesktop() && webProvider === 'tap') {
+      setHistory(await tapBilling<BillingHistory>('history'));
+    }
+  }, [childProfile, native, profileId]);
 
   useEffect(() => {
     void trackEvent('paywall_viewed', { source: native ? provider : 'web' }, { onceKey: `paywall:${profileId ?? 'anon'}` });
@@ -99,25 +132,44 @@ export default function SubscriptionScreen() {
   }, [load, native, profileId, provider]);
 
   useEffect(() => {
-    if (!browser || !attempt || childProfile) return;
+    if (!browser || childProfile) return;
+    const checkoutRef = sessionId || attempt;
+    if (!checkoutRef && !dodoSubId) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     async function check(tries: number) {
       try {
-        const result = await tapBilling<Pick<Checkout, 'state'>>('checkout_status', { id: attempt, tap_id: tapId });
-        if (cancelled) return;
-        setStatus(result.state);
-        if (result.state === 'captured' || result.state === 'declined') {
+        if (activeWebProvider === 'tap' && attempt) {
+          const result = await tapBilling<Pick<Checkout, 'state'>>('checkout_status', { id: attempt, tap_id: tapId });
+          if (cancelled) return;
+          setStatus(result.state);
+          if (result.state === 'captured' || result.state === 'declined') {
+            await refresh();
+            await load();
+            return;
+          }
+        } else if (checkoutRef) {
+          const result = await webBilling<Pick<Checkout, 'state'>>('checkout_status', { id: checkoutRef });
+          if (cancelled) return;
+          setStatus(result.state);
+          if (result.state === 'captured' || result.state === 'declined') {
+            await refresh();
+            await load();
+            return;
+          }
+        } else {
           await refresh();
           await load();
-        } else if (tries < 8) timer = setTimeout(() => void check(tries + 1), 2500);
+          return;
+        }
+        if (tries < 8) timer = setTimeout(() => void check(tries + 1), 2500);
       } catch {
         if (!cancelled && tries < 8) timer = setTimeout(() => void check(tries + 1), 3000);
       }
     }
     void check(0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [attempt, browser, childProfile, load, refresh, tapId]);
+  }, [activeWebProvider, attempt, browser, childProfile, dodoSubId, load, refresh, sessionId, tapId]);
 
   async function run(operation: () => Promise<void>) {
     if (operationInFlightRef.current) return;
@@ -167,9 +219,15 @@ export default function SubscriptionScreen() {
       setStatus('');
       void trackEvent('purchase_completed', { product_id: selected.store_product });
       void trackEvent('entitlement_activated', { product_id: selected.store_product });
-    } else if (webQuote) {
+    } else if (activeWebProvider === 'tap') {
+      if (!webQuote) return;
       const result = await tapBilling<Checkout>('checkout', {
         product_id: selected.id, household_id: householdId || null, code, accepted: true, ...webQuote,
+      });
+      await openCheckout(result);
+    } else {
+      const result = await webBilling<Checkout>('checkout', {
+        product_id: selected.id, household_id: householdId || null,
       });
       await openCheckout(result);
     }
@@ -180,7 +238,7 @@ export default function SubscriptionScreen() {
       if (browser && typeof window !== 'undefined') window.location.assign(result.checkout_url);
       else await Linking.openURL(result.checkout_url);
     } else {
-      router.replace({ pathname: '/subscription', params: { attempt: result.id } });
+      router.replace({ pathname: '/subscription', params: { session_id: result.id } });
     }
   }
 
@@ -200,7 +258,7 @@ export default function SubscriptionScreen() {
   }
 
   const storeProviders = summary?.store_providers
-    ?? (plan?.is_payer && plan.provider !== 'tap' ? [plan.provider] : []);
+    ?? (plan?.is_payer && !isWebBillingProvider(plan.provider) ? [plan.provider] : []);
 
   const planChoices = (catalog?.products ?? []).filter(entry => entry.provider === provider
     && (!native || store.some(pack => pack.sku === entry.store_product))
@@ -210,13 +268,14 @@ export default function SubscriptionScreen() {
     && Number(minorRefund) <= (review?.refundable_minor ?? 0);
   const mayChoose = catalog?.enabled && !childProfile && (browser || (native && storeBillingAvailable))
     && (!plan || (plan.is_payer && plan.provider === provider));
+  const planIsWeb = isWebBillingProvider(plan?.provider);
 
   return <Screen safeAreaTop={false}>
     <Button label={local('Back', 'رجوع')} variant="tertiary" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     <Heading>{local('Subscription and usage credits', 'الاشتراك ورصيد الاستخدام')}</Heading>
     <Panel>
       <Label>{plan ? label(plan) : local('Your Bloom plan', 'خطة بلوم الخاصة بك')}</Label>
-      {plan && <Body>{plan.provider === 'tap' ? local(providers.tap, 'موقع بلوم') : providers[plan.provider]} · {local(plan.cancel_at_end ? 'Ends' : 'Renews', plan.cancel_at_end ? 'ينتهي' : 'يتجدد')} {date(plan.period_end)}</Body>}
+      {plan && <Body>{planIsWeb ? local('Bloom website', 'موقع بلوم') : providers[plan.provider]} · {local(plan.cancel_at_end ? 'Ends' : 'Renews', plan.cancel_at_end ? 'ينتهي' : 'يتجدد')} {date(plan.period_end)}</Body>}
       {plan?.status === 'grace_period' && <Body>{local('Your payment needs attention.', 'تحتاج دفعتك إلى مراجعة.')}</Body>}
       {summary?.metered && <Body>{number(summary.remaining)} / {number(summary.allowance)} {local('weekly usage credits', 'من رصيد الاستخدام الأسبوعي')}</Body>}
       {summary?.next_refill_at && <Body>{local('Next refill', 'التجديد القادم')} · {date(summary.next_refill_at)}</Body>}
@@ -233,6 +292,7 @@ export default function SubscriptionScreen() {
       <Button label={local('Refresh subscription', 'تحديث الاشتراك')} secondary disabled={busy} onPress={() => void run(async () => {
         setStatus('');
         if (native && storeBillingAvailable && !childProfile) await syncStoreBilling();
+        else if (!childProfile && plan?.provider === 'dodo') await webBilling('sync_subscription');
         await refresh(); await load();
       })} />
     </Panel>
@@ -259,17 +319,27 @@ export default function SubscriptionScreen() {
         openExternalBilling('google_refund_help', 'https://support.google.com/googleplay/answer/15574897'))} />}
     </Panel>)}
 
-    {plan?.is_payer && !childProfile && (plan.provider === 'tap' || plan.scope === 'household') && <Panel>
+    {plan?.is_payer && !childProfile && (planIsWeb || plan.scope === 'household') && <Panel>
+      {plan.provider === 'dodo' && browser && <>
+        <Button label={plan.cancel_at_end ? local('Resume renewal', 'استئناف التجديد') : local('Cancel at period end', 'الإلغاء عند نهاية الفترة')} secondary disabled={busy}
+          onPress={() => void run(async () => { await webBilling(plan.cancel_at_end ? 'resume' : 'cancel'); await refresh(); })} />
+        <Button label={local('Manage billing & payment method', 'إدارة الفوترة وبطاقة الدفع')} secondary disabled={busy}
+          onPress={() => void run(async () => {
+            const session = await webBilling<WebPortalSession>('portal');
+            if (typeof window !== 'undefined') window.location.assign(session.portal_url);
+            else await Linking.openURL(session.portal_url);
+          })} />
+      </>}
       {plan.provider === 'tap' && browser && <>
         <Button label={plan.cancel_at_end ? local('Resume renewal', 'استئناف التجديد') : local('Cancel at period end', 'الإلغاء عند نهاية الفترة')} secondary disabled={busy}
           onPress={() => void run(async () => { await tapBilling(plan.cancel_at_end ? 'resume' : 'cancel', { subscription_id: plan.subscription_id }); await refresh(); })} />
         <Button label={local('Update payment card', 'تحديث بطاقة الدفع')} secondary disabled={busy} onPress={() => setUpdateCard(!updateCard)} />
-        {updateCard && <><Body>{local('Tap may place a temporary verification hold. Your new card will be used for future renewals.',
-          'قد يضع تاب حجزًا مؤقتًا للتحقق. ستُستخدم بطاقتك الجديدة للتجديدات المقبلة.')}</Body>
+        {updateCard && <><Body>{local('A temporary verification hold may apply. Your new card will be used for future renewals.',
+          'قد يتم تطبيق حجز مؤقت للتحقق. ستُستخدم بطاقتك الجديدة للتجديدات المقبلة.')}</Body>
         <Button label={local('Confirm card update', 'تأكيد تحديث البطاقة')} disabled={busy}
           onPress={() => void run(async () => openCheckout(await tapBilling<Checkout>('card_update', { subscription_id: plan.subscription_id, accepted: true })))} /></>}
       </>}
-      {plan.provider === 'tap' && !browser && <>
+      {planIsWeb && !browser && <>
         <Body>{local('Manage this subscription on the Bloom website.', 'يمكنك إدارة الاشتراك من موقع بلوم.')}</Body>
         {isMacDesktop() && <Button label={local('Manage subscription on Bloom website', 'إدارة الاشتراك عبر موقع بلوم')} secondary disabled={busy}
           onPress={() => void run(() => openExternalBilling('web_subscription'))} />}
@@ -315,9 +385,15 @@ export default function SubscriptionScreen() {
       {selected.scope === 'household' && catalog?.households.map(household =>
         <Button key={household.id} label={household.name} variant={householdId === household.id ? 'primary' : 'secondary'}
           disabled={busy} onPress={() => { setHouseholdId(household.id); setWebQuote(null); }} />)}
-      {(browser || provider === 'play_store') && <Field label={local('Offer code', 'رمز العرض')} value={code}
+      {((browser && activeWebProvider === 'tap') || provider === 'play_store') && <Field label={local('Offer code', 'رمز العرض')} value={code}
         maxLength={40} autoCapitalize="characters" editable={!busy} onChangeText={value => { setCode(value); setWebQuote(null); setCustomOffer(null); }} />}
-      {browser ? <>
+      {browser && activeWebProvider === 'dodo' ? <>
+        {selected.price_minor && selected.currency && (
+          <Body>{local('Automatic renewal', 'التجديد التلقائي')} · {money(selected.price_minor, selected.currency, locale)} · {label(selected)}</Body>
+        )}
+        <Button label={local('Continue to Bloom checkout', 'المتابعة إلى الدفع')} disabled={busy}
+          onPress={() => void run(() => pay())} />
+      </> : browser ? <>
         <Button label={local('Review payment', 'مراجعة الدفع')} disabled={busy} onPress={() => void run(async () => {
           setWebQuote(await tapBilling<BillingQuote>('quote', { product_id: selected.id, household_id: householdId || null, code }));
         })} />
@@ -325,7 +401,7 @@ export default function SubscriptionScreen() {
           {webQuote.kind === 'initial' && webQuote.amount_minor < webQuote.recurring_minor &&
             <Body>{local('The discounted price applies to the first billing period.', 'يسري السعر المخفّض خلال فترة الفوترة الأولى.')}</Body>}
           <Body>{local('Automatic renewal', 'التجديد التلقائي')} · {money(webQuote.recurring_minor, webQuote.currency, locale)} · {label(selected)}</Body>
-          <Button label={local('Accept recurring terms and continue to Tap', 'قبول شروط التجديد والمتابعة إلى تاب')} disabled={busy}
+          <Button label={local('Accept recurring terms and continue', 'قبول شروط التجديد والمتابعة')} disabled={busy}
             onPress={() => void run(() => pay())} /></>}
         {plan?.provider === 'tap' && plan.scope === selected.scope && <Button label={local('Switch at the end of this term', 'التبديل عند نهاية هذه الفترة')}
           secondary disabled={busy} onPress={() => void run(async () => {
@@ -338,7 +414,7 @@ export default function SubscriptionScreen() {
           onPress={() => void run(async () => {
             if (!profileId) return;
             setCustomOffer(null);
-            const offer = await tapBilling<{ option_id: string }>('play_offer', { product_id: selected.id, code });
+            const offer = await webBilling<{ option_id: string }>('play_offer', { product_id: selected.id, code });
             const verified = await storeOffer(profileId, selected.store_product, offer.option_id);
             if (!verified) throw new Error('The selected store offer is unavailable.');
             setCustomOffer({ ...verified, configuredId: offer.option_id });
@@ -361,7 +437,7 @@ export default function SubscriptionScreen() {
         <Button label={local('Redeem an App Store offer code', 'استرداد رمز عرض من متجر التطبيقات')} secondary disabled={busy}
           onPress={() => void run(async () => { await redeemAppleCode(profileId); await syncStoreBilling(); await refresh(); })} />}
     </Panel>}
-    {browser && history && <Panel>
+    {browser && activeWebProvider === 'tap' && history && <Panel>
       <Label>{local('Payments and refunds', 'المدفوعات والاستردادات')}</Label>
       {history.scheduled && <Body>{local('Your planned change is due', 'موعد تغيير الخطة')} · {date(history.scheduled.period_end)}{
         plan?.status === 'grace_period' ? local(' · Review the scheduled plan to authorize your next payment.', ' · راجع الخطة المجدولة لتفويض دفعتك التالية.') : ''

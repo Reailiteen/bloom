@@ -1,7 +1,8 @@
 import { supabase } from './supabase';
 
-export type BillingProviderName = 'app_store' | 'play_store' | 'tap';
-export type MobileBillingProvider = Exclude<BillingProviderName, 'tap'>;
+export type BillingProviderName = 'app_store' | 'play_store' | 'dodo' | 'tap';
+export type MobileBillingProvider = 'app_store' | 'play_store';
+export type WebBillingProvider = 'dodo' | 'tap';
 export type BillingPeriod = 'week' | 'month' | 'year';
 export type BillingFeature = 'coach_chat' | 'coach_weekly' | 'study_tutor' | 'document_help' | 'mock_exam_assess' | 'read_reflection' | 'task_breakdown';
 export type BillingProduct = {
@@ -31,7 +32,12 @@ export type BillingSummary = {
   feature_costs: Record<BillingFeature, number>;
   recent_usage: { feature: BillingFeature; credits: number; created_at: string }[];
 };
-export type BillingCatalog = { enabled: boolean; products: BillingProduct[]; households: { id: string; name: string }[] };
+export type BillingCatalog = {
+  enabled: boolean;
+  active_web_provider?: WebBillingProvider;
+  products: BillingProduct[];
+  households: { id: string; name: string }[];
+};
 export type BillingQuote = { amount_minor: number; recurring_minor: number; currency: string; period: BillingPeriod; kind: string };
 export type BillingSeatList = { seat_limit: number; household_id: string; members: { profile_id: string; role: string; name: string | null; enabled: boolean }[] };
 export type BillingHistory = {
@@ -42,6 +48,9 @@ export type BillingHistory = {
 };
 export type RefundReview = { id: string; reason: string; refundable_minor: number; currency: string; created_at: string };
 export type Checkout = { id: string; checkout_url: string | null; state: string };
+export type WebPortalSession = { portal_url: string };
+
+export { isWebBillingProvider } from './payments/registry';
 
 function client() {
   if (!supabase) throw new Error('Billing is unavailable.');
@@ -60,14 +69,23 @@ export async function billingAccount<T>(action: string, input: Record<string, un
   return data as T;
 }
 
-export async function tapBilling<T>(action: string, input: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await client().functions.invoke<T>('bloom-tap', { body: { action, input } });
+async function invokeBillingFunction<T>(functionName: string, action: string, input: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await client().functions.invoke<T>(functionName, { body: { action, input } });
   if (error) {
     const details: unknown = await error.context?.json?.().catch(() => null);
     throw new Error(details && typeof details === 'object' && 'error' in details && typeof details.error === 'string'
       ? details.error : 'Billing is temporarily unavailable.');
   }
   return data as T;
+}
+
+export function webBilling<T>(action: string, input: Record<string, unknown> = {}): Promise<T> {
+  return invokeBillingFunction<T>('bloom-billing', action, input);
+}
+
+/** @deprecated Use `webBilling` instead. Retained only for legacy Tap history/refund flows. */
+export function tapBilling<T>(action: string, input: Record<string, unknown> = {}): Promise<T> {
+  return invokeBillingFunction<T>('bloom-tap', action, input);
 }
 
 export async function syncStoreBilling() {

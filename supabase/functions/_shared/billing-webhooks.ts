@@ -3,7 +3,7 @@ import { requiredEnv } from './billing.ts';
 
 export type BillingWebhook = {
   id: string;
-  provider: 'revenuecat' | 'tap';
+  provider: 'revenuecat' | 'dodo' | 'tap';
   provider_event_id: string;
   event_type: string;
   webhook_reference: string;

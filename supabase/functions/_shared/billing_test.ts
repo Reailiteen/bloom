@@ -1,8 +1,12 @@
 import { revenueCatProfiles, revenueCatSubscriptions } from './revenuecat-billing.ts';
 import { tapMinor, tapResult, verifyTapWebhook } from './tap-billing.ts';
+import { normalizeDodoSubscription, verifyStandardWebhook } from './payments/dodo-adapter.ts';
+import { getActiveMobileProvider, getActiveWebProvider, getWebProvider, registerWebProvider } from './payments/registry.ts';
+import type { WebPaymentProviderAdapter } from './payments/types.ts';
 
 const profile = '00000000-0000-4000-8000-000000000001';
 const other = '00000000-0000-4000-8000-000000000002';
+const household = '00000000-0000-4000-8000-000000000009';
 const now = Date.parse('2026-06-01T12:00:00Z');
 
 function assert(condition: unknown, detail: string): asserts condition {
@@ -78,4 +82,106 @@ Deno.test('Tap webhook verifies a deterministic hash and rejects status changes'
     'gateway acceptance marked refund as settled');
   try { tapResult(charge, true); } catch { return; }
   throw new Error('sandbox charge was accepted in production');
+});
+
+Deno.test('Dodo Standard Webhooks verifies valid v1 signatures and rejects tampered or stale requests', async () => {
+  const rawKeyBytes = new TextEncoder().encode('super-secret-dodo-webhook-key-32b');
+  let keyBin = '';
+  for (const b of rawKeyBytes) keyBin += String.fromCharCode(b);
+  const secret = `whsec_${btoa(keyBin)}`;
+  const msgId = 'msg_test_123';
+  const ts = String(Math.floor(now / 1000));
+  const rawBody = JSON.stringify({
+    type: 'subscription.active',
+    data: {
+      subscription_id: 'sub_abc123',
+      product_id: 'pdt_123',
+      status: 'active',
+      customer: { customer_id: 'cust_999' },
+      metadata: { bloom_profile_id: profile },
+    },
+  });
+
+  const cryptoKey = await crypto.subtle.importKey('raw', rawKeyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sigBytes = new Uint8Array(
+    await crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(`${msgId}.${ts}.${rawBody}`)),
+  );
+  let sigBin = '';
+  for (const b of sigBytes) sigBin += String.fromCharCode(b);
+  const validSig = `v1,${btoa(sigBin)}`;
+
+  const headers = new Headers({
+    'webhook-id': msgId,
+    'webhook-timestamp': ts,
+    'webhook-signature': `v1,invalidSig== ${validSig}`,
+  });
+
+  assert(await verifyStandardWebhook(rawBody, headers, secret, now), 'valid Dodo webhook rejected');
+  assert(!await verifyStandardWebhook(`${rawBody} `, headers, secret, now), 'tampered Dodo body accepted');
+  assert(!await verifyStandardWebhook(rawBody, headers, secret, now + 400_000), 'stale Dodo timestamp accepted');
+});
+
+Deno.test('Dodo subscription normalization maps active, grace_period, cancelled, and expired cleanly', () => {
+  const active = normalizeDodoSubscription({
+    subscription_id: 'sub_1',
+    product_id: 'pdt_basic_month',
+    status: 'active',
+    customer: { customer_id: 'cust_1' },
+    created_at: '2026-05-01T12:00:00Z',
+    previous_billing_date: '2026-05-01T12:00:00Z',
+    next_billing_date: '2026-06-01T12:00:00Z',
+    cancel_at_next_billing_date: false,
+    metadata: { bloom_profile_id: profile, bloom_household_id: household },
+  }, now);
+  assert(active.provider === 'dodo' && active.status === 'active' && active.householdId === household, 'active mapping failed');
+
+  const onHold = normalizeDodoSubscription({
+    subscription_id: 'sub_2',
+    product_id: 'pdt_basic_month',
+    status: 'on_hold',
+    customer: { customer_id: 'cust_1' },
+    next_billing_date: '2026-06-01T10:00:00Z',
+    metadata: { bloom_profile_id: profile },
+  }, now);
+  assert(onHold.status === 'grace_period' && onHold.graceUntil !== null, 'on_hold should map to grace_period');
+
+  const cancelledFuture = normalizeDodoSubscription({
+    subscription_id: 'sub_3',
+    product_id: 'pdt_basic_month',
+    status: 'cancelled',
+    customer: { customer_id: 'cust_1' },
+    next_billing_date: '2026-06-15T12:00:00Z',
+    metadata: { bloom_profile_id: profile },
+  }, now);
+  assert(cancelledFuture.status === 'active' && cancelledFuture.cancelAtEnd === true, 'cancelled with remaining term should stay active with cancelAtEnd');
+
+  const expired = normalizeDodoSubscription({
+    subscription_id: 'sub_4',
+    product_id: 'pdt_basic_month',
+    status: 'expired',
+    customer: { customer_id: 'cust_1' },
+    next_billing_date: '2026-05-15T12:00:00Z',
+    metadata: { bloom_profile_id: profile },
+  }, now);
+  assert(expired.status === 'expired', 'expired subscription should be expired');
+});
+
+Deno.test('Payment provider registry resolves default Dodo + RevenueCat and supports swapping providers', () => {
+  assert(getActiveWebProvider().id === 'dodo', 'default web provider should be dodo');
+  assert(getActiveMobileProvider().id === 'revenuecat', 'default mobile provider should be revenuecat');
+
+  const stubTap: WebPaymentProviderAdapter = {
+    ...getWebProvider('dodo'),
+    id: 'tap',
+  };
+  registerWebProvider(stubTap);
+  assert(getActiveWebProvider('tap').id === 'tap', 'registered provider override failed');
+
+  let threw = false;
+  try {
+    getWebProvider('unknown_gateway');
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'unknown provider should throw');
 });

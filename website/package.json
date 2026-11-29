@@ -1,6 +1,7 @@
 {
   "name": "bloom-public-website",
   "version": "0.1.0",
+  "type": "module",
   "private": true,
   "description": "The public website for Bloom.",
   "engines": {
@@ -20,11 +21,13 @@
     "@supabase/supabase-js": "2.118.0",
     "lucide-react": "^1.21.0",
     "next": "16.4.6",
+    "nodemailer": "^7.0.13",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
+    "@types/nodemailer": "^7.0.12",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
     "eslint": "^9.39.5",

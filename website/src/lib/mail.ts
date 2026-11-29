@@ -30,7 +30,7 @@ function transporter() {
 
 export async function sendWaitlistConfirmation(email: string, confirmationUrl: string, managementUrl: string) {
   const { settings, transport } = transporter();
-  await transport.sendMail({ from: settings.from, to: email, subject: "Confirm your Bloom iPhone updates", text: `Confirm your request for iPhone launch updates: ${confirmationUrl}\n\nYou can also review or delete your waitlist details here: ${managementUrl}\n\nYou are receiving this because an adult submitted the Bloom waitlist form.`, html: `<p>Please confirm your request for Bloom iPhone launch updates.</p><p><a href="${escapeHtml(confirmationUrl)}">Confirm launch updates</a></p><p>You can review or delete your waitlist details at any time: <a href="${escapeHtml(managementUrl)}">manage your preferences</a>.</p><p>You are receiving this because an adult submitted the Bloom waitlist form.</p>` });
+  await transport.sendMail({ from: settings.from, to: email, subject: "Confirm your Bloom launch updates", text: `Confirm your request for Bloom launch updates: ${confirmationUrl}\n\nYou can also review or delete your waitlist details here: ${managementUrl}\n\nYou are receiving this because an adult submitted the Bloom waitlist form.`, html: `<p>Please confirm your request for Bloom launch updates.</p><p><a href="${escapeHtml(confirmationUrl)}">Confirm launch updates</a></p><p>You can review or delete your waitlist details at any time: <a href="${escapeHtml(managementUrl)}">manage your preferences</a>.</p><p>You are receiving this because an adult submitted the Bloom waitlist form.</p>` });
 }
 
 export async function sendManagementLink(email: string, managementUrl: string) {

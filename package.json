@@ -3,6 +3,13 @@
   "version": "0.1.1",
   "bloomFilterVersion": "1.1.23",
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": ["^expo-image$"]
+      }
+    }
+  },
   "dependencies": {
     "@expo/env": "~2.6.0",
     "@expo/ui": "~58.0.26",

@@ -1,4 +1,4 @@
-export const CONSENT_POLICY_VERSION = "2026-11-28-v1";
+export const CONSENT_POLICY_VERSION = "2026-11-29-v2";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 
 export function normalizeEmail(value: unknown): string | null {

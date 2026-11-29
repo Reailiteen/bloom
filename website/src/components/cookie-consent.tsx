@@ -21,7 +21,7 @@ function getSnapshot() {
 
 export function CookieConsent() {
   const consent = useSyncExternalStore(subscribe, getSnapshot, () => "unknown");
-  const visible = consent === null;
+  const visible = Boolean(process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY) && consent === null;
 
   function choose(value: "accepted" | "rejected") {
     localStorage.setItem(CONSENT_KEY, value);

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
-import { site, publishedCanonical } from "@/lib/site";
+import "./campaign.css";
+import { allowIndexing, site, publishedCanonical } from "@/lib/site";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { CookieConsent } from "@/components/cookie-consent";
@@ -13,9 +15,13 @@ export const metadata: Metadata = {
   description: site.description,
   applicationName: "Bloom",
   alternates: { canonical: publishedCanonical("/") },
-  openGraph: { title: "Bloom — Make screen time worth it", description: site.description, siteName: "Bloom", type: "website", url: publishedCanonical("/") },
-  twitter: { card: "summary_large_image", title: "Bloom — Make screen time worth it", description: site.description },
-  robots: site.origin ? { index: true, follow: true } : { index: false, follow: false },
+  openGraph: { title: "Bloom — Make screen time worth it", description: site.description, siteName: "Bloom", type: "website", url: publishedCanonical("/"), images: publishedCanonical("/og") ? [{ url: publishedCanonical("/og")!, width: 1200, height: 630, alt: "Make screen time worth it with Bloom" }] : undefined },
+  twitter: { card: "summary_large_image", title: "Bloom — Make screen time worth it", description: site.description, images: publishedCanonical("/og") ? [publishedCanonical("/og")!] : undefined },
+  robots: allowIndexing ? { index: true, follow: true } : { index: false, follow: false },
+  verification: {
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } : {}),
+    ...(process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION } } : {}),
+  },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#F7F9FF" };
