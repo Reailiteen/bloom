@@ -1,7 +1,7 @@
 import { UsageButton } from '../../components/usage-action';
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { Body, Button, DesktopContent, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles, useIsDesktopLayout } from '../../components/bloom-ui';
 import { CoachProposalCard } from '../../components/coach-proposal';
@@ -37,19 +37,13 @@ export default function CoachScreen() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null);
   const latestProfileId = useRef(profileId);
-  latestProfileId.current = profileId;
+  const dataProfileId = useRef<string | null>(null);
+  useLayoutEffect(() => { latestProfileId.current = profileId; }, [profileId]);
   const profileIsLoaded = loadedProfileId === profileId;
   const visibleSettings = profileIsLoaded ? settings : null;
   const visibleMessages = profileIsLoaded ? messages : [];
   const visibleProposals = profileIsLoaded ? proposals : [];
   const consentStatus = coachConsentStatus(visibleSettings, childProfile);
-
-  useEffect(() => {
-    setLoading(Boolean(profileId)); setSettings(null); setMessages([]); setProposals([]);
-    setLoadedProfileId(null);
-    setConsent(false); setAdult(false); setGoals(''); setEquipment(''); setExperience('beginner');
-    setPending(null); setError(null); setNotice(null);
-  }, [profileId]);
 
   const load = useCallback(async () => {
     if (!profileId) return;
@@ -58,6 +52,10 @@ export default function CoachScreen() {
     try {
       const [data, items] = await Promise.all([loadCoach(requestedProfileId), loadCatalog()]);
       if (latestProfileId.current !== requestedProfileId) return;
+      if (dataProfileId.current !== requestedProfileId) {
+        setPending(null); setPrompt(''); setConfirmClear(false); setNotice(null); setBusy(false);
+      }
+      dataProfileId.current = requestedProfileId;
       setSettings(data.settings); setMessages(data.messages); setProposals(data.proposals); setCatalog(items);
       setLoadedProfileId(requestedProfileId);
       setConsent(data.settings?.sharing_consent ?? false); setAdult(data.settings?.adult_attested ?? false);
@@ -106,7 +104,7 @@ export default function CoachScreen() {
     <DesktopContent maxWidth={1160}>
     <View style={sharedStyles.column}><Eyebrow>AI coach</Eyebrow><Heading>Movement advice</Heading><Body>Ask for supportive ideas or review your recent workouts. Suggestions require approval before they change a plan.</Body></View>
     {loading && <ActivityIndicator color={theme.colors.action} />}{error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
-    {!loading && <>
+    {!loading && profileIsLoaded && <>
       <View style={[sharedStyles.column, desktopColumns && styles.desktopColumns]}>
       <View style={desktopColumns && styles.desktopColumn}><Panel>
         <Label>Privacy and preferences</Label>
