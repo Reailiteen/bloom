@@ -1,7 +1,8 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Switch, View } from 'react-native';
-import { Body, Button, DesktopContent, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
+import { Body, Button, ErrorText, Field, Label, Panel, sharedStyles } from '../../components/bloom-ui';
+import { RouteOverlay } from '../../components/route-overlay';
 import { useAuth } from '../../lib/auth';
 import { loadSocialProfile, saveSocialProfile } from '../../lib/competitions';
 import { useBloomTheme } from '../../lib/theme-context';
@@ -34,9 +35,7 @@ export default function PrivacyScreen() {
     catch { setError('Could not save your privacy settings. Check your connection and permissions.'); }
     finally { setBusy(false); }
   }
-  return <Screen safeAreaTop={false}>
-    <DesktopContent maxWidth={760}>
-    <View style={sharedStyles.column}><Eyebrow>Account</Eyebrow><Heading>Privacy</Heading><Body>Choose how others can find your profile.</Body><Button label="Back to account" variant="tertiary" onPress={() => router.back()} /></View>
+  return <RouteOverlay title="Privacy" fallback="/account" busy={busy}>
     {loading && <ActivityIndicator color={theme.colors.action} />}
     {error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
     {!loading && loaded && <Panel><Label>Display name and search</Label><Body>Your display name appears in competition results. Search is optional.{childProfile ? ' A parent must also allow search before you appear in results.' : ''}</Body>
@@ -46,6 +45,5 @@ export default function PrivacyScreen() {
       <Button label="Save privacy settings" onPress={() => void save()} disabled={busy || !name.trim()} busy={busy} />
     </Panel>}
     {error && !loading && <Button label="Retry" variant="secondary" onPress={() => void load()} />}
-    </DesktopContent>
-  </Screen>;
+  </RouteOverlay>;
 }

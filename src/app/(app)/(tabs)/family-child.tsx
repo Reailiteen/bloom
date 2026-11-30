@@ -2,9 +2,8 @@ import { getAppLocale } from '../../../lib/locale-context';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, LocalizedText as Text, Panel, Screen, sharedStyles, useIsDesktopColumns } from '../../../components/bloom-ui';
+import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, LocalizedText as Text, Panel, Screen, sharedStyles } from '../../../components/bloom-ui';
 import { CreditRulesEditor } from '../../../components/credit-rules-editor';
 import { GrowthRewardControls } from '../../../components/growth-reward-controls';
 import { ChildGrowthAiConsentControls, ChildStudyDocumentControls } from '../../../components/child-study-tutor-controls';
@@ -21,7 +20,6 @@ export default function FamilyChildScreen() {
   const { childId, name } = useLocalSearchParams<{ childId: string; name?: string }>();
   const { profileId } = useAuth();
   const { theme } = useBloomTheme();
-  const desktopColumns = useIsDesktopColumns();
   const [child, setChild] = useState<Awaited<ReturnType<typeof loadChild>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -49,7 +47,7 @@ export default function FamilyChildScreen() {
     .map((assignment) => assignment.module_id as GrowthModuleId), [moduleAssignments]);
   const [moduleDraft, setModuleDraft] = useState<ModuleKey[]>([]);
   const [confirmModules, setConfirmModules] = useState(false);
-  const [section, setSection] = useState<'overview' | 'modules' | 'limits' | 'activity'>('overview');
+  const [section, setSection] = useState<'requests' | 'modules' | 'limits' | 'activity'>('modules');
   const loadRequest = useRef(0);
   const loadedTarget = useRef<string | null>(null);
 
@@ -117,20 +115,13 @@ export default function FamilyChildScreen() {
   const assignedNames = moduleManifest.filter((module) => moduleDraft.includes(module.id)).map((module) => module.name);
 
   return <Screen safeAreaTop={false}>
-    <View style={styles.headerRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back to Family Space" accessibilityHint="Returns to the family overview." onPress={() => router.back()}
-        style={({ pressed }) => [styles.backButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }, pressed && { opacity: 0.8 }]}>
-        <MaterialIcons name="arrow-back" size={21} color={theme.colors.ink} />
-      </Pressable>
-      <View style={sharedStyles.grow}><Eyebrow>Family Space · Child profile</Eyebrow><Heading>{name || 'Child settings'}</Heading></View>
-    </View>
-    <Body>Manage access and approved activity for this child profile.</Body>
+    <Heading>{name || 'Child settings'}</Heading>
     {loading && <ActivityIndicator color={theme.colors.action} />}
     {error && <ErrorText>{error}</ErrorText>}
     {child && <>
-      {!desktopColumns && <View accessibilityRole="tablist" style={styles.sectionTabs}>
+      <View accessibilityRole="tablist" accessibilityLabel="Child settings" style={styles.sectionTabs}>
         {([
-          ['overview', 'Overview'], ['modules', 'Modules'], ['limits', 'Limits'], ['activity', 'Activity'],
+          ['modules', 'Apps'], ['limits', 'Limits'], ['activity', 'Activity'], ['requests', 'Requests'],
         ] as const).map(([key, label]) => {
           const selected = section === key;
           return <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected }}
@@ -139,15 +130,12 @@ export default function FamilyChildScreen() {
             <Text style={[styles.sectionTabText, { color: selected ? theme.colors.action : theme.colors.inkMuted }]}>{label}</Text>
           </Pressable>;
         })}
-      </View>}
-      <View style={[styles.workspace, desktopColumns && styles.desktopWorkspace]}>
-      <View style={[styles.column, desktopColumns && styles.desktopColumn]}>
-      {!desktopColumns && section === 'overview' && <WeeklyActivitySummary analytics={child.workoutAnalytics} />}
-      {(desktopColumns || section === 'modules') && <Panel><Eyebrow>Module access</Eyebrow><Label>Choose the modules {name || 'this child'} can use</Label><Body>New child profiles start with no modules assigned. A child can open only modules you assign here.</Body>
+      </View>
+      {section === 'modules' && <><Panel><Label>Allowed apps</Label><Body>Choose which Bloom apps {name || 'this child'} can use.</Body>
         {moduleManifest.map((module) => {
           const assigned = moduleDraft.includes(module.id);
           return <View key={module.id} style={sharedStyles.row}>
-            <View style={sharedStyles.grow}><Label>{module.name}</Label><Body>{module.available ? assigned ? 'Assigned to this child' : 'Not assigned' : 'Coming later · cannot be assigned yet'}</Body></View>
+            <View style={sharedStyles.grow}><Label>{module.name}</Label>{!module.available && <Body>Unavailable</Body>}</View>
             <Switch accessibilityLabel={`${assigned ? 'Remove' : 'Assign'} ${module.name} ${assigned ? 'from' : 'to'} ${name || 'this child'}`} value={assigned} disabled={!module.available || busy} onValueChange={(enabled) => {
               setConfirmModules(false);
               setModuleDraft((current) => enabled ? [...current, module.id] : current.filter((id) => id !== module.id));
@@ -155,7 +143,7 @@ export default function FamilyChildScreen() {
           </View>;
         })}
         {!modulesChanged ? <Button label="Assignments are up to date" secondary disabled onPress={() => undefined} /> : !confirmModules
-          ? <Button label="Review module assignments" secondary onPress={() => setConfirmModules(true)} disabled={busy} />
+          ? <Button label="Review app access" secondary onPress={() => setConfirmModules(true)} disabled={busy} />
           : <View style={sharedStyles.column}>
             <Body>{assignedNames.length ? `Confirm assigning ${assignedNames.join(', ')} to ${name || 'this child'}.` : `Confirm removing all module access for ${name || 'this child'}.`}</Body>
             <Body>The child will lose access to any unassigned areas. Bloom will note who made this change and when.</Body>
@@ -168,8 +156,12 @@ export default function FamilyChildScreen() {
             <Button label="Keep current assignments" secondary onPress={() => setConfirmModules(false)} disabled={busy} />
           </View>}
         {moduleAssignments.some((assignment) => assignment.updated_at) && <Body>Last assignment update: {new Date(moduleAssignments.filter((assignment) => assignment.updated_at).reduce((latest, assignment) => assignment.updated_at! > latest ? assignment.updated_at! : latest, '')).toLocaleString(getAppLocale())}</Body>}
-      </Panel>}
-      {(desktopColumns || section === 'limits') && <><Panel><Label>Screen-time credits</Label><Body>Available: {Math.round(child.balance * 100) / 100} minutes</Body>
+      </Panel>
+      {assignedGrowthModules.includes('study') && <ChildGrowthAiConsentControls key={`study-tutor:${childId}`} childId={childId} childName={name || 'this child'} moduleId="study" />}
+      {assignedGrowthModules.includes('read') && <ChildGrowthAiConsentControls key={`read-reflection:${childId}`} childId={childId} childName={name || 'this child'} moduleId="read" />}
+      {assignedGrowthModules.includes('study') && <ChildStudyDocumentControls key={`study-documents:${childId}`} childId={childId} childName={name || 'this child'} />}
+      </>}
+      {section === 'limits' && <><Panel><Label>Screen-time credits</Label><Body>Available: {Math.round(child.balance * 100) / 100} minutes</Body>
         {confirmCreditsEnabled === null ? <Button label={child.settings.credits_enabled ? 'Review turning credits off' : 'Review turning credits on'} secondary busy={busy} onPress={() => setConfirmCreditsEnabled(!child.settings.credits_enabled)} /> : <View style={sharedStyles.column}>
           <Body>{confirmCreditsEnabled ? 'Enable screen-time rewards for' : 'Turn off screen-time rewards for'} {name || 'this child'}? Bloom will save this change to their account.</Body>
           <Button label={`Confirm credits ${confirmCreditsEnabled ? 'on' : 'off'}`} busy={busy} onPress={() => void run(async () => { await updateCredits(childId, confirmCreditsEnabled); setConfirmCreditsEnabled(null); })} />
@@ -187,16 +179,10 @@ export default function FamilyChildScreen() {
       <CreditRulesEditor key={JSON.stringify(child.settings)} settings={child.settings} subjectLabel={name || 'this child'} onSave={async (rules) => { await updateCreditRules(childId, rules, child.settings.revision); await load(); }} />
       <GrowthRewardControls key={`growth-rewards:${childId}`} profileId={childId} editable={Boolean(profileId)} approvalByDefault
         allowedModules={assignedGrowthModules} heading="Manage Study, Read & Tasks rewards" />
-      {assignedGrowthModules.includes('study') && <ChildGrowthAiConsentControls key={`study-tutor:${childId}`} childId={childId} childName={name || 'this child'} moduleId="study" />}
-      {assignedGrowthModules.includes('read') && <ChildGrowthAiConsentControls key={`read-reflection:${childId}`} childId={childId} childName={name || 'this child'} moduleId="read" />}
-      {assignedGrowthModules.includes('study') && <ChildStudyDocumentControls key={`study-documents:${childId}`} childId={childId} childName={name || 'this child'} />}
       </>}
-      {(desktopColumns || section === 'overview') && <><Panel><Label>Coaching</Label><Body>Manage permission and review workout proposals. Private conversations stay with the child.</Body><Button label="Manage coaching" secondary onPress={() => router.push({ pathname: '/child-coaching', params: { childId, name } } as unknown as Href)} /></Panel>
+      {(section === 'requests') && <><Panel><Label>Coaching</Label><Body>Manage permission and review workout proposals. Private conversations stay with the child.</Body><Button label="Manage coaching" secondary onPress={() => router.push({ pathname: '/child-coaching', params: { childId, name } } as unknown as Href)} /></Panel>
       <Panel><Label>Competitions and search</Label><Body>Control whether this child appears in search and approve event requests.</Body><Button label="Manage competitions" secondary onPress={() => router.push({ pathname: '/child-competitions', params: { childId, name } } as unknown as Href)} /></Panel></>}
-      </View>
-      <View style={[styles.column, desktopColumns && styles.desktopColumn]}>
-      {desktopColumns && <WeeklyActivitySummary analytics={child.workoutAnalytics} />}
-      {(desktopColumns || section === 'activity') && <><Panel><Eyebrow>Recent activity · {name || 'child account'}</Eyebrow>
+      {section === 'activity' && <><WeeklyActivitySummary analytics={child.workoutAnalytics} /><Panel><Eyebrow>Recent activity · {name || 'child account'}</Eyebrow>
         {child.workoutAnalytics.history.length === 0 && <Body>No completed workouts are available yet.</Body>}
         {child.workoutAnalytics.history.map((item) => <View key={item.id} style={sharedStyles.row}><View style={sharedStyles.grow}><Label>{item.plan_title}</Label><Body>Completed by {name || 'this child'} · {new Date(item.completed_at).toLocaleString(getAppLocale())}</Body><Body>{item.exercises_completed} exercises · {item.sets_completed} sets</Body></View>{item.credits_earned_minutes > 0 && <Body>+{item.credits_earned_minutes.toLocaleString(getAppLocale(), { maximumFractionDigits: 2 })} min</Body>}</View>)}
         {child.workoutAnalytics.history.length === 20 && <Body>Showing the 20 most recent completed workouts available here.</Body>}
@@ -219,7 +205,7 @@ export default function FamilyChildScreen() {
             : <Button label={`Review deleting ${plan.title}`} variant="secondary" busy={busy} onPress={() => setConfirmPlanRemoval(plan.id)} />}</View>)}
         <Button label="Create workout for this child" onPress={() => router.push({ pathname: '/new-plan', params: { childId } } as Href)} />
       </Panel></>}
-      {(desktopColumns || section === 'limits') && <><Panel><Eyebrow>Shared website rules</Eyebrow><Body>Always rules reach the child’s iPhone, iPad, Android, and Mac. Each device needs website protection enabled. During Focus rules use Bloom’s Safari extension on iPhone and iPad. iOS supports up to 50 Always domains and may disable Safari Private Browsing.</Body>
+      {(section === 'limits') && <><Panel><Eyebrow>Shared website rules</Eyebrow><Body>Always rules reach the child’s iPhone, iPad, Android, and Mac. Each device needs website protection enabled. During Focus rules use Bloom’s Safari extension on iPhone and iPad. iOS supports up to 50 Always domains and may disable Safari Private Browsing.</Body>
         {child.websiteRules.map((rule) => <View key={rule.id} style={sharedStyles.row}>
           <View style={sharedStyles.grow}><Body>{rule.domain} · {rule.scope === 'always' ? 'Always' : 'During Focus'}</Body><Body>{rule.created_by === childId ? 'Added by child' : 'Parent-managed'}</Body></View>
           {confirmWebsiteRemoval === rule.id ? <View style={sharedStyles.column}><Body>Remove {rule.domain} ({rule.scope === 'always' ? 'always blocked' : 'blocked during Focus'}) for {name || 'this child'}?</Body><Button label="Confirm removal" secondary busy={busy} onPress={() => void run(async () => { await deleteWebsiteRule(childId, rule.id); setConfirmWebsiteRemoval(null); })} /><Button label="Keep rule" variant="tertiary" onPress={() => setConfirmWebsiteRemoval(null)} disabled={busy} /></View>
@@ -260,8 +246,7 @@ export default function FamilyChildScreen() {
         {pendingRule ? <View style={sharedStyles.column}><Body>Block {pendingRule.identifier} for {name || 'this child'} on {child.blockingDevices.find((device) => device.device_id === pendingRule.deviceId)?.display_name ?? pendingRule.platform}?</Body><Button label="Confirm blocking rule" busy={busy} onPress={() => void run(async () => { await addChildRule(childId, pendingRule.platform, pendingRule.kind, pendingRule.identifier, pendingRule.deviceId); setIdentifier(''); setPendingRule(null); })} /><Button label="Keep editing" variant="secondary" onPress={() => setPendingRule(null)} disabled={busy} /></View>
           : <Button label="Review blocking rule" busy={busy} disabled={!identifier.trim() || (kind === 'app' && (platform === 'ios' || !child.blockingDevices.some((device) => device.device_id === deviceId && device.platform === platform)))} onPress={() => setPendingRule({ platform, kind, identifier: identifier.trim(), deviceId: kind === 'app' ? deviceId : null })} />}
       </Panel></>}
-      </View>
-    </View></>}
+    </>}
   </Screen>;
 }
 
@@ -276,12 +261,6 @@ function WeeklyActivitySummary({ analytics }: { analytics: WorkoutAnalytics }) {
 }
 
 const styles = StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 15 },
-  workspace: { gap: 16 },
-  desktopWorkspace: { flexDirection: 'row', alignItems: 'flex-start' },
-  column: { flex: 1, gap: 16 },
-  desktopColumn: { minWidth: 320 },
   sectionTabs: { flexDirection: 'row', gap: 7 },
   sectionTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 5 },
   sectionTabText: { fontSize: 12, fontWeight: '700' },

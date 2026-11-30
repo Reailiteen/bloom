@@ -1,6 +1,7 @@
 import { getAppLocale } from '../../lib/locale-context';
 import { randomUUID } from 'expo-crypto';
-import { router, useFocusEffect } from 'expo-router';
+import { returnToPrevious } from '../../lib/app-navigation';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import BloomBlocking from '../../../modules/bloom-blocking/src/BloomBlockingModule';
@@ -106,7 +107,7 @@ function AndroidScheduledFocusScreen() {
   const available = Platform.OS === 'android';
   const enforced = status?.authorized && status.serviceConnected === true && !status.scheduleError;
   return <Screen safeAreaTop={false}>
-    <View style={sharedStyles.column}><Eyebrow>Focus & Blocking</Eyebrow><Heading>Scheduled Focus</Heading><Body>Routines use this device’s local time. Overlapping routines combine their restrictions.</Body><Body>Current screen-time reservations are timed and continue consuming credits while a routine blocks access.</Body><Button label="Back" variant="tertiary" onPress={() => router.back()} /></View>
+    <View style={sharedStyles.column}><Eyebrow>Focus & Blocking</Eyebrow><Heading>Scheduled Focus</Heading><Body>Routines use this device’s local time. Overlapping routines combine their restrictions.</Body><Body>Current screen-time reservations are timed and continue consuming credits while a routine blocks access.</Body><Button label="Back" variant="tertiary" onPress={() => returnToPrevious('/focus')} /></View>
     {!available ? <Panel><Body>Scheduled Focus is not available on this device.</Body></Panel> : <>
       <Panel><Label>{enforced ? 'Device service connected' : 'Device enforcement needs attention'}</Label><Body>{enforced ? 'Enabled routines apply on this device while the service remains connected.' : 'Allow Bloom’s Android Accessibility service and keep it running before relying on routines.'}</Body></Panel>
       {error && <ErrorText>{error}</ErrorText>}
@@ -248,7 +249,7 @@ function IosScheduledFocusScreen() {
     <View style={sharedStyles.column}>
       <Eyebrow>Focus & Blocking</Eyebrow><Heading>Scheduled Focus</Heading>
       <Body>Routines use this device’s local time. Overlapping routines combine their restrictions, including routines that run across midnight. iOS supports up to 18 enabled routines, each at least 15 minutes long.</Body>
-      <Button label="Back" variant="tertiary" onPress={() => router.back()} />
+      <Button label="Back" variant="tertiary" onPress={() => returnToPrevious('/focus')} />
     </View>
     <Panel>
       <Label>{!status ? 'Schedule status unavailable' : enforced ? 'Schedules ready on this device' : 'Device enforcement needs attention'}</Label>

@@ -14,7 +14,9 @@ export const site = {
   origin: configuredOrigin(),
 };
 
-export const allowIndexing = Boolean(site.origin && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview");
+export const allowIndexing = Boolean(
+  site.origin && process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview" && process.env.BLOOM_NO_INDEX !== "true",
+);
 
 export const publishedCanonical = (path: string) => site.origin ? `${site.origin}${path}` : undefined;
 

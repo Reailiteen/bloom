@@ -134,7 +134,7 @@ begin
     raise exception 'Invalid completion changed the session';
   end if;
   select credits_enabled into v_enabled from public.bloom_complete_workout(v_session, '[
-    {"exercise_id":"10000000-0000-0000-0000-000000000001","sets_completed":3,"reps_completed":10,"weight_kg":12.5},
+    {"exercise_id":"10000000-0000-0000-0000-000000000001","sets_completed":3,"reps_completed":10,"weight_kg":99},
     {"exercise_id":"10000000-0000-0000-0000-000000000002","sets_completed":1,"duration_seconds":60,"distance_km":2.5}
   ]'::jsonb);
   if v_enabled is distinct from false then raise exception 'Credit setting was not captured'; end if;

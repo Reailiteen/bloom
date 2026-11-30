@@ -1,15 +1,18 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Heading, Label, LocalizedText as Text, LocalizedTextInput as TextInput, Panel, Screen, sharedStyles, useIsDesktopColumns, useIsDesktopLayout, useReduceMotionPreference } from '../../components/bloom-ui';
 import { ExerciseArtwork } from '../../components/exercise-artwork';
 import { createPlan, createPlanForUser, loadCatalog, loadWorkoutPlan, SCHEDULE_DAYS, updatePlan, updatePlanForUser, type Exercise } from '../../lib/bloom';
 import { useBloom } from '../../lib/bloom-context';
 import { useBloomTheme } from '../../lib/theme-context';
+import { returnToPrevious } from '../../lib/app-navigation';
+import { translateText, useLocale } from '../../lib/locale-context';
 import { useAuth } from '../../lib/auth';
+import { hasValidScheduledDays } from '../../lib/workout-plan-validation';
 
 type Selection = { exercise: Exercise; sets: string; target: string; extra: string };
 type Step = 1 | 2;
@@ -65,6 +68,7 @@ export default function NewPlanScreen() {
   const { profileId } = useAuth();
   const { refresh } = useBloom();
   const { theme } = useBloomTheme();
+  const { language, isRTL } = useLocale();
   const desktop = useIsDesktopLayout();
   const desktopColumns = useIsDesktopColumns();
   const reduceMotion = useReduceMotionPreference();
@@ -80,6 +84,7 @@ export default function NewPlanScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dayError, setDayError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<ExerciseTypeFilter>('all');
   const [muscleFilter, setMuscleFilter] = useState<string | null>(null);
@@ -180,21 +185,39 @@ export default function NewPlanScreen() {
 
   function toggleDay(day: number) {
     setScheduledDays((current) => current.includes(day) ? current.filter((item) => item !== day) : [...current, day]);
+    setDayError(null);
   }
 
   function continueToExercises() {
     if (!title.trim() || title.trim().length > 100) { setError('Enter a plan name of up to 100 characters.'); return; }
+    if (!hasValidScheduledDays(scheduledDays)) { setDayError('Choose at least one training day before continuing.'); return; }
     setError(null);
+    setDayError(null);
     setStep(2);
   }
 
+  const previousStep = useCallback(() => {
+    setError(null);
+    setStep(1);
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android' || (step !== 2 && !saving)) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!saving) previousStep();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [previousStep, saving, step]));
+
   function goBack() {
-    if (router.canGoBack()) router.back();
-    else router.replace(childId ? '/family' : '/workouts');
+    if (step === 2) previousStep();
+    else returnToPrevious(childId ? '/family' : '/workouts');
   }
 
   async function save() {
     if (!title.trim() || title.trim().length > 100) { setError('Enter a plan name of up to 100 characters.'); setStep(1); return; }
+    if (!hasValidScheduledDays(scheduledDays)) { setDayError('Choose at least one training day before saving.'); setStep(1); return; }
     if (selected.length === 0) { setError('Choose at least one exercise.'); return; }
     const entries = selected.map((item) => ({ exercise_id: item.exercise.id, sets: Number(item.sets), target: Number(item.target), timed: isTimed(item.exercise), measurement: item.exercise.measurement_type, extra: item.extra.trim() === '' ? undefined : Number(item.extra) }));
     if (entries.some((item) => !Number.isSafeInteger(item.sets) || item.sets < 1 || item.sets > 20 || !Number.isSafeInteger(item.target) || item.target < 1 || item.target > (item.timed ? 86400 : 1000) || (item.extra !== undefined && (!Number.isFinite(item.extra) || item.extra > 1000 || item.extra < 0 || (item.measurement === 'time_distance' && item.extra === 0))))) {
@@ -208,7 +231,7 @@ export default function NewPlanScreen() {
         if (childId) await updatePlanForUser(childId, planId, planRevision, title, exercises, scheduledDays);
         else await updatePlan(planId, planRevision, title, exercises, scheduledDays);
         if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
-        if (childId) router.back();
+        if (childId) returnToPrevious('/family');
         else { await refresh(); router.replace('/workouts'); }
       } else if (childId) {
         const signature = JSON.stringify({ target: childId, title: title.trim(), exercises, scheduledDays });
@@ -220,7 +243,7 @@ export default function NewPlanScreen() {
         await createPlanForUser(childId, title, exercises, scheduledDays, requestId);
         pendingCreate.current = null;
         if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
-        router.back();
+        returnToPrevious('/family');
       } else {
         const signature = JSON.stringify({ target: profileId, title: title.trim(), exercises, scheduledDays });
         if (pendingCreate.current?.signature !== signature) pendingCreate.current = { signature, requestId: randomUUID() };
@@ -320,18 +343,19 @@ export default function NewPlanScreen() {
     </Panel>;
   }
 
-  return <Screen safeAreaTop={false}>
-    <View style={styles.headerRow}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Go back" accessibilityHint="Returns to the previous screen."
-        hitSlop={6} onPress={goBack} style={({ pressed }) => [styles.backButton, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }, pressed && styles.pressed]}>
-        <MaterialIcons name="arrow-back" size={22} color={exerciseColors.deep} />
-      </Pressable>
-      <View style={sharedStyles.grow}>
-        <Eyebrow>Workout builder</Eyebrow>
-        <Heading>{planId ? 'Edit a plan' : 'Create a plan'}</Heading>
-      </View>
+  return <Screen safeAreaTop={false} header={<View style={styles.headerRow}>
+    <Pressable accessibilityRole="button" accessibilityLabel={translateText(step === 2 ? 'Back to basic setup' : 'Back', language)}
+      disabled={saving} hitSlop={6} onPress={goBack} style={({ pressed }) => [styles.backButton, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }, pressed && styles.pressed]}>
+      <MaterialIcons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={22} color={exerciseColors.deep} />
+    </Pressable>
+    <View style={sharedStyles.grow}>
+      <Eyebrow>Workout builder</Eyebrow>
+      <Heading>{planId ? 'Edit a plan' : 'Create a plan'}</Heading>
     </View>
-
+    {step === 2 && <Button label="Save" onPress={() => void save()} busy={saving}
+      disabled={loading || saving || selected.length === 0 || !hasValidScheduledDays(scheduledDays)} />}
+  </View>}>
+    <Stack.Screen options={{ gestureEnabled: step === 1 && !saving }} />
     <View accessibilityRole="tablist" accessibilityLabel="Plan setup steps" style={styles.steps}>
       {([
         { id: 1 as const, label: 'Basic setup' },
@@ -371,6 +395,7 @@ export default function NewPlanScreen() {
               </Pressable>;
             })}
           </View>
+          {dayError && <ErrorText>{dayError}</ErrorText>}
         </View>
       </Panel>
       {error && <ErrorText>{error}</ErrorText>}
@@ -458,10 +483,7 @@ export default function NewPlanScreen() {
         </View>
       </Panel>}
       {error && <ErrorText>{error}</ErrorText>}
-      <View style={styles.footerActions}>
-        <Button label="Back to basic setup" variant="secondary" onPress={() => { setError(null); setStep(1); }} disabled={saving} />
-        <Button label={planId ? 'Save plan changes' : 'Save workout plan'} onPress={() => void save()} busy={saving} disabled={loading} />
-      </View>
+      {selected.length === 0 && <ErrorText>Choose at least one exercise before saving this plan.</ErrorText>}
     </>}
 
     <Modal visible={filtersOpen} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setFiltersOpen(false)} statusBarTranslucent>

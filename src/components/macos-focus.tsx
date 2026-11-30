@@ -2,7 +2,7 @@ import { getAppLocale } from '../lib/locale-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from './bloom-ui';
@@ -565,7 +565,6 @@ export function MacosFocus({ initialSection, openEarned = false, sharedWebsiteCo
       <Eyebrow>Focus</Eyebrow>
       <Heading>Block distractions</Heading>
       <Body>Choose apps or websites to block on this Mac.</Body>
-      <Button label="Back to settings" variant="tertiary" onPress={() => router.replace('/settings')} />
     </View>
 
     {message && <Body>{message}</Body>}

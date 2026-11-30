@@ -61,7 +61,6 @@ export default function ExerciseDetailScreen() {
   const mediaUrl = safeMediaUrl(exercise?.media_link ?? null);
 
   return <Screen safeAreaTop={false}>
-    <Button label="Back to exercise library" secondary onPress={() => router.back()} />
     {loading && <ActivityIndicator color={theme.modules.exercise.deep} />}
     {!loading && error && <Panel><ErrorText>{error}</ErrorText><Button label="Try again" onPress={() => void load()} /></Panel>}
     {!loading && exercise && <>
@@ -73,7 +72,7 @@ export default function ExerciseDetailScreen() {
           <Label>{index + 1}.</Label><View style={sharedStyles.grow}><Body>{instruction}</Body></View>
         </View>) : <Body>Written instructions are not available for this exercise yet.</Body>}
       </Panel>
-      {(exercise.measurement_type === 'reps_weight' || exercise.measurement_type === 'time_distance') && <Panel><Eyebrow>What to record</Eyebrow><Body>{exercise.measurement_type === 'reps_weight' ? 'Record repetitions and the weight used for each set.' : 'Record time and, when available, the distance covered.'}</Body></Panel>}
+      {(exercise.measurement_type === 'reps_weight' || exercise.measurement_type === 'time_distance') && <Panel><Eyebrow>What to record</Eyebrow><Body>{exercise.measurement_type === 'reps_weight' ? 'Record repetitions; the planned weight is shown during your workout.' : 'Record time and, when available, the distance covered.'}</Body></Panel>}
       <Panel><Eyebrow>Demonstration</Eyebrow>
         {mediaUrl ? <><Body>Open the linked demonstration in your device’s browser.</Body><Button label="Open demonstration" onPress={() => void openMedia()} busy={openingMedia} /></>
           : <Body>No secure demonstration link is available for this exercise.</Body>}

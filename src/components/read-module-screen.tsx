@@ -122,7 +122,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
       if (version === requestVersion.current) {
         const diagnostic = __DEV__ && cause instanceof GrowthDataQueryError
           ? ` [${cause.resource}${cause.code ? ` · ${cause.code}` : ''}]` : '';
-        setError(`Read data isn’t available right now. Retry when your connection is back.${diagnostic}`);
+        setError(`Couldn’t load your reading data. Try again.${diagnostic}`);
       }
     } finally {
       if (version === requestVersion.current) setLoading(false);
@@ -379,7 +379,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
     </>}
 
     {loading && <View style={styles.loading}><ActivityIndicator color={accent.deep} /></View>}
-    {!loading && error && section !== 'session' && <Panel><ErrorText>{error}</ErrorText><Body>Your saved reading records remain private and available when the connection returns.</Body><Button label="Try again" variant="secondary" onPress={() => void refresh()} /></Panel>}
+    {!loading && error && section !== 'session' && <Panel><ErrorText>{error}</ErrorText><Body>Reload to see your saved books and reading progress.</Body><Button label="Try again" variant="secondary" onPress={() => void refresh()} /></Panel>}
     {!loading && notice && section !== 'session-complete' && <View style={[styles.notice, { backgroundColor: accent.surface }]}><MaterialIcons name="check-circle-outline" size={19} color={accent.deep} /><Text style={[styles.noticeText, { color: accent.deep }]}>{notice}</Text></View>}
     {!loading && <OfflinePendingBanner profileId={profileId} pendingCount={pendingOfflineCount} onCountUpdated={setPendingOfflineCount} onSynced={refresh} />}
 

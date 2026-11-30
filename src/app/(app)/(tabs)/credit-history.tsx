@@ -1,6 +1,6 @@
 import { getAppLocale } from '../../../lib/locale-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Body, Button, DesktopContent, ErrorText, Eyebrow, Heading, Label, Panel, Screen, sharedStyles } from '../../../components/bloom-ui';
@@ -39,7 +39,6 @@ export default function CreditHistoryScreen() {
       <Eyebrow>Shared screen-time credits</Eyebrow>
       <Heading>Credit history</Heading>
       <Body>See the screen-time minutes you earned and used.</Body>
-      <Button label="Back" variant="tertiary" onPress={() => router.back()} />
     </View>
     <Panel>
       <Eyebrow>Current balance</Eyebrow>

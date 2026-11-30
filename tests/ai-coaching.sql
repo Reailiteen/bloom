@@ -139,6 +139,31 @@ do $$ begin
     raise exception 'Clearing the conversation did not preserve proposals or remove messages';
   end if;
 end $$;
+
+-- Adult profiles have a separate attestation requirement; consent must be recognized and revocation must take effect.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000171', true);
+do $$ begin
+  begin
+    perform public.bloom_begin_coach_request('17000000-0000-0000-0000-000000000176', 'chat', 'Help me plan movement');
+    raise exception using errcode = 'P0002', message = 'Adult coaching started without consent';
+  exception when raise_exception then
+    if sqlerrm <> 'Coaching consent and eligibility are required' then raise; end if;
+  end;
+  perform public.bloom_set_coach_preferences(true, true, 'Comfortable movement', 'beginner', '{}'::text[]);
+end $$;
+select public.bloom_begin_coach_request('17000000-0000-0000-0000-000000000176', 'chat', 'Help me plan movement');
+set local role service_role;
+select public.bloom_finish_coach_request('17000000-0000-0000-0000-000000000176', 'Start gently.', null);
+set local role authenticated;
+select public.bloom_set_coach_preferences(false, false, 'Comfortable movement', 'beginner', '{}'::text[]);
+do $$ begin
+  begin
+    perform public.bloom_begin_coach_request('17000000-0000-0000-0000-000000000177', 'chat', 'Help me plan movement again');
+    raise exception using errcode = 'P0002', message = 'Adult coaching continued after consent revocation';
+  exception when raise_exception then
+    if sqlerrm <> 'Coaching consent and eligibility are required' then raise; end if;
+  end;
+end $$;
 reset role;
 do $$ begin
   if exists (select 1 from bloom_private.coach_requests where profile_id = current_setting('bloom.coach_child')::uuid and prompt <> '[deleted]') then

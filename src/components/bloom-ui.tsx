@@ -1,10 +1,10 @@
-import type { ComponentProps, PropsWithChildren } from 'react';
+import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'expo-router';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useWindowDimensions, type TextInputProps, type TextProps } from 'react-native';
 import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { radii, spacing, typeScale, type ModuleKey } from '../theme';
 import { useBloomTheme } from '../lib/theme-context';
 import { moduleForPath } from '../lib/route-access';
@@ -18,8 +18,6 @@ const moduleDetails: Record<ModuleKey, { title: string; icon: ComponentProps<typ
   tasks: { title: 'Tasks', icon: 'check-box' },
 };
 
-export type BloomFloatingDockState = { visible: boolean; height: number; reportHeight: (height: number) => void };
-export const BloomFloatingDockContext = createContext<BloomFloatingDockState>({ visible: false, height: 0, reportHeight: () => undefined });
 
 export function BloomMark({ size = 32, monochrome = false }: { size?: number; monochrome?: boolean }) {
   const { theme } = useBloomTheme();
@@ -42,17 +40,21 @@ export function BloomWordmark({ size = 32 }: { size?: number }) {
 
 export const BloomImmersiveBrandContext = createContext(false);
 
-export function Screen({ children, safeAreaTop = true, branded = false }: PropsWithChildren<{ safeAreaTop?: boolean; branded?: boolean }>) {
+export function Screen({ children, safeAreaTop = true, safeAreaBottom = false, branded = false, header }: PropsWithChildren<{
+  safeAreaTop?: boolean;
+  safeAreaBottom?: boolean;
+  branded?: boolean;
+  header?: ReactNode;
+}>) {
   const { theme } = useBloomTheme();
   const desktop = useIsDesktopLayout();
-  const floatingDock = useContext(BloomFloatingDockContext);
   const immersiveBrand = useContext(BloomImmersiveBrandContext);
-  const insets = useSafeAreaInsets();
-  const bottomPadding = floatingDock.visible ? Math.max(floatingDock.height + 24, 112 + insets.bottom) : undefined;
-  return <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.canvas }]} edges={safeAreaTop ? ['top'] : []}>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.outer, desktop && styles.desktopOuter, floatingDock.visible && { paddingBottom: bottomPadding }]}>
+  return <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.canvas }]}
+    edges={{ top: safeAreaTop ? 'additive' : 'off', bottom: safeAreaBottom ? 'additive' : 'off' }}>
+    {header && <View style={[styles.screenHeader, { borderBottomColor: theme.colors.border }]}>{header}</View>}
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.outer, desktop && styles.desktopOuter]}>
       <View style={[styles.content, desktop && styles.desktopContent]}>
-        {(branded || immersiveBrand) && <BloomWordmark size={22} />}
+        {(branded || (immersiveBrand && !header)) && <BloomWordmark size={22} />}
         {children}
       </View>
     </ScrollView>
@@ -356,6 +358,7 @@ const styles = StyleSheet.create({
   rtlText: { writingDirection: 'rtl', textAlign: 'right' },
   rtlTextInput: { writingDirection: 'rtl', textAlign: 'right' },
   safe: { flex: 1 },
+  screenHeader: { paddingHorizontal: spacing.space5, paddingVertical: spacing.space2, borderBottomWidth: StyleSheet.hairlineWidth },
   outer: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.space5, paddingTop: spacing.space4, paddingBottom: spacing.space8 },
   desktopOuter: { paddingHorizontal: 40, paddingTop: 28, paddingBottom: 40 },
   content: { width: '100%', maxWidth: 740, gap: spacing.space4 },

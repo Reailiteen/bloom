@@ -59,7 +59,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const [studyInsights, setStudyInsights] = useState<{ profileId: string; approved: StudyPlanProposal[]; assessments: StudyAssessment[]; practice: Awaited<ReturnType<typeof loadStudyPracticeSuggestions>> } | null>(null);
   const [studyPlan, setStudyPlan] = useState<StudyPlanSlot[]>([]);
   const [studyPlanChanges, setStudyPlanChanges] = useState<StudyPlanChange[]>([]);
-  const [studyPlanRevision, setStudyPlanRevision] = useState(1);
+  const [studyPlanRevision, setStudyPlanRevision] = useState<number | null>(null);
   const [taskFocusSessions, setTaskFocusSessions] = useState<TaskFocusSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [snapshotTargetKey, setSnapshotTargetKey] = useState<string | null>(null);
@@ -241,7 +241,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       viewedTargetRef.current = null;
       snapshotTargetRef.current = null;
       setSubjectArtworkById({});
-      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setStudyPlanRevision(1); setTaskFocusSessions([]); setStudyProgressSummary(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
+      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setStudyPlanRevision(null); setTaskFocusSessions([]); setStudyProgressSummary(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
       setLoading(false); setHasStaleSnapshot(false); setError('Your Bloom profile is unavailable. Refresh your profile and try again.');
       return;
     }
@@ -250,7 +250,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       snapshotTargetRef.current = null;
       setSubjectArtworkById({});
       pendingCreate.current = null; pendingProjectCreate.current = null; pendingStart.current = null;
-      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setStudyPlanRevision(1); setTaskFocusSessions([]); setStudyProgressSummary(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
+      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setStudyPlanRevision(null); setTaskFocusSessions([]); setStudyProgressSummary(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
       setTitle(''); setNotes(''); setDueDate(''); setTargetMinutes(''); setAuthor(''); setGenre(''); setPageCount(''); setReadingStatus('want_to_read'); setProjectTitle(''); setProjectNotes(''); setTaskFilter('today'); setTaskPriority('medium');
     }
     setLoading(true); setError(null); setHasStaleSnapshot(false);
@@ -287,9 +287,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     } catch (cause) {
       if (request !== refreshRequest.current) return;
       setHasStaleSnapshot(snapshotTargetRef.current === targetKey);
-      const diagnostic = __DEV__ && cause instanceof GrowthDataQueryError
-        ? ` [${cause.resource}${cause.code ? ` · ${cause.code}` : ''}]` : '';
-      setError(`${content.title} data isn’t available right now. Retry in a moment.${diagnostic}`);
+      setError(cause instanceof GrowthDataQueryError && cause.code === '42501'
+        ? `This profile couldn’t access ${content.title.toLowerCase()} data.`
+        : `Couldn’t load ${content.title.toLowerCase()} data.`);
     } finally { if (request === refreshRequest.current) setLoading(false); }
   }, [content.title, effectiveSectionId, moduleId, profileId]);
 
@@ -588,10 +588,11 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const studySubjects = activeStudyItems.filter((item) => item.item_type === 'subject');
   const studyTodaySessions = studyProgressSummary?.today_activities ?? sessions.filter((session) => session.status === 'completed'
     && session.completed_at && dateKeyInTimeZone(Date.parse(session.completed_at), taskTimeZone) === todayInProfileTimeZone);
-  const studyTodaySeconds = studyProgressSummary?.today_seconds ?? 0;
+  const studyTodaySeconds = studyProgressSummary?.today_seconds ?? studyTodaySessions.reduce((total, session) =>
+    total + (session.duration_seconds ?? 0), 0);
   const studyTodayMinutes = Math.floor(studyTodaySeconds / 60);
   const studyTodayPlan = getTodaysStudyPlan(items, studyPlan, studyPlanChanges, todayInProfileTimeZone);
-  const studyTodaySessionCount = studyProgressSummary?.today_sessions ?? 0;
+  const studyTodaySessionCount = studyProgressSummary?.today_sessions ?? studyTodaySessions.length;
   const studyTodaySubjectCount = studyProgressSummary?.today_subject_count ?? 0;
   const studyWeekMinutes = Math.floor((studyProgressSummary?.week_seconds ?? 0) / 60);
   const studyWeekSessionCount = studyProgressSummary?.week_sessions ?? 0;
@@ -661,15 +662,11 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     {moduleId === 'study' ? (!isStudyImmersive && <>
       {!desktop && <View style={styles.studyHeader}>
         <View style={[styles.moduleIcon, { backgroundColor: theme.colors.surface }]}><MaterialIcons name="school" size={24} color={accent.deep} /></View>
-        <View style={sharedStyles.grow}><Eyebrow>Bloom Study</Eyebrow><Heading>Study</Heading><Body>Focus. Learn. Grow.</Body></View>
+        <View style={sharedStyles.grow}><Heading>Study</Heading></View>
       </View>}
       {!desktop && <StudyLocalNavigation modern={modernStudy} selected={selectedStudyTab ?? 'today'} accent={accent.deep} surface={accent.surface}
         onSelect={(id) => router.replace(sectionHref('study', id))} />
       }
-    {effectiveSectionId === 'today' && <ImageBackground source={bloomPillarCollectionImages.study} resizeMode="cover" imageStyle={styles.studyHeroImage} style={styles.studyHero}>
-        <View style={styles.studyHeroShade} />
-        <View style={styles.studyHeroCopy}><Text style={styles.studyHeroEyebrow}>TODAY</Text><Text style={styles.studyHeroTitle}>Deep focus, real progress.</Text></View>
-      </ImageBackground>}
     </>) : moduleId === 'tasks' && (!sectionId || sectionId === 'today') ? <ImageBackground source={bloomPillarCollectionImages.tasks} resizeMode="cover" imageStyle={styles.tasksHeroImage} style={[styles.tasksHero, desktop && styles.tasksHeroDesktop]}>
       <View pointerEvents="none" style={styles.tasksHeroShade} />
       <View style={styles.tasksHeroContent}>
@@ -704,14 +701,15 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       <ActivityIndicator color={accent.deep} />
       <Body>{moduleId === 'study' && effectiveSectionId === 'plan' ? 'Loading your weekly plan…' : `Loading ${content.title.toLowerCase()}…`}</Body>
     </View>}
-    {error && <View style={[styles.connectionNotice, { backgroundColor: theme.colors.surfaceSoft, borderColor: theme.colors.border }]}>
-      <MaterialIcons name="cloud-off" size={19} color={theme.colors.dangerText} />
+    {error && (!hasSnapshot || hasStaleSnapshot) && <View style={[styles.connectionNotice, { backgroundColor: theme.colors.surfaceSoft, borderColor: theme.colors.border }]}>
+      <MaterialIcons name="error-outline" size={19} color={theme.colors.dangerText} />
       <View style={sharedStyles.grow}>
-      <ErrorText>{error}</ErrorText>
-        <Body>{hasStaleSnapshot ? 'Showing the last saved version. Reconnect to edit.' : 'Read-only until connected. Changes are not saved offline.'}</Body>
+        <ErrorText>{error}</ErrorText>
+        <Body>{hasStaleSnapshot ? 'Showing the last loaded data. Retry to make changes.' : 'Try again to load your latest data.'}</Body>
       </View>
       <Button label="Retry" variant="tertiary" onPress={() => void refresh()} />
     </View>}
+    {error && hasSnapshot && !hasStaleSnapshot && <ErrorText>{error}</ErrorText>}
     {notice && <Panel><Body>{notice}</Body></Panel>}
     <OfflinePendingBanner profileId={profileId} pendingCount={pendingOfflineCount} onCountUpdated={setPendingOfflineCount} onSynced={refresh} />
 
@@ -735,7 +733,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
 
     {effectiveSectionId && !activeSection && <Panel><Eyebrow>{content.title}</Eyebrow><Label>Section not found</Label><Body>This page isn’t part of this pillar.</Body></Panel>}
 
-    {(!loading || (modernStudy && hasSnapshot)) && moduleId === 'study' && effectiveSectionId === 'today' && <>
+    {hasSnapshot && (!loading || modernStudy) && moduleId === 'study' && effectiveSectionId === 'today' && <>
       {activeTutor && <Panel>
         <Heading>Tutoring in progress</Heading><Body>Return to your conversation to continue or finish.</Body>
         <Button label="Resume tutoring" onPress={() => router.push(sectionHref('study', 'tutor'))} />
@@ -763,17 +761,19 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       <Panel>
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Today’s focus</Eyebrow><Label>{studyProgressSummary
           ? studyTodaySessionCount ? `${studyTodaySessionCount} completed session${studyTodaySessionCount === 1 ? '' : 's'}` : 'Ready when you are'
-          : 'Study totals unavailable'}</Label></View>
+          : studyTodaySessionCount ? 'Recent sessions today' : 'Today’s plan'}</Label></View>
           {studyTodayProgress !== null && <Text style={[styles.todayPercent, { color: accent.deep }]}>{studyTodayProgress}%</Text>}
         </View>
-        <View style={styles.todayMetrics}>
-          <StudyMetric value={studyProgressSummary ? studyTodaySessionCount ? formatTrackedMinutes(studyTodaySeconds) : '0 min' : '—'} label="studied" />
-          <StudyMetric value={studyProgressSummary ? studyTodaySubjectCount.toString() : '—'} label="subjects" />
-          <StudyMetric value={studyTodayPlannedMinutes ? formatMinutes(studyTodayPlannedMinutes) : '—'} label="planned" />
-        </View>
+        {(studyProgressSummary || studyTodaySessionCount > 0 || studyTodayPlannedMinutes > 0) && <View style={styles.todayMetrics}>
+          {(studyProgressSummary || studyTodaySessionCount > 0) && <>
+            <StudyMetric value={studyTodaySessionCount ? formatTrackedMinutes(studyTodaySeconds) : '0 min'} label="studied" />
+            {studyProgressSummary && <StudyMetric value={studyTodaySubjectCount.toString()} label="subjects" />}
+          </>}
+          {studyTodayPlannedMinutes > 0 && <StudyMetric value={formatMinutes(studyTodayPlannedMinutes)} label="planned" />}
+        </View>}
         {studyTodayProgress !== null && <ProgressBar value={studyTodayProgress} label="Today's planned study time completed" color={accent.deep} />}
         {!studyTodayPlannedMinutes && <Body>No study time planned today.</Body>}
-        {!studyProgressSummary ? <Body>Study totals and reward status are unavailable.</Body> :
+        {studyProgressSummary &&
           <Body>{formatMinutes(studyWeekRewardedMinutes)} screen time earned this week{studyWeekPendingRewards ? ` · ${studyWeekPendingRewards} pending` : ''}</Body>}
         {!modernStudy && !managedIndependent && !activePractice && !activeExam && !activeTutor && !activeSession && <Button label="Start study session" onPress={() => setShowStudyStartSetup((current) => !current)} disabled={readOnly || !studySubjects.length} />}
         {activeSession && <Body>Continue your active session above.</Body>}
@@ -868,13 +868,17 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         onLearningCheck={(itemId) => router.push({ pathname: '/apps/study/[section]', params: { section: 'learning-check', itemId } })} />
     </>}
 
+    {!loading && hasSnapshot && effectiveSectionId === 'plan' && studyPlanRevision === null && <Panel>
+      <Body>Your weekly plan is available to view. Bloom couldn’t verify access to edit it.</Body>
+      <Button label="Retry" variant="secondary" onPress={() => void refresh()} />
+    </Panel>}
     {modernStudy && hasSnapshot && effectiveSectionId === 'plan' && profileId && <StudyPlanProposals key={profileId}
-      profileId={profileId} subjects={studySubjects} today={todayInProfileTimeZone} readOnly={readOnly}
+      profileId={profileId} subjects={studySubjects} today={todayInProfileTimeZone} readOnly={readOnly || studyPlanRevision === null}
       existingBlocks={(date) => getTodaysStudyPlan(items, studyPlan, studyPlanChanges, date)} />}
-    {!loading && moduleId === 'study' && effectiveSectionId === 'plan' && <StudyPlanPanel key={`${profileId}:${studyPlanRevision}`} items={items} slots={studyPlan} changes={studyPlanChanges}
+    {!loading && hasSnapshot && moduleId === 'study' && effectiveSectionId === 'plan' && <StudyPlanPanel key={`${profileId}:${studyPlanRevision}`} items={items} slots={studyPlan} changes={studyPlanChanges}
       planRevision={studyPlanRevision}
       completedWeekMinutes={studyWeekMinutes} today={todayInProfileTimeZone} todayDayOfWeek={new Date(`${todayInProfileTimeZone}T12:00:00Z`).getUTCDay()}
-      readOnly={readOnly} onSaved={() => void refresh()} />}
+      readOnly={readOnly || studyPlanRevision === null} onSaved={() => void refresh()} />}
 
     {modernStudy && (!loading || hasSnapshot) && !showWorkspace && effectiveSectionId === 'subjects' && <>
       <Panel>
@@ -958,6 +962,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         <Body>Started {new Date(activeSession.started_at).toLocaleTimeString(getAppLocale(), { timeZone: taskTimeZone, hour: 'numeric', minute: '2-digit' })} · {activeSession.source_device_name}</Body>
         <Button label="Finish session" onPress={() => void endSession(activeSession, false)} busy={saving} disabled={readOnly} />
         <Button label="Cancel session" variant="secondary" onPress={() => void endSession(activeSession, true)} disabled={saving || readOnly} />
+        <Button label="Back to Study" variant="tertiary" onPress={() => router.replace(sectionHref('study', 'today'))} disabled={saving} />
       </> : <><Body>No study session is active.</Body><Button label="Back to Today" variant="secondary" onPress={() => router.replace(sectionHref('study', 'today'))} /></>}
     </Panel>}
 
@@ -1463,12 +1468,6 @@ const styles = StyleSheet.create({
   studyNav: { flexDirection: 'row', gap: 3, padding: 4, flexGrow: 1 },
   studyNavItem: { flex: 1, minHeight: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5, paddingHorizontal: 12 },
   studyNavLabel: { fontSize: 12, fontWeight: '700' },
-  studyHero: { height: 168, borderRadius: 26, overflow: 'hidden', justifyContent: 'flex-end' },
-  studyHeroImage: { borderRadius: 26 },
-  studyHeroShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(15, 28, 58, 0.34)' },
-  studyHeroCopy: { padding: 20, gap: 5 },
-  studyHeroEyebrow: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-  studyHeroTitle: { color: '#FFFFFF', fontSize: 25, lineHeight: 31, fontWeight: '800', maxWidth: 280 },
   studySection: { gap: 12 },
   subjectArtworkChooser: { gap: 10 },
   todayMetrics: { flexDirection: 'row', gap: 10 },

@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { ActivityIndicator, AppState, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BloomImmersiveBrandContext, Body, Button, ErrorText, Panel, Screen } from '../../components/bloom-ui';
+import { overlayRouteOptions } from '../../components/route-overlay';
 import { BloomAppHeader, BloomDesktopNavigation, BloomDesktopSectionNavigation } from '../../components/app-shell';
 import { trackEvent } from '../../lib/analytics';
 import { useAuth } from '../../lib/auth';
@@ -139,7 +140,11 @@ export default function AppLayout() {
               {!immersive && pathname === '/' && <BillingNotice />}
               <View style={styles.routeStack}>
                 <BloomImmersiveBrandContext.Provider value={immersive && pathname !== '/onboarding'}>
-                  <Stack screenOptions={{ headerShown: false }} />
+                  <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="device-detail" options={overlayRouteOptions} />
+                    <Stack.Screen name="privacy" options={overlayRouteOptions} />
+                    <Stack.Screen name="profile-switch" options={overlayRouteOptions} />
+                  </Stack>
                 </BloomImmersiveBrandContext.Provider>
               </View>
             </View>

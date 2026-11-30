@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 
 function keyFor(name: string) {
   const key = process.env[name];
@@ -42,6 +43,10 @@ export function verifyToken(token: unknown, purpose: "confirm" | "manage") {
 }
 
 export function trustedClientAddress(request: Request) {
+  if (process.env.BLOOM_NETLIFY === "true") {
+    const address = request.headers.get("x-nf-client-connection-ip")?.trim() ?? "";
+    return isIP(address) ? address : "unknown";
+  }
   const trusted = request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-real-ip") ?? "unknown";
   const candidate = trusted.split(",", 1)[0].trim();
   return candidate.length <= 80 && /^[0-9a-f:.]+$/iu.test(candidate) ? candidate : "unknown";

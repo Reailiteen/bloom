@@ -1,5 +1,10 @@
 import { supabase } from './supabase';
 
+export type CoachRequestErrorCode = 'consent_required' | 'request_limit' | 'request_in_progress' | 'child_unavailable' | 'unavailable';
+export class CoachRequestError extends Error {
+  constructor(readonly code: CoachRequestErrorCode) { super(code); }
+}
+
 export type CoachSettings = { sharing_consent: boolean; adult_attested: boolean; parent_enabled: boolean;
   parent_sharing_consent: boolean; minor_eligible_attested: boolean; goals: string;
   experience: 'beginner' | 'intermediate' | 'experienced'; equipment: string[] };
@@ -28,7 +33,19 @@ export async function saveCoachPreferences(consent: boolean, adult: boolean, goa
 }
 export async function sendCoachRequest(requestId: string, kind: 'chat' | 'weekly', prompt: string) {
   const { error } = await client().functions.invoke('bloom-coach', { body: { request_id: requestId, kind, prompt } });
-  if (error) throw error;
+  if (!error) return;
+  let code: CoachRequestErrorCode = 'unavailable';
+  if (typeof error === 'object' && error !== null && 'context' in error) {
+    const context = (error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      try {
+        const body = await context.clone().json() as { error_code?: unknown };
+        if (body.error_code === 'consent_required' || body.error_code === 'request_limit'
+          || body.error_code === 'request_in_progress' || body.error_code === 'child_unavailable') code = body.error_code;
+      } catch { /* Preserve the generic service error if the response is not JSON. */ }
+    }
+  }
+  throw new CoachRequestError(code);
 }
 export async function clearCoachConversation() {
   const { error } = await client().rpc('bloom_clear_coach_conversation');

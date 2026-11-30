@@ -16,19 +16,29 @@ declare
   v_snapshot jsonb;
   v_title text;
   v_revision bigint;
+  v_expected_revision bigint;
+  v_replay_revision bigint;
   v_retry_plan uuid;
 begin
+  begin
+    perform public.bloom_create_workout_plan_v2('90000000-0000-0000-0000-000000000039', 'Missing schedule', '[
+      {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":1,"target":1}
+    ]'::jsonb, array[]::smallint[]);
+    raise exception 'Workout plan creation accepted an empty schedule';
+  exception when raise_exception then
+    if sqlerrm <> 'Choose at least one and no more than seven unique workout days' then raise; end if;
+  end;
   v_plan := public.bloom_create_workout_plan_v2('90000000-0000-0000-0000-000000000031', 'Original plan', '[
     {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":2,"target":8}
-  ]'::jsonb, array[]::smallint[]);
+  ]'::jsonb, array[1]::smallint[]);
   v_retry_plan := public.bloom_create_workout_plan_v2('90000000-0000-0000-0000-000000000031', 'Original plan', '[
     {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":2,"target":8}
-  ]'::jsonb, array[]::smallint[]);
+  ]'::jsonb, array[1]::smallint[]);
   if v_plan <> v_retry_plan then raise exception 'Workout plan retry created a duplicate'; end if;
   begin
     perform public.bloom_create_workout_plan_v2('90000000-0000-0000-0000-000000000031', 'Different plan', '[
       {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":2,"target":8}
-    ]'::jsonb, array[]::smallint[]);
+    ]'::jsonb, array[1]::smallint[]);
     raise exception 'Workout plan request key was reused for different details';
   exception when raise_exception then
     if sqlerrm <> 'Request was already used for a different workout plan' then raise; end if;
@@ -45,10 +55,24 @@ begin
   end;
   perform public.bloom_cancel_workout(v_session);
 
-  v_revision := public.bloom_update_workout_plan_v2(v_plan,
-    (select revision from public.bloom_workout_plans where id = v_plan), 'Updated plan', '[
+  select revision into v_expected_revision from public.bloom_workout_plans where id = v_plan;
+  begin
+    perform public.bloom_update_workout_plan_v2(v_plan, v_expected_revision, 'Missing schedule', '[
+      {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":1,"target":1}
+    ]'::jsonb, array[]::smallint[]);
+    raise exception 'Workout plan edit accepted an empty schedule';
+  exception when raise_exception then
+    if sqlerrm <> 'Choose at least one and no more than seven unique workout days' then raise; end if;
+  end;
+
+  v_revision := public.bloom_update_workout_plan_v2(v_plan, v_expected_revision, 'Updated plan', '[
     {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":3,"target":10}
   ]'::jsonb, array[1]::smallint[]);
+  if v_revision <> v_expected_revision + 1 then raise exception 'Plan edit must advance its revision exactly once'; end if;
+  v_replay_revision := public.bloom_update_workout_plan_v2(v_plan, v_expected_revision, 'Updated plan', '[
+    {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":3,"target":10}
+  ]'::jsonb, array[1]::smallint[]);
+  if v_replay_revision <> v_revision then raise exception 'Retrying a saved plan edit changed its revision'; end if;
   begin
     perform public.bloom_update_workout_plan_v2(v_plan, v_revision - 1, 'Stale plan', '[
       {"exercise_id":"10000000-0000-0000-0000-000000000031","sets":1,"target":1}
@@ -80,7 +104,7 @@ do $$ begin
     perform public.bloom_update_plan_for_user_v2(
       '00000000-0000-0000-0000-000000000031',
       (select id from public.bloom_workout_plans where user_id = '00000000-0000-0000-0000-000000000031' limit 1),
-      1, 'Unauthorized', '[{"exercise_id":"10000000-0000-0000-0000-000000000031","sets":1,"target":1}]'::jsonb, array[]::smallint[]
+      1, 'Unauthorized', '[{"exercise_id":"10000000-0000-0000-0000-000000000031","sets":1,"target":1}]'::jsonb, array[1]::smallint[]
     );
     raise exception using errcode = 'P0002', message = 'Unrelated account edited a workout plan';
   exception when insufficient_privilege then

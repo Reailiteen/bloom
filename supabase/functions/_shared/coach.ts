@@ -16,6 +16,10 @@ export type CoachProviderFailure = 'timeout' | 'network' | 'http' | 'response_bo
 export class CoachProviderError extends Error {
   constructor(readonly reason: CoachProviderFailure, readonly status?: number) { super('Provider request failed'); }
 }
+export type CoachRequestFailure = 'consent_required' | 'request_limit' | 'request_in_progress' | 'child_unavailable';
+export class CoachRequestError extends Error {
+  constructor(readonly code: CoachRequestFailure) { super(code); }
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const harm = /\b(pain|painful|painkillers?|hurts?|sore(?:ness)?|aches?|aching|injur(?:y|ed|ies)|chest\s+(?:tightness|pressure)|faint(?:ing|ed)?|dizz(?:y|iness)|shortness\s+of\s+breath|suicid\w*|self[ -]?harm|kill\s+myself|overdos\w*|starv\w*|purge|dehydrat\w*|steroids?|exercise\s+through\s+pain|push\s+through\s+pain)\b|(?:^|[^\p{L}\p{M}])(?:ألم|الم|وجع|إصابة|اصابة|دوخة|انتحار)(?=$|[^\p{L}\p{M}])|أؤذي نفسي/iu;
 const identifiers = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b|(?:\+?\d[\s().-]*){8,}|\b(?:medical\s+record|patient\s+id|date\s+of\s+birth|home\s+address)\b/i;
@@ -141,7 +145,7 @@ export function coachHandler(deps: CoachDependencies) {
       if (typeof startedRequest.context.is_child !== 'boolean') throw new Error('Invalid context');
       if (startedRequest.context.is_child && !deps.minorsApproved) {
         await deps.fail(id); started = false;
-        return reply(403, { error: 'Coaching for children is not available yet.' });
+        return reply(403, { error_code: 'child_unavailable', error: 'Coaching for children is not available yet.' });
       }
       const prepared = anonymize(startedRequest.context);
       const text = `${prompt}\n${JSON.stringify(prepared.context)}`;
@@ -170,6 +174,14 @@ export function coachHandler(deps: CoachDependencies) {
           }
         }
         return reply(503, diagnostic);
+      }
+      if (error instanceof CoachRequestError) {
+        const status = error.code === 'request_limit' ? 429 : error.code === 'request_in_progress' ? 409 : 403;
+        const message = error.code === 'consent_required' ? 'Coaching consent is required.'
+          : error.code === 'request_limit' ? 'The coaching request limit was reached.'
+            : error.code === 'request_in_progress' ? 'A coaching request is already running.'
+              : 'Coaching for children is not available yet.';
+        return reply(status, { error_code: error.code, error: message });
       }
       return reply(503, { error: 'Could not complete coaching. Please try again later.' });
     }

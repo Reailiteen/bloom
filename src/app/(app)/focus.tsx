@@ -574,7 +574,6 @@ export default function FocusScreen() {
       breakRemainingMillis={breakRemainingMillis}
       onChangeBreakSettings={(enabled, durationMinutes) => void changeBreakSettings(enabled, durationMinutes)}
       onEndBreak={() => void endActiveBreak()}
-      onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')}
       onChangeSelected={setSelected}
       onSaveSelection={saveSelection}
       onCancelSelection={cancelSelection}
@@ -610,7 +609,6 @@ export default function FocusScreen() {
     earnedAccessContent={earnedAccessContent}
     onChangeBreakSettings={(enabled, durationMinutes) => void changeBreakSettings(enabled, durationMinutes)}
     onEndBreak={() => void endActiveBreak()}
-    onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')}
     onChooseTargets={() => void chooseTargets()}
     onToggleBlocking={() => void toggleBlocking()}
     onAuthorizeAlwaysWebsites={() => void authorizeAlwaysWebsiteRules()}
@@ -630,7 +628,6 @@ export default function FocusScreen() {
       <Body>Native blocking controls are unavailable in this browser. Open Bloom on iPhone, Android, or Mac to manage on-device protection.</Body>
       {error && <ErrorText>{error}</ErrorText>}
       {sharedWebsiteControls && <Panel>{sharedWebsiteControls}</Panel>}
-      <Button label="Back to settings" variant="tertiary" onPress={() => router.replace('/settings')} />
     </View>
   </Screen>;
 }

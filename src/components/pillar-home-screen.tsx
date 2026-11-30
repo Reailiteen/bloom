@@ -7,7 +7,7 @@ import { Body, Button, ErrorText, Eyebrow, FeatureTile, Heading, Label, Localize
 import { GrowthModuleScreen } from './growth-module-screen';
 import { useBloom } from '../lib/bloom-context';
 import { useBloomTheme } from '../lib/theme-context';
-import type { ModuleKey } from '../theme';
+import { fontWeights, typeScale, type ModuleKey } from '../theme';
 import { bloomPillarCollectionImages } from '../assets/bloom-images';
 import { formatScheduledDays, SCHEDULE_DAYS, startWorkout, type WorkoutHistoryItem, type WorkoutPlan } from '../lib/bloom';
 import { dateKeyInTimeZone } from '../lib/date-utils';
@@ -110,7 +110,7 @@ function ExerciseHomeScreen() {
           setActionError(null);
           selectSection(item.id);
         }} style={[styles.localNavItem, selected && { backgroundColor: theme.colors.surface, shadowColor: theme.colors.ink, shadowOpacity: 0.06, shadowRadius: 6, elevation: 1 }]}>
-          <Text style={[styles.localNavText, { color: selected ? colors.deep : theme.colors.inkMuted }]}>{item.title}</Text>
+          <Text numberOfLines={1} style={[styles.localNavText, { color: selected ? colors.deep : theme.colors.inkMuted }]}>{item.title}</Text>
         </Pressable>;
       })}
     </View>}
@@ -205,13 +205,10 @@ function ExerciseHomeScreen() {
           {analytics.weekly_workout_target !== null && <ProgressBar value={analytics.workouts_completed / Math.max(1, analytics.weekly_workout_target) * 100} label={`${analytics.workouts_completed} of ${analytics.weekly_workout_target} workouts`} color={colors.accent} />}
           <View style={styles.progressStats}>
             <View style={styles.progressStat}><Heading>{analytics.active_days}</Heading><Body>active days</Body></View>
-            <View style={styles.progressStat}><Heading>{analytics.sets_completed}</Heading><Body>sets logged</Body></View>
-            <View style={styles.progressStat}><Heading>{analytics.reps_completed}</Heading><Body>repetitions</Body></View>
           </View>
           <View style={styles.progressStats}>
             <View style={styles.progressStat}><Label>{analytics.exercise_minutes} min</Label><Body>timed exercise</Body></View>
             <View style={styles.progressStat}><Label>{analytics.distance_km} km</Label><Body>distance</Body></View>
-            <View style={styles.progressStat}><Label>{analytics.weight_volume_kg} kg</Label><Body>weight volume</Body></View>
           </View>
         </Panel>
         <WorkoutWeekChart history={analytics.history} timeZone={timeZone} todayKey={todayKey} />
@@ -342,7 +339,7 @@ const styles = StyleSheet.create({
   heroActionText: { fontSize: 13, lineHeight: 18, fontWeight: '800' },
   localNav: { flexDirection: 'row', borderWidth: 1, borderRadius: 18, padding: 4, gap: 3 },
   localNavItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingHorizontal: 4 },
-  localNavText: { fontSize: 13, fontWeight: '700' },
+  localNavText: { ...typeScale.supporting, fontWeight: fontWeights.semibold, textAlign: 'center', includeFontPadding: false },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   smallIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   summary: { flexDirection: 'row', gap: 4 },

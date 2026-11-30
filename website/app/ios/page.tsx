@@ -24,7 +24,7 @@ export default function IOSPage() {
         </section>
         <section className="ios-launch-form" id="join" tabIndex={-1} aria-labelledby="ios-signup-title">
           <h2 id="ios-signup-title">Get launch updates</h2>
-          <p>Join with your email address. No Bloom account required.</p>
+          <p>Join with your name and email address. No Bloom account required.</p>
           <WaitlistForm initialDevice="ios" />
         </section>
       </div>

@@ -1,0 +1,94 @@
+{
+  "images": {
+    "mark": {
+      "file": "assets/mark.png",
+      "source": "assets/images/bloom-v3-assets/bloom-logo-trimmed.png"
+    },
+    "focus": {
+      "file": "assets/focus.png",
+      "source": ".design/bloom-superapp-redesign/screenshots/review-focus-mobile-iphone17pro.png",
+      "notes": "iPhone simulator. Focus blocking is off."
+    },
+    "home": {
+      "file": "assets/home.png",
+      "source": ".design/bloom-superapp-redesign/screenshots/review-home-mobile-iphone17pro.png",
+      "notes": "iPhone simulator. Reviewed Personal Mode, 0 min available."
+    },
+    "site": {
+      "file": "assets/site.png",
+      "source": "website/ production build served with next start",
+      "notes": "Hero and first following section. Canvas pans down the capture."
+    },
+    "wide": {
+      "file": "assets/wide.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture",
+      "notes": "Wide layout fallback. No native macOS enforcement shown."
+    },
+    "mobile": {
+      "file": "assets/mobile.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture",
+      "notes": "Mobile-width Expo layout with the same synthetic balance as wide."
+    },
+    "tasks": {
+      "file": "assets/tasks.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "exercise": {
+      "file": "assets/exercise.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "study": {
+      "file": "assets/study.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "read": {
+      "file": "assets/read.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "exerciseAfter": {
+      "file": "assets/exerciseAfter.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "studyAfter": {
+      "file": "assets/studyAfter.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "tasksAfter": {
+      "file": "assets/tasksAfter.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "readAfter": {
+      "file": "assets/readAfter.png",
+      "source": "Current Expo web export with an isolated Personal Mode fixture"
+    }
+  },
+  "actions": {
+    "exercise": {
+      "after": "exerciseAfter",
+      "x": 0.3212176067073171,
+      "y": 0.39878048780487807,
+      "control": "Plans"
+    },
+    "study": {
+      "after": "studyAfter",
+      "x": 0.6269817073170731,
+      "y": 0.22195121951219512,
+      "control": "Courses"
+    },
+    "tasks": {
+      "after": "tasksAfter",
+      "x": 0.15701219512195122,
+      "y": 0.6853658536585366,
+      "control": "Today"
+    },
+    "read": {
+      "after": "readAfter",
+      "x": 0.3882526676829268,
+      "y": 0.2634146341463415,
+      "control": "Library"
+    }
+  },
+  "site": {
+    "scroll": 560
+  }
+}

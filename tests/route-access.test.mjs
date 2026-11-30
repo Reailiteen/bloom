@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isChildRestrictedRoute, isFamilySpaceRoute } from '../src/lib/route-access.ts';
+import { appBackDestination, isChildRestrictedRoute, isFamilySpaceRoute } from '../src/lib/route-access.ts';
 
 test('child approvals and management remain in Family Space context', () => {
   for (const route of ['/family', '/family-child', '/child-coaching', '/child-competitions']) {
@@ -36,4 +36,31 @@ test('child module routes require explicit assignments while shared routes remai
   }
   assert.equal(isChildRestrictedRoute('/apps/study', true, ['exercise']), true);
   assert.equal(isChildRestrictedRoute('/session', true, []), false, 'an existing session can be safely completed');
+});
+
+test('the shared header gives secondary routes a section-aware Back fallback', () => {
+  const destinations = {
+    '/activity': '/',
+    '/focus': '/settings',
+    '/family-child': '/family',
+    '/exercise/123': '/library',
+    '/apps/read/item': '/apps/read/library',
+    '/apps/study/practice': '/study',
+    '/apps/tasks/projects': '/tasks',
+  };
+  for (const [route, destination] of Object.entries(destinations)) {
+    assert.equal(appBackDestination(route), destination, route);
+  }
+});
+
+test('every secondary Exercise route has a clear Back destination', () => {
+  for (const route of ['/workouts', '/library', '/coach', '/competitions', '/exercise/123']) {
+    assert.ok(appBackDestination(route), route);
+  }
+});
+
+test('primary routes and flows with their own exit do not get a duplicate Back control', () => {
+  for (const route of ['/', '/exercise', '/study', '/read', '/tasks', '/device-detail', '/privacy', '/profile-switch', '/new-plan', '/apps/read/edit']) {
+    assert.equal(appBackDestination(route), null, route);
+  }
 });

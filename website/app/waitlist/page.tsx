@@ -94,7 +94,7 @@ const questions = [
   {
     id: "waitlist-launch",
     q: "How will I know when Bloom launches?",
-    a: "After you confirm your email, we’ll send launch updates to that address. Joining the list is for notifications; it does not reserve early access, a discount, or a free subscription.",
+    a: "We’ll use the email you provide for launch updates. Joining the list does not reserve early access, a discount, or a free subscription.",
   },
 ];
 

@@ -31,7 +31,6 @@ type Props = {
   earnedAccessContent: ReactNode;
   onChangeBreakSettings: (enabled: boolean, durationMinutes: number) => void;
   onEndBreak: () => void;
-  onBack: () => void;
   onChooseTargets: () => void;
   onToggleBlocking: () => void;
   onAuthorizeAlwaysWebsites: () => void;
@@ -61,7 +60,6 @@ export function IosFocusSettings(props: Props) {
       <Eyebrow>Focus</Eyebrow>
       <Heading>Block distractions</Heading>
       <Body>Choose apps or websites to block on this iPhone or iPad.</Body>
-      <Button label="Back to settings" variant="tertiary" onPress={props.onBack} />
     </View>
 
     <Panel>

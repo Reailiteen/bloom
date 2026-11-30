@@ -1,4 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
+import { returnToPrevious } from '../../lib/app-navigation';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, View } from 'react-native';
 import BloomBlocking from '../../../modules/bloom-blocking/src/BloomBlockingModule';
@@ -70,7 +71,7 @@ function AndroidManualFocus() {
   }
   const connected = status?.authorized && status.serviceConnected === true && !status.manualFocusError;
   return <Screen safeAreaTop={false}>
-    <View style={sharedStyles.column}><Eyebrow>Focus & Blocking</Eyebrow><Heading>Manual Focus</Heading><Body>Block your chosen apps and websites whenever you want to focus.</Body><Button label="Back" variant="tertiary" onPress={() => router.back()} /></View>
+    <View style={sharedStyles.column}><Eyebrow>Focus & Blocking</Eyebrow><Heading>Manual Focus</Heading><Body>Block your chosen apps and websites whenever you want to focus.</Body><Button label="Back" variant="tertiary" onPress={() => returnToPrevious('/focus')} /></View>
     {Platform.OS !== 'android' ? <Panel><Body>Independent Manual Focus is not available on this device. Existing Focus controls remain available where supported.</Body></Panel> : <>
       <Panel>
         <Label>{!focus ? 'Status unavailable' : !connected ? 'Device enforcement needs attention' : focus.active ? 'Manual Focus active' : 'Manual Focus inactive'}</Label>

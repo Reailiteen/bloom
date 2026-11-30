@@ -10,7 +10,9 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000801
 do $$
 declare
   v_ex uuid;
+  v_weight_ex uuid;
   v_plan uuid;
+  v_weight_plan uuid;
   v_study uuid;
   v_read uuid;
   v_task uuid;
@@ -27,6 +29,10 @@ begin
   v_ex := public.bloom_create_custom_exercise('Offline Pushup', 'Bodyweight', 'reps_only');
   v_plan := public.bloom_create_workout_plan('Offline Plan', jsonb_build_array(
     jsonb_build_object('exercise_id', v_ex, 'sets', 2, 'target', 10)
+  ));
+  v_weight_ex := public.bloom_create_custom_exercise('Offline Weighted Press', 'Press', 'reps_weight');
+  v_weight_plan := public.bloom_create_workout_plan('Offline Weighted Plan', jsonb_build_array(
+    jsonb_build_object('exercise_id', v_weight_ex, 'sets', 2, 'target', 8, 'weight_kg', 20)
   ));
   v_study := public.bloom_create_growth_item('study', 'subject', 'Offline Study', '', null, 30, '80000000-0000-0000-0000-000000000001');
   v_read := public.bloom_create_growth_item('read', 'reading', 'Offline Book', '', null, null, '80000000-0000-0000-0000-000000000002');
@@ -61,6 +67,16 @@ begin
     or (v_res->>'duration_seconds')::integer <> 1200
     or (v_res->>'credits_earned_minutes')::integer <> 0 then
     raise exception 'Offline workout sync failed: % / %', v_res, v_dup;
+  end if;
+
+  v_res := public.bloom_sync_offline_workout(
+    '81000000-0000-0000-0000-000000000003', v_weight_plan,
+    now() - interval '2 hours', now() - interval '1 hour 40 minutes', 1200,
+    jsonb_build_array(jsonb_build_object('exercise_id', v_weight_ex, 'sets_completed', 2, 'reps_completed', 8, 'weight_kg', 99))
+  );
+  if (select (exercise_results->0->>'weight_kg')::numeric from public.bloom_workout_sessions
+      where client_activity_id = '81000000-0000-0000-0000-000000000003') is distinct from 20 then
+    raise exception 'Offline workout trusted submitted weight instead of planned weight';
   end if;
 
   -- 1b. A failed online finish replays against the original active row, not a new workout.

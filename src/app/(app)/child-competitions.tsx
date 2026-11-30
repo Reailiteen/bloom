@@ -1,5 +1,6 @@
 import { getAppLocale } from '../../lib/locale-context';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { returnToPrevious } from '../../lib/app-navigation';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { Body, Button, DesktopContent, ErrorText, Eyebrow, Heading, Label, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
@@ -31,7 +32,7 @@ export default function ChildCompetitionsScreen() {
   return <Screen safeAreaTop={false}>
     <DesktopContent maxWidth={1000}>
     <View style={sharedStyles.column}><Eyebrow>Family competitions</Eyebrow><Heading>{name || 'Child competitions'}</Heading><Body>Review participation requests and control search visibility.</Body></View>
-    <Button label="Back" secondary onPress={() => router.back()} disabled={busy} />
+    <Button label="Back" secondary onPress={() => returnToPrevious('/family')} disabled={busy} />
     {loading && <ActivityIndicator color={theme.colors.action} />}{error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
     {data && <>
       <Panel><Label>Search visibility</Label><Body>Your child must also choose to be searchable. Results in approved events use their display name.</Body>

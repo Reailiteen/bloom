@@ -86,4 +86,44 @@ begin
 end;
 $$;
 
+reset role;
+
+do $$
+begin
+  if has_function_privilege('anon', 'public.bloom_website_register_waitlist(text,text,text,text[],boolean,text,boolean,boolean)', 'execute')
+    or has_function_privilege('authenticated', 'public.bloom_website_register_waitlist(text,text,text,text[],boolean,text,boolean,boolean)', 'execute') then
+    raise exception 'Client roles must not register directly';
+  end if;
+end;
+$$;
+
+set local role service_role;
+
+do $$
+declare
+  v_email text := 'bloom-direct-test@example.invalid';
+  v_legacy_email text := 'bloom-legacy-test@example.invalid';
+begin
+  perform public.bloom_website_register_waitlist(v_email, 'Example Person', 'test-v3', array['ios', 'windows'], true, 'family', true, false);
+  perform public.bloom_website_register_waitlist(v_email, 'Duplicate Name', 'test-v3', array['android'], false, 'focus', false, true);
+  perform public.bloom_website_register_waitlist(v_legacy_email, 'Example Legacy', 'test-v3', array['macos'], null, null, false, false);
+  perform public.bloom_website_register_waitlist('bloom-platform-test@example.invalid', 'Example Unsubscribed', 'test-v3', array['macos'], null, null, false, false);
+
+  if not exists (select 1 from public.bloom_website_waitlist where email_normalized = v_email
+    and full_name = 'Example Person' and status = 'registered' and confirmed_at is null
+    and confirmation_generation is null and device_codes = array['ios', 'windows']
+    and is_parent and primary_interest = 'family' and beta_interest and not marketing_consent) then
+    raise exception 'Direct signup must save name and preferences once, without verification';
+  end if;
+  if not exists (select 1 from public.bloom_website_waitlist where email_normalized = v_legacy_email
+    and status = 'registered' and full_name = 'Example Legacy' and confirmation_generation is null) then
+    raise exception 'An old pending signup must switch to direct registration';
+  end if;
+  if not exists (select 1 from public.bloom_website_waitlist where email_normalized = 'bloom-platform-test@example.invalid'
+    and status = 'unsubscribed' and full_name is null) then
+    raise exception 'An unverified signup must not overwrite an unsubscribe';
+  end if;
+end;
+$$;
+
 rollback;

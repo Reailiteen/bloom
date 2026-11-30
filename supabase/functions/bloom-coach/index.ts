@@ -1,4 +1,4 @@
-import { coachHandler, CoachProviderError } from '../_shared/coach.ts';
+import { coachHandler, CoachProviderError, CoachRequestError } from '../_shared/coach.ts';
 import { fireworksRequest } from '../_shared/fireworks-request.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
@@ -35,7 +35,13 @@ Deno.serve(coachHandler({
   },
   async begin(token, id, kind, prompt) {
     const { data, error } = await userClient(token).rpc('bloom_begin_coach_request', { p_request_id: id, p_kind: kind, p_prompt: prompt });
-    if (error || !data || typeof data.status !== 'string') throw new Error('Coaching request unavailable');
+    if (error) {
+      if (error.message === 'Coaching consent and eligibility are required') throw new CoachRequestError('consent_required');
+      if (error.message === 'Coaching request limit reached') throw new CoachRequestError('request_limit');
+      if (error.message === 'A coaching request is already running') throw new CoachRequestError('request_in_progress');
+      throw new Error('Coaching request unavailable');
+    }
+    if (!data || typeof data.status !== 'string') throw new Error('Coaching request unavailable');
     if (data.status === 'pending' && data.context && typeof data.context === 'object'
       && !((data.context as Record<string, unknown>).is_child === true && !minorsApproved)) {
       const { data: sharedMemory, error: memoryError } = await userClient(token).rpc('bloom_growth_ai_memory_context', { p_module_id: 'exercise' });

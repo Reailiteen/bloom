@@ -1,13 +1,15 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
-import { useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AccessibilityInfo, findNodeHandle, I18nManager, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type PressableInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Body, BloomFloatingDockContext, BloomWordmark, Label, LocalizedText as Text, useReduceMotionPreference } from './bloom-ui';
+import { Body, BloomWordmark, Label, LocalizedText as Text, useReduceMotionPreference } from './bloom-ui';
+import { returnToPrevious } from '../lib/app-navigation';
+import { translateText, useLocale } from '../lib/locale-context';
 import { useAuth } from '../lib/auth';
 import { useBloom } from '../lib/bloom-context';
 import { isMacDesktop } from '../lib/macos-blocking';
-import { isFamilySpaceRoute, moduleForPath } from '../lib/route-access';
+import { appBackDestination, isFamilySpaceRoute, moduleForPath } from '../lib/route-access';
 import { moduleManifest } from '../lib/module-manifest';
 import { useBloomTheme } from '../lib/theme-context';
 import { useModuleVisibility } from '../lib/module-visibility';
@@ -45,11 +47,13 @@ export function BloomDesktopNavigation() {
       if (!route) return;
 
       event.preventDefault();
-      router.replace(route);
+      if (route === '/focus' || route === '/settings') {
+        if (pathname !== route) router.push(route);
+      } else router.replace(route);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [enabledModules]);
+  }, [enabledModules, pathname]);
 
   return <View style={[styles.sidebar, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }, compact && styles.compact]}>
     <ScrollView contentContainerStyle={styles.sidebarScroll}>
@@ -64,20 +68,20 @@ export function BloomDesktopNavigation() {
       </View>
       <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'INSIGHTS'}</Text>
       <View style={styles.navigation}>
-        <RailAction title="Focus & Screen Time" compactTitle="Focus" shortcut="Command+6" icon="timer" compact={compact} selected={pathname === '/focus'} onPress={() => router.replace('/focus' as Href)} />
-        <RailAction title="Progress" icon="insights" compact={compact} selected={pathname === '/progress'} onPress={() => router.replace('/progress' as Href)} />
-        <RailAction title="Activity" icon="history" compact={compact} selected={pathname === '/activity'} onPress={() => router.replace('/activity' as Href)} />
-        <RailAction title="Devices" icon="devices" compact={compact} selected={pathname === '/devices' || pathname === '/device-detail'} onPress={() => router.replace('/devices' as Href)} />
+        <RailAction title="Focus & Screen Time" compactTitle="Focus" shortcut="Command+6" icon="timer" compact={compact} selected={pathname === '/focus'} onPress={() => { if (pathname !== '/focus') router.push('/focus'); }} />
+        <RailAction title="Progress" icon="insights" compact={compact} selected={pathname === '/progress'} onPress={() => { if (pathname !== '/progress') router.push('/progress'); }} />
+        <RailAction title="Activity" icon="history" compact={compact} selected={pathname === '/activity'} onPress={() => { if (pathname !== '/activity') router.push('/activity'); }} />
+        <RailAction title="Devices" icon="devices" compact={compact} selected={pathname === '/devices' || pathname === '/device-detail'} onPress={() => { if (pathname !== '/devices') router.push('/devices'); }} />
       </View>
       {!childProfile && <>
         <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'YOUR SPACES'}</Text>
         <View style={styles.navigation}>
-          <RailAction title="Family" icon="diversity-3" compact={compact} selected={familyRoute} onPress={() => router.replace('/family' as Href)} />
+          <RailAction title="Family" icon="diversity-3" compact={compact} selected={familyRoute} onPress={() => { if (pathname !== '/family') router.push('/family'); }} />
         </View>
       </>}
       <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'ACCOUNT'}</Text>
       <View style={styles.navigation}>
-        <RailAction title="Settings" shortcut="Command+," icon="settings" compact={compact} selected={pathname === '/settings' || pathname === '/profile-switch'} onPress={() => router.replace('/(app)/(tabs)/settings' as Href)} />
+        <RailAction title="Settings" shortcut="Command+," icon="settings" compact={compact} selected={pathname === '/settings' || pathname === '/profile-switch'} onPress={() => { if (pathname !== '/settings') router.push('/settings'); }} />
       </View>
     </ScrollView>
     {!compact && <View style={styles.footerArea}>
@@ -157,6 +161,8 @@ export function BloomDesktopSectionNavigation() {
               router.setParams({ section: tab.id });
             } else if (pathname === '/focus') {
               router.setParams({ section: tab.id === 'focus' ? undefined : tab.id });
+            } else if (pathname === '/exercise' && tab.id === 'library') {
+              router.push(tab.href);
             } else router.replace(tab.href);
           }}
           style={({ pressed }) => [styles.sectionTab, {
@@ -177,7 +183,6 @@ const mobilePrimaryRoutes = [
 
 export function BloomBottomNavigation() {
   const { theme } = useBloomTheme();
-  const dock = useContext(BloomFloatingDockContext);
   const { childProfile, assignedModules } = useAuth();
   const { visibleModules } = useModuleVisibility();
   const pathname = usePathname();
@@ -196,7 +201,7 @@ export function BloomBottomNavigation() {
 
   if (keyboardVisible) return null;
 
-  return <View pointerEvents="box-none" onLayout={(event) => dock.reportHeight(Math.ceil(event.nativeEvent.layout.height))} style={[styles.dockFrame, { paddingBottom: Math.max(insets.bottom + 4, 12) }]}>
+  return <View style={[styles.dockFrame, { paddingBottom: Math.max(insets.bottom + 4, 12), backgroundColor: theme.colors.canvas }]}>
     <View style={[styles.dock, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} accessibilityRole="tablist">
       {items.map((item) => {
         const selected = item.moduleId === null ? pathname === '/' : item.moduleId === activeModule;
@@ -224,6 +229,8 @@ export function BloomAppHeader() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const backDestination = appBackDestination(pathname);
+  const { language, isRTL } = useLocale();
   const desktop = isMacDesktop() || (Platform.OS === 'web' && width >= 1024);
   const reduceMotion = useReduceMotionPreference();
   const [open, setOpen] = useState(false);
@@ -267,12 +274,9 @@ export function BloomAppHeader() {
     });
   }
 
-  function go(href: Href, replace = false) {
+  function go(href: Href) {
     closeSpaceSelector(false);
-    requestAnimationFrame(() => {
-      if (replace) router.replace(href);
-      else router.push(href);
-    });
+    if (href !== pathname) requestAnimationFrame(() => router.push(href));
   }
 
   function openSpaceSelector() {
@@ -306,6 +310,11 @@ export function BloomAppHeader() {
   return <>
     <View style={[styles.header, { paddingTop: Platform.OS === 'web' ? 0 : insets.top, backgroundColor: theme.colors.canvas }]}>
       <View style={styles.headerInner}>
+        {backDestination && <Pressable accessibilityRole="button" accessibilityLabel={translateText('Back', language)}
+          onPress={() => returnToPrevious(backDestination)}
+          style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }, pressed && styles.pressed]}>
+          <MaterialIcons name={isRTL ? 'arrow-forward' : 'arrow-back'} size={22} color={theme.colors.ink} />
+        </Pressable>}
         <View style={styles.brandBlock}>
           <BloomWordmark size={32} />
           {!desktop && moduleForPath(pathname) === 'exercise' && <Text style={[styles.brandSubtitle, { color: theme.modules.exercise.deep }]}>Exercise</Text>}
@@ -352,9 +361,9 @@ export function BloomAppHeader() {
               <MaterialIcons name="close" size={22} color={theme.colors.inkMuted} />
             </Pressable>
           </View>
-          <SpaceOption title="My profile" icon="person-outline" selected={pathname === '/profile'} onPress={() => go('/profile' as Href, true)} />
-          <SpaceOption title="Family Space" message={childProfile ? 'Available in parent profile' : undefined} icon="diversity-3" selected={familyRoute} disabled={childProfile} onPress={() => go('/family' as Href, true)} />
-          <SpaceOption title="Settings" icon="settings" selected={pathname === '/settings'} onPress={() => go('/(app)/(tabs)/settings' as Href, true)} />
+          <SpaceOption title="My profile" icon="person-outline" selected={pathname === '/profile'} onPress={() => go('/profile')} />
+          <SpaceOption title="Family Space" message={childProfile ? 'Available in parent profile' : undefined} icon="diversity-3" selected={familyRoute} disabled={childProfile} onPress={() => go('/family')} />
+          <SpaceOption title="Settings" icon="settings" selected={pathname === '/settings'} onPress={() => go('/settings')} />
         </View>
       </View>
     </Modal>
@@ -450,7 +459,7 @@ const styles = StyleSheet.create({
   avatarButton: { width: 46, height: 46, overflow: 'hidden', borderRadius: 17 },
   avatarImage: { width: '100%', height: '100%' },
   noticeBadge: { position: 'absolute', top: 7, right: 8, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
-  dockFrame: { position: 'absolute', right: 0, bottom: 0, left: 0, zIndex: 20, alignItems: 'center', paddingTop: 8, paddingHorizontal: 20, backgroundColor: 'transparent' },
+  dockFrame: { alignItems: 'center', paddingTop: 8, paddingHorizontal: 20 },
   dock: { width: '100%', maxWidth: 560, minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, shadowColor: '#282348', shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 7 },
   dockButton: { minWidth: 44, minHeight: 52, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
   dockIcon: { width: 43, height: 43, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },

@@ -90,10 +90,7 @@ export default function ProgressScreen() {
       <View style={[styles.metricColumn, desktopColumns && styles.desktopMetricColumn]}><Panel>
         <Eyebrow>Movement</Eyebrow>
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Body>Timed exercise</Body></View><Label>{analytics.exercise_minutes.toLocaleString(getAppLocale(), { maximumFractionDigits: 1 })} min</Label></View>
-        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Body>Sets completed</Body></View><Label>{analytics.sets_completed.toLocaleString(getAppLocale())}</Label></View>
-        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Body>Repetitions completed</Body></View><Label>{analytics.reps_completed.toLocaleString(getAppLocale())}</Label></View>
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Body>Distance</Body></View><Label>{analytics.distance_km.toLocaleString(getAppLocale(), { maximumFractionDigits: 2 })} km</Label></View>
-        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Body>Weight volume</Body></View><Label>{analytics.weight_volume_kg.toLocaleString(getAppLocale(), { maximumFractionDigits: 1 })} kg</Label></View>
       </Panel></View>
       {creditTarget !== null && creditTarget !== undefined && <View style={[styles.metricColumn, desktopColumns && styles.desktopMetricColumn]}><Panel>
         <Eyebrow>Shared screen-time credits</Eyebrow>

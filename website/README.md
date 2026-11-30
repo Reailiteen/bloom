@@ -32,9 +32,8 @@ Copy `.env.example` to `.env.local` only for a local setup. Never commit real va
 Production requires:
 
 - An owner-approved HTTPS domain in `NEXT_PUBLIC_BLOOM_SITE_URL`.
-- A legitimate Supabase project URL and server-only service-role credential for waitlist APIs. `SUPABASE_SERVICE_ROLE_KEY` is never exposed to browser code.
-- A 32-byte-or-longer random `BLOOM_RATE_LIMIT_SECRET` and a different 32-byte-or-longer `BLOOM_LINK_SIGNING_SECRET`. Generate these using an approved secret manager; do not reuse the app’s Supabase service key.
-- SMTP credentials and a monitored `SUPPORT_INBOX`. Email confirmation is required before the waitlist records a confirmed member. The server does not send marketing mail from analytics or expose participant addresses.
+- `SUPABASE_URL`, the server-only `SUPABASE_SERVICE_ROLE_KEY`, and a 32-byte-or-longer random `BLOOM_RATE_LIMIT_SECRET` for waitlist signup. Apply the [direct waitlist migration](../supabase/migrations/20261201140000_bloom_website_direct_waitlist.sql) first. New signups are recorded as `registered` in `public.bloom_website_waitlist`, with their name, email, and preferences. Signup sends no email.
+- SMTP credentials and a monitored `SUPPORT_INBOX` for the contact form. Previously emailed waitlist confirmation and management links use a separate `BLOOM_LINK_SIGNING_SECRET`. Use an approved secret manager for these values.
 - Public Supabase URL and publishable key only if the website account-deletion sign-in path is enabled.
 - Optional Amplitude project key only after the privacy operator approves collection and its consent behavior. Analytics is off until both configured and accepted.
 - Optional Google or Bing verification strings after domain ownership is established.

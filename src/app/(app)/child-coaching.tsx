@@ -1,4 +1,5 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { returnToPrevious } from '../../lib/app-navigation';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Switch, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Heading, Label, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
@@ -37,7 +38,7 @@ export default function ChildCoachingScreen() {
   }
   return <Screen safeAreaTop={false}>
     <View style={sharedStyles.column}><Eyebrow>Family coaching</Eyebrow><Heading>{name || 'Child coaching'}</Heading><Body>Review workout proposals and manage coaching permission. The child’s full conversation remains private.</Body></View>
-    <Button label="Back" secondary onPress={() => router.back()} disabled={busy} />
+    <Button label="Back" secondary onPress={() => returnToPrevious('/family')} disabled={busy} />
     {loading && <ActivityIndicator color={theme.colors.action} />}{error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
     {status && <Panel>
       <Label>Coaching {status.enabled ? 'enabled' : 'disabled'}</Label>

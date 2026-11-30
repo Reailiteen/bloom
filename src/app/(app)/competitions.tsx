@@ -5,6 +5,7 @@ import { ActivityIndicator, Share, View } from 'react-native';
 import { Body, Button, DesktopContent, ErrorText, Eyebrow, Field, Heading, Label, LocalizedText as Text, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
 import { useAuth } from '../../lib/auth';
 import { localCompetitionDate, parseCompetitionDate } from '../../lib/competition-dates';
+import { competitionResultPresentation } from '../../lib/competition-results';
 import { acceptCompetitionLink, acceptFriendInvite, competitionResults, createCompetitionLink, inviteFriend, joinPublicCompetition,
   loadCompetitionHome, publishCompetition, removeFriend, respondFriend, saveCompetition, searchPeople, sendFriendRequest,
   type Competition, type CompetitionResult, type Person } from '../../lib/competitions';
@@ -84,7 +85,6 @@ export default function CompetitionsScreen() {
   return <Screen safeAreaTop={false}>
     <DesktopContent maxWidth={1160}>
     <View style={sharedStyles.column}><Eyebrow>Move together</Eyebrow><Heading>Competitions</Heading><Body>Workouts and active minutes are self-reported. Events award recognition and winner badges only.</Body></View>
-    <Button label="Back to Exercise" secondary onPress={() => router.replace('/exercise')} disabled={busy} />
     {loading && <ActivityIndicator color={theme.colors.action} />}{error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
     {home && <>
       <Panel><Label>Competition identity</Label><Body>{home.social?.display_name ? `Display name: ${home.social.display_name}` : 'Add a display name before creating a private competition.'}</Body><Button label="Manage account privacy" variant="secondary" onPress={() => router.push('/privacy')} disabled={busy} /></Panel>
@@ -128,8 +128,18 @@ export default function CompetitionsScreen() {
             {home.friends.filter((friend) => friend.status === 'accepted').map((friend) => <Button key={friend.id} label={`Invite ${friend.display_name}`} secondary onPress={() => void run(() => inviteFriend(event.id, friend.profile_id), 'Invitation sent in Bloom.')} disabled={busy} />)}
           </>}
           {event.status === 'published' && <Button label="View results" secondary onPress={() => void showResults(event.id)} disabled={busy} />}
-          {results[event.id]?.map((row, index) => <Body key={`${row.placement}-${index}`}>#{row.placement} · {row.display_name}{row.is_self ? ' (you)' : ''} · {row.score} {event.metric === 'minutes' ? 'min' : 'workouts'}{row.winner ? ' 🏅' : ''}</Body>)}
-          {results[event.id]?.length === 0 && <Body>No approved participants yet.</Body>}
+          {results[event.id] && <View style={sharedStyles.column}>
+            <Label>{ended ? 'Final results' : 'Current standings'}</Label>
+            {results[event.id].map((row, index) => {
+              const presentation = competitionResultPresentation(row, event.metric, ended, getAppLocale());
+              return <View key={`${row.placement}-${index}`} style={sharedStyles.column}>
+                <Label>{presentation.rank} · {row.display_name}{row.is_self ? ' (you)' : ''}</Label>
+                <Body>{presentation.outcome} · {presentation.score}{row.winner ? ' · Winner badge' : ''}</Body>
+                <Body>{presentation.summary}</Body>
+              </View>;
+            })}
+            {results[event.id].length === 0 && <Body>No approved participants have a result yet.</Body>}
+          </View>}
         </Panel>;
       })}
     </>}

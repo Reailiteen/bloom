@@ -6,6 +6,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { isTauri } from '@tauri-apps/api/core';
 import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from '../../../../../../components/bloom-ui';
+import { returnToPrevious } from '../../../../../../lib/app-navigation';
 import { useAuth } from '../../../../../../lib/auth';
 import { createGrowthDocumentUrl, deleteGrowthRecord, finishGrowthSession, loadDocumentReaderRecords, loadGrowthDocumentById,
   loadGrowthItemById, loadGrowthModule, loadReaderPosition, saveGrowthRecord, startGrowthSession, cancelGrowthSession, upsertReaderPosition,
@@ -262,7 +263,7 @@ export default function IntegratedReaderScreen() {
       <Eyebrow>Bloom reader · private file</Eyebrow>
       <Heading>{document?.title ?? 'Open reading file'}</Heading>
       <Body>{document ? document.format.toUpperCase() + ' · ' + (item?.title ?? 'Reading list item') + ' · authorized content' : 'Your reading list stays at /apps/read.'}</Body>
-      <Button label="Back to Read" variant="tertiary" onPress={() => router.replace('/apps/read' as Href)} />
+      <Button label="Back" variant="tertiary" onPress={() => returnToPrevious('/read')} disabled={busy} />
     </View>
     {loading && <ActivityIndicator />}
     {error && <Panel><ErrorText>{error}</ErrorText><Button label="Try again" variant="secondary" onPress={() => void refresh()} /></Panel>}

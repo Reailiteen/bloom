@@ -1,10 +1,6 @@
 import { supabase } from './supabase';
 import type { CreditSettings, WorkoutAnalytics, WorkoutPlan } from './bloom';
 import { canonicalWebsiteDomain, MAX_IOS_ALWAYS_WEBSITE_DOMAINS } from './website-domain';
-import { loadChildCoaching } from './coach';
-import { loadChildCompetitions } from './competitions';
-import { loadChildModuleAssignments } from './module-assignments';
-import type { ModuleKey } from '../theme';
 
 export type ChildGrowthActivity = {
   id: string;
@@ -69,8 +65,10 @@ export async function createChildAccountLink(profileId: string): Promise<string>
 }
 
 export async function createFamily(name: string) {
-  const { error } = await client().rpc('bloom_create_household', { p_name: name.trim() });
+  const { data, error } = await client().rpc('bloom_create_household', { p_name: name.trim() });
   if (error) throw error;
+  if (typeof data !== 'string') throw new Error('Could not create the family.');
+  return data;
 }
 
 export async function createChildInvite(familyId: string): Promise<string> {
@@ -145,35 +143,6 @@ export async function loadChild(childId: string) {
       currentPage: row.current_page == null ? null : Number(row.current_page), pageCount: row.page_count == null ? null : Number(row.page_count),
     })) as ChildGrowthActivity[],
     workoutAnalytics: { ...(workoutAnalytics.data as WorkoutAnalytics), ...(planProgress.data as Pick<WorkoutAnalytics, 'planned_workouts' | 'completed_planned_workouts' | 'scheduled_days' | 'rest_days' | 'missed_planned_workouts'>) },
-  };
-}
-
-export async function loadFamilyChildSummary(childId: string): Promise<{
-  modules: ModuleKey[];
-  balance: number;
-  analytics: WorkoutAnalytics;
-  pendingCoaching: number;
-  pendingCompetitions: number;
-}> {
-  const db = client();
-  const [balance, analytics, planProgress, assignments, coaching, competitions] = await Promise.all([
-    db.rpc('bloom_parent_child_balance', { p_child_id: childId }),
-    db.rpc('bloom_workout_analytics', { p_user_id: childId }),
-    db.rpc('bloom_weekly_plan_progress', { p_user_id: childId }),
-    loadChildModuleAssignments(childId),
-    loadChildCoaching(childId),
-    loadChildCompetitions(childId),
-  ]);
-  for (const result of [balance, analytics, planProgress]) if (result.error) throw result.error;
-  if (!analytics.data || !planProgress.data) throw new Error('Family summary is unavailable.');
-  const proposals = coaching.proposals.filter((proposal) => proposal.status === 'pending');
-  return {
-    modules: assignments.filter((assignment) => assignment.assigned).map((assignment) => assignment.module_id),
-    balance: Number(balance.data ?? 0),
-    analytics: { ...(analytics.data as WorkoutAnalytics), ...(planProgress.data as Pick<WorkoutAnalytics,
-      'planned_workouts' | 'completed_planned_workouts' | 'scheduled_days' | 'rest_days' | 'missed_planned_workouts'>) },
-    pendingCoaching: proposals.length,
-    pendingCompetitions: competitions.requests.length,
   };
 }
 

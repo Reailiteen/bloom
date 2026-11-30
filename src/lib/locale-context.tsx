@@ -1178,7 +1178,7 @@ const arabicExtra: Record<string, string> = {
   "Reading position ·": "موضع القراءة ·",
   "Ready to start": "جاهز للبدء",
   "Recommended from your interests and reading list": "مقترح بناءً على اهتماماتك وقائمة قراءتك",
-  "Record repetitions and the weight used for each set.": "سجّل عدد التكرارات والوزن المستخدم لكل مجموعة.",
+  "Record repetitions; the planned weight is shown during your workout.": "سجّل عدد التكرارات؛ سيظهر الوزن المخطط أثناء التمرين.",
   "Record time and, when available, the distance covered.": "سجّل الوقت والمسافة المقطوعة عند توفرها.",
   "Registered to this profile": "مسجل لهذا الملف الشخصي",
   "Repetition exercise": "تمرين تكرارات",

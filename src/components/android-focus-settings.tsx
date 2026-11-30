@@ -31,7 +31,6 @@ type Props = {
   breakRemainingMillis: number;
   onChangeBreakSettings: (enabled: boolean, durationMinutes: number) => void;
   onEndBreak: () => void;
-  onBack: () => void;
   onChangeSelected: (selected: string[]) => void;
   onSaveSelection: () => Promise<boolean>;
   onCancelSelection: () => void;
@@ -67,7 +66,6 @@ export function AndroidFocusSettings(props: Props) {
       <Eyebrow>Focus</Eyebrow>
       <Heading>Block distractions</Heading>
       <Body>Choose the apps you want Bloom to block, then turn protection on.</Body>
-      <Button label="Back to settings" variant="tertiary" onPress={props.onBack} />
     </View>
 
     <Panel>

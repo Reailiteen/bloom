@@ -23,7 +23,7 @@ const studyDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function StudyPlanPanel({ items, slots, changes, completedWeekMinutes, planRevision, today, todayDayOfWeek, readOnly, onSaved }: {
   items: GrowthItem[]; slots: StudyPlanSlot[]; changes: StudyPlanChange[]; completedWeekMinutes: number;
-  planRevision: number; today: string; todayDayOfWeek: number; readOnly: boolean; onSaved: () => void;
+  planRevision: number | null; today: string; todayDayOfWeek: number; readOnly: boolean; onSaved: () => void;
 }) {
   const { theme } = useBloomTheme();
   const { profileId } = useAuth();
@@ -48,7 +48,7 @@ export function StudyPlanPanel({ items, slots, changes, completedWeekMinutes, pl
 
   useEffect(() => {
     let active = true;
-    if (!planDraftKey) return () => { active = false; };
+    if (!planDraftKey || planRevision === null) return () => { active = false; };
     void AsyncStorage.getItem(planDraftKey).then((raw) => {
       if (!active) return;
       if (raw) {
@@ -82,11 +82,12 @@ export function StudyPlanPanel({ items, slots, changes, completedWeekMinutes, pl
   }, [planDraftKey, planRevision]);
 
   useEffect(() => {
-    if (!planDraftKey || loadedPlanDraftKey !== planDraftKey) return;
+    if (!planDraftKey || planRevision === null || loadedPlanDraftKey !== planDraftKey) return;
     void AsyncStorage.setItem(planDraftKey, JSON.stringify({ version: 1, selectedDay, values, baseRevision: planRevision })).catch(() => undefined);
   }, [loadedPlanDraftKey, planDraftKey, planRevision, selectedDay, values]);
 
   async function save() {
+    if (readOnly || planRevision === null) return;
     setBusy(true); setError(null); setNotice(null);
     try {
       const entries = active.flatMap((item) => {
