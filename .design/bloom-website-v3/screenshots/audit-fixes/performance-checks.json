@@ -1,0 +1,11 @@
+{
+  "viewport": "1440 × 900",
+  "environment": "Local production build in headless Chromium over loopback, unthrottled",
+  "lcpMs": 444,
+  "lcpTargetMs": 2500,
+  "lcpElement": "IMG",
+  "cls": 0.0031765504436728396,
+  "clsTarget": 0.1,
+  "inpTargetMs": 200,
+  "inpFieldData": null
+}

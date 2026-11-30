@@ -10,6 +10,12 @@ import ServiceManagement
 
   private var service: SMAppService { SMAppService.daemon(plistName: Self.plistName) }
 
+  func unregisterForUninstall() async throws {
+    if service.status == .enabled || service.status == .requiresApproval {
+      try await service.unregister()
+    }
+  }
+
   func status() -> String {
     switch service.status {
     case .enabled: return "active"

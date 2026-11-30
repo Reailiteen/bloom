@@ -9,9 +9,9 @@ import { TrackedLink } from "@/components/tracked-link";
 
 const links = [
   ["Home", "/"],
-  ["How it works", "/#how-it-works"],
-  ["Features", "/#pillars"],
-  ["Downloads", "/download"],
+  ["How it works", "/how-it-works"],
+  ["Features", "/features"],
+  ["Downloads", "/downloads"],
   ["Support", "/support"],
   ["FAQ", "/faq"],
 ] as const;
@@ -19,6 +19,16 @@ const links = [
 export function SiteNav() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const howItWorks = pathname === "/how-it-works";
+  const downloads = pathname === "/downloads";
+  const features = pathname === "/features";
+  const waitlist = pathname === "/waitlist";
+  const includeWaitlist = howItWorks || downloads || features || waitlist;
+  const navLinks = waitlist
+    ? links.slice(0, 4)
+    : includeWaitlist
+      ? [...links.slice(0, 4), ["Waitlist", "/waitlist#join"] as const, ...links.slice(4)]
+      : links;
   const navRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -45,7 +55,7 @@ export function SiteNav() {
   }, [open]);
 
   return (
-    <header className="site-header">
+    <header className={`site-header${waitlist ? " site-header-waitlist" : ""}`}>
       <nav
         className="nav-wrap"
         aria-label="Main navigation"
@@ -57,12 +67,12 @@ export function SiteNav() {
         <div className="nav-brand"><Wordmark onClick={() => setOpen(false)} /></div>
         <TrackedLink
           className="nav-action nav-action-primary nav-mobile-download"
-          href="/download"
+          href={waitlist ? "#join" : "/downloads#launch-updates"}
           event="homepage_cta_clicked"
-          properties={{ destination: "download", placement: "navigation" }}
+          properties={{ destination: waitlist ? "waitlist" : "download", placement: "navigation" }}
           onClick={() => setOpen(false)}
         >
-          Get Bloom <ArrowRight aria-hidden="true" />
+          {waitlist ? "Join Waitlist" : <>Get Bloom <ArrowRight aria-hidden="true" /></>}
         </TrackedLink>
         <button
           className="nav-toggle"
@@ -76,18 +86,18 @@ export function SiteNav() {
           {open ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>
         <div id="site-navigation-links" className={`nav-links${open ? " nav-links-open" : ""}`}>
-          {links.map(([label, href], index) => (
+          {navLinks.map(([label, href]) => (
             <Link
               key={href}
-              className={index >= 4 ? "nav-support-link" : undefined}
+              className={href === "/support" || href === "/faq" ? "nav-support-link" : undefined}
               href={href}
               onClick={() => setOpen(false)}
-              aria-current={pathname === href ? "page" : undefined}
+              aria-current={pathname === href || (href === "/downloads" && pathname === "/download") ? "page" : undefined}
             >
               {label}
             </Link>
           ))}
-          <TrackedLink
+          {!includeWaitlist && <TrackedLink
             className="nav-mobile-updates"
             href="/waitlist#join"
             event="homepage_cta_clicked"
@@ -95,24 +105,24 @@ export function SiteNav() {
             onClick={() => setOpen(false)}
           >
             Get launch updates <ArrowRight aria-hidden="true" />
-          </TrackedLink>
+          </TrackedLink>}
         </div>
         <div className="nav-actions">
-          <TrackedLink
+          {!includeWaitlist && <TrackedLink
             className="nav-action nav-action-secondary"
             href="/waitlist#join"
             event="homepage_cta_clicked"
             properties={{ destination: "waitlist", placement: "navigation" }}
           >
             Get updates
-          </TrackedLink>
+          </TrackedLink>}
           <TrackedLink
             className="nav-action nav-action-primary"
-            href="/download"
+            href={waitlist ? "#join" : "/downloads#launch-updates"}
             event="homepage_cta_clicked"
-            properties={{ destination: "download", placement: "navigation" }}
+            properties={{ destination: waitlist ? "waitlist" : "download", placement: "navigation" }}
           >
-            Get Bloom <ArrowRight aria-hidden="true" />
+            {waitlist ? "Join Waitlist" : <>Get Bloom <ArrowRight aria-hidden="true" /></>}
           </TrackedLink>
         </div>
       </nav>

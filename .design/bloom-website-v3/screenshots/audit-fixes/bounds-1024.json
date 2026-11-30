@@ -1,0 +1,57 @@
+[
+  {
+    "name": "hero",
+    "y": 0,
+    "height": 449
+  },
+  {
+    "name": "problem",
+    "y": 449,
+    "height": 295
+  },
+  {
+    "name": "solution",
+    "y": 743,
+    "height": 323
+  },
+  {
+    "name": "pillars",
+    "y": 1065,
+    "height": 393
+  },
+  {
+    "name": "blocking",
+    "y": 1458,
+    "height": 317
+  },
+  {
+    "name": "families",
+    "y": 1774,
+    "height": 261
+  },
+  {
+    "name": "devices-pricing",
+    "y": 2035,
+    "height": 300
+  },
+  {
+    "name": "privacy",
+    "y": 2334,
+    "height": 80
+  },
+  {
+    "name": "faq",
+    "y": 2414,
+    "height": 302
+  },
+  {
+    "name": "sunrise-cta",
+    "y": 2716,
+    "height": 264
+  },
+  {
+    "name": "footer",
+    "y": 2980,
+    "height": 393
+  }
+]

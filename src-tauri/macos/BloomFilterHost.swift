@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 private struct FilterRequest: Decodable {
@@ -18,6 +19,8 @@ private struct FilterRequest: Decodable {
   let accountId: String?
   let sessionId: String?
   let userId: String?
+  let secureStorageKey: String?
+  let secureStorageValue: String?
   let strict: Bool?
   let displayCreditEnabled: Bool?
   let displayCreditBalanceMinutes: Double?
@@ -35,6 +38,7 @@ private struct MacSelfCheckResponse: Encodable {
 private struct FilterResponse: Encodable {
   let ok: Bool
   var status: String?
+  var secureStorageValue: String?
   var domains: [String]?
   var apps: [String]?
   var appEnabled: Bool?
@@ -87,17 +91,42 @@ private struct UsageResponse: Encodable {
 struct BloomFilterHost {
   @MainActor static func handle(_ input: Data) async -> Data {
     let response: FilterResponse
+    var uninstallRequested = false
     do {
       guard input.count <= 100_000 else { throw HostError.invalidRequest }
       let request = try JSONDecoder().decode(FilterRequest.self, from: input)
-      let gated = ["start", "stop", "clearManualDomains", "cleanupHosts", "enrollHosts", "startHostsUsage", "stopHostsUsage",
-        "syncManagedRules", "startUsageAccess", "closeUsageAccess", "clearUsageAccess", "startCreditAccess", "endCreditAccess"].contains(request.action)
+      uninstallRequested = request.action == "uninstall"
+      let gated = ["uninstall", "upgradeInstalledFilter", "activate", "start", "stop", "clearManualDomains", "cleanupHosts", "enrollHosts",
+        "startHostsUsage", "stopHostsUsage", "syncHostsManaged", "syncManagedRules", "startUsageAccess", "closeUsageAccess",
+        "clearUsageAccess", "startCreditAccess", "endCreditAccess", "activateApps", "startApps", "stopApps", "clearManualApps",
+        "installBrowserBridge", "installBrowserProtection", "openBrowserPolicyProfile"].contains(request.action)
       if gated { try MacHostsLifecycleGate.shared.acquire() }
       defer { if gated { MacHostsLifecycleGate.shared.release() } }
       switch request.action {
+      case "uninstall":
+        response = try await uninstall()
+      case "upgradeInstalledFilter":
+        let filter = BloomFilterController.shared
+        if try await filter.status().enabled {
+          response = FilterResponse(ok: true, status: try await filter.activate(installBrowserBridge: false).rawValue)
+        } else {
+          response = FilterResponse(ok: true, status: "disabled")
+        }
       case "inspectBundle":
         response = FilterResponse(ok: true, status: Bundle.main.bundleIdentifier ?? "unbundled",
           appService: Bundle.main.object(forInfoDictionaryKey: "BloomAppGroup") == nil ? "missingGroup" : "groupConfigured")
+      case "secureStorageGet":
+        guard let key = request.secureStorageKey else { throw HostError.invalidRequest }
+        response = FilterResponse(ok: true, status: "loaded", secureStorageValue: try MacSecureStorage.get(key))
+      case "secureStorageSet":
+        guard let key = request.secureStorageKey, let value = request.secureStorageValue,
+              value.utf8.count <= 32_768 else { throw HostError.invalidRequest }
+        try MacSecureStorage.set(key, value: value)
+        response = FilterResponse(ok: true, status: "stored")
+      case "secureStorageDelete":
+        guard let key = request.secureStorageKey else { throw HostError.invalidRequest }
+        try MacSecureStorage.delete(key)
+        response = FilterResponse(ok: true, status: "deleted")
       case "activate":
         let value = try await BloomFilterController.shared.activate()
         response = FilterResponse(ok: true, status: value.rawValue)
@@ -428,9 +457,68 @@ struct BloomFilterHost {
         throw HostError.invalidRequest
       }
     } catch {
+      if uninstallRequested {
+        let alert = NSAlert()
+        alert.messageText = "Bloom couldn’t finish uninstalling"
+        alert.informativeText = error.localizedDescription
+        alert.runModal()
+      }
       response = FilterResponse(ok: false, error: error.localizedDescription)
     }
     return (try? JSONEncoder().encode(response)) ?? Data("{\"ok\":false,\"error\":\"Could not encode the response.\"}".utf8)
+  }
+
+  @MainActor private static func uninstall() async throws -> FilterResponse {
+    let app = Bundle.main.bundleURL.standardizedFileURL
+    guard Bundle.main.bundleIdentifier == MacInstallationPresence.bundleID,
+      MacInstallationPresence.isApplicationsPath(app) else { throw HostError.invalidRequest }
+    let alert = NSAlert()
+    alert.messageText = "Uninstall Bloom from this Mac?"
+    alert.informativeText = "This removes the protections Bloom installed on this Mac and moves Bloom to Trash."
+    alert.addButton(withTitle: "Uninstall Bloom")
+    alert.addButton(withTitle: "Cancel")
+    guard alert.runModal() == .alertFirstButtonReturn else { return FilterResponse(ok: true, status: "cancelled") }
+
+    let broker = BloomPolicyBrokerController.shared
+    let group = BloomAppGroup.identifier.flatMap(UserDefaults.init(suiteName:))
+    let hostsURL = URL(fileURLWithPath: "/private/etc/hosts")
+    let hostsFile = try FileHandle(forReadingFrom: hostsURL)
+    defer { try? hostsFile.close() }
+    let hosts = try hostsFile.read(upToCount: 1_048_577) ?? Data()
+    guard hosts.count <= 1_048_576 else { throw HostError.hostsUnsafe }
+    var needsHostsCleanup = group?.bool(forKey: "hostsFallbackExpected") == true ||
+      String(decoding: hosts, as: UTF8.self).localizedCaseInsensitiveContains("# BEGIN BLOOM MANAGED")
+    if broker.status() == "active" {
+      guard try await broker.ensureRegistered() == "active" else { throw HostError.hostsServiceUnavailable }
+      let status = await withCheckedContinuation { continuation in
+        MacPolicyBrokerClient.shared.hostsCleanupNeeded { continuation.resume(returning: $0) }
+      }
+      guard status == "clear" || status == "needed" else { throw HostError.hostsUncertain }
+      needsHostsCleanup = needsHostsCleanup || status == "needed"
+    }
+    if needsHostsCleanup {
+      guard try await broker.ensureRegistered() == "active" else { throw HostError.hostsServiceUnavailable }
+      let grant = try MacHostsAdminGrant.request()
+      let authorization = try grant.externalForm()
+      let result = await withCheckedContinuation { continuation in
+        MacPolicyBrokerClient.shared.cleanupHosts(authorization: authorization) { continuation.resume(returning: $0) }
+      }
+      withExtendedLifetime(grant) {}
+      guard result == "cleaned" else { throw HostError.hostsUncertain }
+    }
+
+    let filter = BloomFilterController.shared
+    try await filter.removeConfigurationForUninstall()
+    guard MacSharedPreferences.write(["websiteBlockingEnabled": false, "appBlockingEnabled": false],
+      removing: ["creditBoot", "creditDeadlineMillis", "hostsFallbackExpected",
+        "usageTargetDomain", "browserExtensionHeartbeats"]) else { throw HostError.invalidRequest }
+    try MacBrowserBridgeInstaller.removeOwnedRegistrations()
+    try await BloomAppController.shared.unregisterMonitorForUninstall()
+    try await broker.unregisterForUninstall()
+    let result = try await filter.deactivateForUninstall()
+    guard result != .needsApproval else { throw HostError.uninstallNeedsApproval }
+    try FileManager.default.trashItem(at: app, resultingItemURL: nil)
+    return FilterResponse(ok: true, status: "trashed")
   }
 
   @MainActor private static func openEasyHosts(profileID: String, sessionID: String, deviceKey: String, accessToken: String) async throws {
@@ -535,9 +623,11 @@ struct BloomFilterHost {
 
   private enum HostError: LocalizedError {
     case invalidRequest, clockUnavailable, usageActive, hostsServiceUnavailable, hostsConflict, hostsDenied, hostsUncertain, hostsUnsafe, hostsBusy, hostsRecoveryRequired, hostsStale, hostsExpired, hostsOtherAccount
+    case uninstallNeedsApproval
     var errorDescription: String? {
       switch self {
       case .invalidRequest: return "Invalid Bloom filter request."
+      case .uninstallNeedsApproval: return "Approve Bloom’s extension removal in macOS, then choose Uninstall Bloom again."
       case .clockUnavailable: return "Could not verify this Mac’s uptime."
       case .usageActive: return "Finish the active screen-time session before changing website blocking."
       case .hostsServiceUnavailable: return "Bloom could not contact its approved hosts service. Check Background Items in System Settings."

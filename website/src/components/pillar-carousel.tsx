@@ -19,13 +19,15 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [finePointer, setFinePointer] = useState(true);
   const [announcement, setAnnouncement] = useState("");
-  const rotating = visible && !reducedMotion && !hovered && !focused;
+  const rotating = visible && finePointer && !reducedMotion && !hovered && !focused;
 
   useEffect(() => {
     const element = carousel.current;
     if (!element || !("IntersectionObserver" in window)) return;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const pointerPreference = window.matchMedia("(hover: hover) and (pointer: fine)");
     let inView = false;
 
     function syncVisibility() {
@@ -36,6 +38,10 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
       setReducedMotion(preference.matches);
     }
 
+    function syncPointerPreference() {
+      setFinePointer(pointerPreference.matches);
+    }
+
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.intersectionRatio >= 0.2;
       syncVisibility();
@@ -43,11 +49,14 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
 
     observer.observe(element);
     syncPreference();
+    syncPointerPreference();
     preference.addEventListener("change", syncPreference);
+    pointerPreference.addEventListener("change", syncPointerPreference);
     document.addEventListener("visibilitychange", syncVisibility);
     return () => {
       observer.disconnect();
       preference.removeEventListener("change", syncPreference);
+      pointerPreference.removeEventListener("change", syncPointerPreference);
       document.removeEventListener("visibilitychange", syncVisibility);
     };
   }, []);
@@ -64,6 +73,12 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
   function move(direction: -1 | 1) {
     const index = (position.index + direction + slides.length) % slides.length;
     setPosition({ index, direction });
+    setAnnouncement(`${slides[index].title}, ${index + 1} of ${slides.length}`);
+  }
+
+  function select(index: number) {
+    if (index === position.index) return;
+    setPosition({ index, direction: index > position.index ? 1 : -1 });
     setAnnouncement(`${slides[index].title}, ${index + 1} of ${slides.length}`);
   }
 
@@ -141,6 +156,19 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
       </div>
       <div className="home-pillar-controls">
         <button type="button" data-previous="" onClick={() => move(-1)} aria-label="Previous dimension"><ChevronLeft aria-hidden="true" /></button>
+        <div className="home-pillar-position" role="group" aria-label="Choose a dimension">
+          {slides.map(({ id, title }, index) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => select(index)}
+              aria-label={`Show ${title} dimension`}
+              aria-pressed={index === position.index}
+            >
+              <span aria-hidden="true" />
+            </button>
+          ))}
+        </div>
         <button type="button" data-next="" onClick={() => move(1)} aria-label="Next dimension"><ChevronRight aria-hidden="true" /></button>
       </div>
       <span className="home-pillar-announcement" aria-live="polite" aria-atomic="true">{announcement}</span>

@@ -148,7 +148,14 @@ class BloomBlockingModule : Module() {
     Function("getSafariContentBlockerState") { mapOf("bundled" to false, "stateAvailable" to false, "enabled" to false) }
 
     AsyncFunction("setSafariWebsiteRules") { _alwaysDomains: List<String>, _focusDomains: List<String>, _accountId: String ->
-      mapOf("alwaysApplied" to false, "authorizationRequired" to false, "alwaysDomainCount" to 0)
+      mapOf(
+        "alwaysApplied" to false,
+        "focusApplied" to false,
+        "authorizationRequired" to false,
+        "alwaysDomainCount" to 0,
+        "effectiveManagedDomainCount" to 0,
+        "overflowCount" to 0,
+      )
     }
 
     AsyncFunction("setWebsiteConsent") { enabled: Boolean ->
@@ -305,6 +312,78 @@ class BloomBlockingModule : Module() {
         .remove(CREDIT_DEADLINE).remove(CREDIT_BOOT).remove(CREDIT_ACCOUNT).commit()) { "Could not end screen time." }
     }
 
+    Function("getBreakSettings") {
+      val context = appContext.reactContext ?: return@Function mapOf(
+        "enabled" to true,
+        "durationMinutes" to BreakPolicy.DEFAULT_MINUTES,
+        "active" to false,
+        "remainingMillis" to 0.0,
+      )
+      val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+      val remaining = breakRemaining(context)
+      mapOf(
+        "enabled" to prefs.getBoolean(BREAK_ENABLED, true),
+        "durationMinutes" to BreakPolicy.clampMinutes(prefs.getInt(BREAK_DURATION_MINUTES, BreakPolicy.DEFAULT_MINUTES)),
+        "active" to (remaining > 0L),
+        "remainingMillis" to remaining.toDouble(),
+      )
+    }
+
+    AsyncFunction("setBreakSettings") { enabled: Boolean, durationMinutes: Int ->
+      val context = appContext.reactContext ?: throw IllegalStateException("Bloom is not available.")
+      val clamped = BreakPolicy.clampMinutes(durationMinutes)
+      check(context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+        .putBoolean(BREAK_ENABLED, enabled)
+        .putInt(BREAK_DURATION_MINUTES, clamped)
+        .commit()) { "Could not save break settings." }
+    }
+
+    AsyncFunction("setChildProfileMode") { isChild: Boolean ->
+      val context = appContext.reactContext
+      if (context != null) {
+        val edit = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+          .putBoolean(IS_CHILD_PROFILE, isChild)
+        if (isChild) {
+          edit.remove(BREAK_DEADLINE).remove(BREAK_BOOT).remove(BREAK_ACCOUNT)
+        }
+        edit.apply()
+      }
+    }
+
+    AsyncFunction("startBreak") { durationMinutes: Int ->
+      val context = appContext.reactContext ?: throw IllegalStateException("Bloom is not available.")
+      val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+      check(!prefs.getBoolean(IS_CHILD_PROFILE, false) && prefs.getBoolean(BREAK_ENABLED, true)) { "Quick breaks are disabled." }
+      val clamped = BreakPolicy.clampMinutes(durationMinutes)
+      val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+      check(boot >= 0) { "Could not verify device uptime." }
+      val deadline = SystemClock.elapsedRealtime() + clamped * 60_000L
+      val account = FocusRoutineStore.account(context)
+      val edit = prefs.edit()
+        .putLong(BREAK_DEADLINE, deadline)
+        .putInt(BREAK_BOOT, boot)
+        .putInt(BREAK_DURATION_MINUTES, clamped)
+      if (account == null) edit.remove(BREAK_ACCOUNT) else edit.putString(BREAK_ACCOUNT, account)
+      check(edit.commit()) { "Could not start break." }
+    }
+
+    AsyncFunction("endBreak") {
+      val context = appContext.reactContext
+      if (context != null) {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+          .remove(BREAK_DEADLINE).remove(BREAK_BOOT).remove(BREAK_ACCOUNT).commit()
+      }
+    }
+
+    Function("consumeOpenFocusRequest") {
+      val context = appContext.reactContext ?: return@Function false
+      val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+      val requestedAt = prefs.getLong(OPEN_FOCUS_REQUESTED_AT, 0L)
+      if (requestedAt <= 0L) return@Function false
+      prefs.edit().remove(OPEN_FOCUS_REQUESTED_AT).apply()
+      System.currentTimeMillis() - requestedAt <= 30_000L
+    }
+
     AsyncFunction("stopBlocking") {
       val context = appContext.reactContext ?: throw IllegalStateException("Bloom is not available.")
       checkNoActiveAccess(context)
@@ -362,6 +441,7 @@ class BloomBlockingModule : Module() {
     val manual = context?.let { runCatching { ManualFocusStore.read(it) } }
     val scheduledCount = routines?.getOrNull()?.let { FocusSchedule.active(it).size } ?: 0
     val manualActive = manual?.getOrNull()?.active == true
+    val breakRemaining = context?.let(::breakRemaining) ?: 0L
     return mapOf(
       "supported" to true,
       "authorized" to authorized,
@@ -381,6 +461,8 @@ class BloomBlockingModule : Module() {
       "manualFocusError" to (manual?.isFailure == true),
       "manualFocusActive" to manualActive,
       "scheduledActiveCount" to scheduledCount,
+      "breakActive" to (breakRemaining > 0L),
+      "breakRemainingMillis" to breakRemaining.toDouble(),
     )
   }
 
@@ -389,6 +471,19 @@ class BloomBlockingModule : Module() {
     val heartbeat = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
       .getLong(SERVICE_HEARTBEAT, 0)
     return ServiceHeartbeat.isFresh(heartbeat, SystemClock.elapsedRealtime(), SERVICE_HEARTBEAT_MAX_AGE)
+  }
+
+  private fun breakRemaining(context: Context): Long {
+    val prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    if (prefs.getBoolean(IS_CHILD_PROFILE, false)) return 0L
+    return BreakPolicy.remainingMillis(
+      deadlineElapsed = prefs.getLong(BREAK_DEADLINE, 0L),
+      recordedBoot = prefs.getInt(BREAK_BOOT, -1),
+      currentBoot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1),
+      nowElapsed = SystemClock.elapsedRealtime(),
+      breakAccount = prefs.getString(BREAK_ACCOUNT, null),
+      currentAccount = FocusRoutineStore.account(context),
+    )
   }
 
   private fun creditRemaining(context: Context): Long {
@@ -450,6 +545,13 @@ class BloomBlockingModule : Module() {
     const val CREDIT_DEADLINE = "credit_deadline_elapsed"
     const val CREDIT_BOOT = "credit_boot_count"
     const val CREDIT_ACCOUNT = "credit_account"
+    const val BREAK_ENABLED = "break_enabled"
+    const val BREAK_DURATION_MINUTES = "break_duration_minutes"
+    const val BREAK_DEADLINE = "break_deadline_elapsed"
+    const val BREAK_BOOT = "break_boot_count"
+    const val BREAK_ACCOUNT = "break_account"
+    const val IS_CHILD_PROFILE = "is_child_profile"
+    const val OPEN_FOCUS_REQUESTED_AT = "open_focus_requested_at"
     const val MAX_TARGETS = 500
     private const val SERVICE_HEARTBEAT_MAX_AGE = 15_000L
     private val PACKAGE_ID = Regex("^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$")

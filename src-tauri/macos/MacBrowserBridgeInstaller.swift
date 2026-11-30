@@ -122,6 +122,40 @@ enum MacBrowserBridgeInstaller {
     return try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
   }
 
+  static func removeOwnedRegistrations(bundle: Bundle = .main,
+                                       homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) throws {
+    let supportedOrigins = Set(allowedExtensionIds(bundle: bundle).map { "chrome-extension://\($0)/" })
+    for directory in nativeMessagingDirectories(homeDirectory: homeDirectory) {
+      let file = directory.appendingPathComponent("\(hostName).json")
+      guard let data = try readRegistration(file),
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+            payload["name"] as? String == hostName,
+            payload["type"] as? String == "stdio",
+            payload["description"] as? String == "Bloom Focus browser bridge",
+            let executable = payload["path"] as? String, executable.hasSuffix("/Contents/MacOS/BloomBrowserBridge"),
+            let origins = payload["allowed_origins"] as? [String], !origins.isEmpty,
+            Set(origins).isSubset(of: supportedOrigins) else { continue }
+      try FileManager.default.removeItem(at: file)
+    }
+    if let storeId = configuredStoreExtensionId(bundle: bundle) {
+      let expected = try externalExtensionData()
+      for directory in externalExtensionDirectories(homeDirectory: homeDirectory) {
+        let file = directory.appendingPathComponent("\(storeId).json")
+        if try readRegistration(file) == expected {
+          try FileManager.default.removeItem(at: file)
+        }
+      }
+    }
+  }
+
+  private static func readRegistration(_ file: URL) throws -> Data? {
+    guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+    guard file.standardizedFileURL.path == file.resolvingSymlinksInPath().path else { return nil }
+    let metadata = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+    guard metadata.isRegularFile == true, let size = metadata.fileSize, size <= 16_384 else { return nil }
+    return try Data(contentsOf: file)
+  }
+
   static func nativeMessagingDirectories(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
     let appSupport = homeDirectory.appendingPathComponent("Library/Application Support", isDirectory: true)
     return browserCandidates

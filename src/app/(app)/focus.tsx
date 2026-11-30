@@ -34,8 +34,9 @@ type UsageRequest = { requestId: string; deviceKey: string; requestedMillis: num
 
 export default function FocusScreen() {
   const params = useLocalSearchParams<{ section?: string }>();
-  const { profileId, childProfile } = useAuth();
+  const { profileId, childProfile, managedChild } = useAuth();
   const userId = profileId;
+  const isChildManaged = childProfile || managedChild;
   const { creditsEnabled, creditSettings, creditBalance, refresh, blockingRules, blockingRulesSyncError, blockingRulesSyncedAt } = useBloom();
   const [status, setStatus] = useState(emptyStatus);
   const [apps, setApps] = useState<AppCandidate[]>([]);
@@ -58,6 +59,9 @@ export default function FocusScreen() {
   const [usage, setUsage] = useState<UsageAccess | null>(null);
   const [usageRequest, setUsageRequest] = useState<UsageRequest | null>(null);
   const [showEarnedAccess, setShowEarnedAccess] = useState(false);
+  const [breakEnabled, setBreakEnabled] = useState(true);
+  const [breakDurationMinutes, setBreakDurationMinutes] = useState(5);
+  const [breakRemainingMillis, setBreakRemainingMillis] = useState(0);
   const pendingKey = `bloom-countdown-${profileId ?? ''}`;
   const usageKey = `bloom-usage-${profileId ?? ''}`;
   const managedRules = blockingRulesSyncError && managedRulesState
@@ -91,6 +95,10 @@ export default function FocusScreen() {
         setSafariBlocker(await BloomBlocking.getSafariContentBlockerState());
       }
       setRemaining(BloomBlocking.getCreditAccessRemaining());
+      const breakState = BloomBlocking.getBreakSettings();
+      setBreakEnabled(breakState.enabled);
+      setBreakDurationMinutes(breakState.durationMinutes);
+      setBreakRemainingMillis(breakState.remainingMillis);
       if (Platform.OS === 'android' || Platform.OS === 'ios') {
         const nativeUsage = BloomBlocking.getUsageAccess();
         setUsage(nativeUsage);
@@ -144,7 +152,13 @@ export default function FocusScreen() {
 
   useEffect(() => {
     if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
-    const timer = setInterval(() => { try { setRemaining(BloomBlocking.getCreditAccessRemaining()); setUsage(BloomBlocking.getUsageAccess()); } catch { /* Native build is not installed. */ } }, 1000);
+    const timer = setInterval(() => {
+      try {
+        setRemaining(BloomBlocking.getCreditAccessRemaining());
+        setUsage(BloomBlocking.getUsageAccess());
+        setBreakRemainingMillis(BloomBlocking.getBreakSettings().remainingMillis);
+      } catch { /* Native build is not installed. */ }
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -193,6 +207,10 @@ export default function FocusScreen() {
       await SecureStore.deleteItemAsync(pendingKey);
       setPending(null);
       setRemaining(BloomBlocking.getCreditAccessRemaining());
+      const breakState = BloomBlocking.getBreakSettings();
+      setBreakEnabled(breakState.enabled);
+      setBreakDurationMinutes(breakState.durationMinutes);
+      setBreakRemainingMillis(breakState.remainingMillis);
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not start screen time. Retry the same request.');
@@ -336,10 +354,10 @@ export default function FocusScreen() {
     if (!userId) { setError('Sign in to save website rules.'); return; }
     setBusy(true); setError(null);
     try {
-      if (websiteRuleScope === 'always' && !status.authorized) {
+      if (!status.authorized) {
         const authorized = await BloomBlocking.requestAuthorization();
         if (!authorized) {
-          setError('Allow Screen Time access to apply always-blocked websites on this iPhone.');
+          setError('Allow Screen Time access to block websites across Safari, Chrome, and Brave.');
           return;
         }
         setStatus(await BloomBlocking.getStatus());
@@ -350,7 +368,7 @@ export default function FocusScreen() {
       const synced = await syncBlockingRules(userId, 'ios');
       if (!synced) throw new Error('Could not apply the latest website rules to this iPhone.');
       if (synced.nativeStatus === 'websiteRulesAuthorizationRequired') {
-        setError('The website rule was saved, but Screen Time access is needed to apply the Always filter on this iPhone.');
+        setError('The website rule was saved, but Screen Time access is needed to apply website blocking on this iPhone.');
       }
       setSafariBlocker(await BloomBlocking.getSafariContentBlockerState());
       setWebsiteInput('');
@@ -402,6 +420,29 @@ export default function FocusScreen() {
     } finally { setBusy(false); }
   }
 
+  async function changeBreakSettings(enabled: boolean, durationMinutes: number) {
+    setBusy(true); setError(null);
+    try {
+      await BloomBlocking.setBreakSettings(enabled, durationMinutes);
+      const next = BloomBlocking.getBreakSettings();
+      setBreakEnabled(next.enabled);
+      setBreakDurationMinutes(next.durationMinutes);
+      setBreakRemainingMillis(next.remainingMillis);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update quick break settings.');
+    } finally { setBusy(false); }
+  }
+
+  async function endActiveBreak() {
+    setBusy(true); setError(null);
+    try {
+      await BloomBlocking.endBreak();
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not end the active break.');
+    } finally { setBusy(false); }
+  }
+
   async function toggleBlocking() {
     setBusy(true); setError(null);
     try {
@@ -412,23 +453,21 @@ export default function FocusScreen() {
         const hasAppleTargets = current.appCount + current.websiteCount + current.categoryCount > 0;
         const hasFocusWebsites = websiteRules.some((rule) => rule.scope === 'focus')
           || managedRules.some((rule) => rule.platform === 'ios' && rule.target_type === 'website');
-        const safariFocusReady = hasFocusWebsites && safariBlocker?.enabled === true;
-        if (!current.authorized && (hasAppleTargets || !safariFocusReady)) {
+        if (!current.authorized) {
           const authorized = await BloomBlocking.requestAuthorization();
           if (!authorized) { setError('Screen Time access is required to start blocking.'); return; }
           current = await BloomBlocking.getStatus();
         }
-        if (current.appCount + current.websiteCount + current.categoryCount === 0 && !hasFocusWebsites && current.authorized) {
+        if (!hasAppleTargets && !hasFocusWebsites) {
           const selection = await BloomBlocking.presentPicker();
           if (selection.cancelled) return;
           current = await BloomBlocking.getStatus();
         }
         const hasTargets = current.appCount + current.websiteCount + current.categoryCount > 0;
-        if (!hasTargets && !safariFocusReady) {
-          setError(hasFocusWebsites ? 'Enable Bloom under Settings → Safari → Extensions before starting Safari website blocking.' : 'Choose an app or add a Focus website before starting a focus session.');
+        if (!hasTargets && !hasFocusWebsites) {
+          setError('Choose an app or add a Focus website before starting a focus session.');
           return;
         }
-        if (hasTargets && !current.authorized) { setError('Allow Screen Time access to block the selected apps.'); return; }
         await BloomBlocking.startBlocking();
       } else if (Platform.OS === 'android') {
         if (!status.authorized || status.serviceConnected !== true) {
@@ -487,6 +526,12 @@ export default function FocusScreen() {
       initialSection={section}
       showEarnedAccess={showEarnedAccess}
       earnedAccessContent={earnedAccessContent}
+      childProfile={isChildManaged}
+      breakEnabled={breakEnabled}
+      breakDurationMinutes={breakDurationMinutes}
+      breakRemainingMillis={breakRemainingMillis}
+      onChangeBreakSettings={(enabled, durationMinutes) => void changeBreakSettings(enabled, durationMinutes)}
+      onEndBreak={() => void endActiveBreak()}
       onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')}
       onChangeSelected={setSelected}
       onSaveSelection={saveSelection}
@@ -514,10 +559,15 @@ export default function FocusScreen() {
     websiteInput={websiteInput}
     websiteRuleScope={websiteRuleScope}
     blockingRulesSyncedAt={blockingRulesSyncedAt}
-    childProfile={childProfile}
+    childProfile={isChildManaged}
+    breakEnabled={breakEnabled}
+    breakDurationMinutes={breakDurationMinutes}
+    breakRemainingMillis={breakRemainingMillis}
     initialSection={section}
     showEarnedAccess={showEarnedAccess}
     earnedAccessContent={earnedAccessContent}
+    onChangeBreakSettings={(enabled, durationMinutes) => void changeBreakSettings(enabled, durationMinutes)}
+    onEndBreak={() => void endActiveBreak()}
     onBack={() => router.canGoBack() ? router.back() : router.replace('/settings')}
     onChooseTargets={() => void chooseTargets()}
     onToggleBlocking={() => void toggleBlocking()}

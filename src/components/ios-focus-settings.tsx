@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import type { BlockingStatus, SafariContentBlockerState } from '../../modules/bloom-blocking/src/BloomBlocking.types';
 import type { ChildRule, WebsiteRule, WebsiteRuleScope } from '../lib/family';
 import { useBloomTheme } from '../lib/theme-context';
+import { BlockedBreakSettings } from './blocked-break-settings';
 import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, LocalizedText as Text, Panel, Screen, sharedStyles } from './bloom-ui';
 
 type Props = {
@@ -22,9 +23,14 @@ type Props = {
   websiteRuleScope: WebsiteRuleScope;
   blockingRulesSyncedAt: number | null;
   childProfile: boolean;
+  breakEnabled: boolean;
+  breakDurationMinutes: number;
+  breakRemainingMillis: number;
   initialSection: string;
   showEarnedAccess: boolean;
   earnedAccessContent: ReactNode;
+  onChangeBreakSettings: (enabled: boolean, durationMinutes: number) => void;
+  onEndBreak: () => void;
   onBack: () => void;
   onChooseTargets: () => void;
   onToggleBlocking: () => void;
@@ -46,6 +52,9 @@ export function IosFocusSettings(props: Props) {
   const alwaysWebsites = props.websiteRules.filter((rule) => rule.scope === 'always');
   const parentWebsites = props.managedRules.filter((rule) => rule.platform === 'ios' && rule.target_type === 'website');
   const siteCount = alwaysWebsites.length + focusWebsites.length + parentWebsites.length;
+  const focusSiteCount = focusWebsites.length + parentWebsites.length;
+  const hasFocusTargets = targetCount > 0 || focusSiteCount > 0;
+  const totalFocusTargets = targetCount + focusSiteCount;
 
   return <Screen safeAreaTop={false}>
     <View style={sharedStyles.column}>
@@ -62,24 +71,24 @@ export function IosFocusSettings(props: Props) {
         </View>
         <View style={sharedStyles.grow}>
           <Eyebrow>{props.loading ? 'Checking this device' : !props.status.authorized ? 'Setup needed' : props.status.active ? 'Protection is on' : 'Protection is off'}</Eyebrow>
-          <Label>{props.loading ? 'Checking status…' : `${targetCount} blocking ${targetCount === 1 ? 'target' : 'targets'} selected`}</Label>
+          <Label>{props.loading ? 'Checking status…' : `${totalFocusTargets} blocking ${totalFocusTargets === 1 ? 'target' : 'targets'} selected`}</Label>
         </View>
       </View>
 
       {!props.loading && !props.status.authorized
         ? <>
-          <Body>Apple Screen Time access lets Bloom apply the apps you choose. Bloom will show Apple’s permission prompt next.</Body>
+          <Body>Apple Screen Time access lets Bloom apply the apps and websites you choose. Bloom will show Apple’s permission prompt next.</Body>
           <Button label="Set up Screen Time" onPress={props.onChooseTargets} busy={props.busy} />
         </>
         : <>
-          <Body>{props.status.active ? 'Your selected apps and categories are currently blocked.' : targetCount ? 'Your selected apps and categories are ready to block.' : 'Choose the apps and categories Bloom should block.'}</Body>
+          <Body>{props.status.active ? 'Your selected apps, categories, and Focus websites are currently blocked.' : hasFocusTargets ? 'Your selected targets are ready to block.' : 'Choose the apps and categories Bloom should block.'}</Body>
           <Button
-            label={!targetCount ? 'Choose apps to block' : props.status.active ? 'Turn off app blocking' : 'Turn on app blocking'}
-            onPress={targetCount ? props.onToggleBlocking : props.onChooseTargets}
+            label={!hasFocusTargets ? 'Choose apps to block' : props.status.active ? 'Turn off blocking' : 'Turn on blocking'}
+            onPress={hasFocusTargets ? props.onToggleBlocking : props.onChooseTargets}
             busy={props.busy}
             disabled={props.loading}
           />
-          {targetCount > 0 && <Button label="Change selected apps and categories" variant="secondary" onPress={props.onChooseTargets} busy={props.busy} disabled={props.loading} />}
+          <Button label={targetCount > 0 ? 'Change selected apps and categories' : 'Choose apps and categories'} variant="secondary" onPress={props.onChooseTargets} busy={props.busy} disabled={props.loading} />
         </>}
 
       {props.status.scheduleError || props.status.manualFocusError
@@ -105,19 +114,19 @@ export function IosFocusSettings(props: Props) {
         <MaterialIcons name={showWebsites ? 'expand-less' : 'expand-more'} size={24} color={theme.colors.inkMuted} />
       </Pressable>
       {showWebsites && <View style={styles.details}>
-        <Body>Add a domain to block it always or only while Focus is on. Website rules and Safari extension availability are managed separately from app blocking.</Body>
+        <Body>Screen Time enforces up to 50 active blocked websites across Safari, Chrome, Brave, and other browsers. Always rules stay active continuously; During Focus rules apply while Protection is on. Refresh or reopen already-open tabs after turning a rule on.</Body>
         {props.safariBlocker && !props.safariBlocker.bundled
-          ? <Body>The Safari extension is not included in this app build.</Body>
+          ? <Body>Optional: the Safari content blocker extension is not included in this app build.</Body>
           : props.safariBlocker && !props.safariBlocker.stateAvailable
-            ? <Body>Safari could not confirm whether Bloom’s extension is enabled. Check Settings → Apps → Safari → Extensions.</Body>
+            ? <Body>Optional: Safari could not confirm whether Bloom’s extra Safari extension is enabled. Check Settings → Apps → Safari → Extensions.</Body>
             : props.safariBlocker && !props.safariBlocker.enabled
-              ? <Body>Enable Bloom in Settings → Apps → Safari → Extensions for Focus-only website rules.</Body>
+              ? <Body>Optional: enable Bloom in Settings → Apps → Safari → Extensions for extra Safari coverage and domains beyond Apple’s 50-domain Screen Time limit.</Body>
               : !props.safariBlocker && !props.loading
-                ? <Body>Safari extension status is unavailable. Check Settings → Apps → Safari → Extensions.</Body>
+                ? <Body>Optional Safari extension status is unavailable. Check Settings → Apps → Safari → Extensions.</Body>
                 : null}
 
-        {alwaysWebsites.length > 0 && !props.status.authorized && <>
-          <Body>Always-blocked websites are saved. Allow Screen Time access to apply them on this iPhone.</Body>
+        {siteCount > 0 && !props.status.authorized && <>
+          <Body>Website rules are saved. Allow Screen Time access to block them across Safari, Chrome, and Brave.</Body>
           <Button label="Allow Screen Time for websites" variant="secondary" onPress={props.onAuthorizeAlwaysWebsites} busy={props.busy} />
         </>}
 
@@ -165,6 +174,16 @@ export function IosFocusSettings(props: Props) {
       </Pressable>
       {props.showEarnedAccess && props.earnedAccessContent}
     </Panel>
+
+    <BlockedBreakSettings
+      childProfile={props.childProfile}
+      breakEnabled={props.breakEnabled}
+      breakDurationMinutes={props.breakDurationMinutes}
+      breakRemainingMillis={props.breakRemainingMillis}
+      busy={props.busy}
+      onChangeBreakSettings={props.onChangeBreakSettings}
+      onEndBreak={props.onEndBreak}
+    />
 
     {props.blockingRulesSyncedAt && !props.syncError && <Body>Family rules last synced {new Date(props.blockingRulesSyncedAt).toLocaleTimeString(getAppLocale())}.</Body>}
     {props.syncError && <ErrorText>{props.syncError}</ErrorText>}

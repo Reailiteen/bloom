@@ -1,10 +1,9 @@
 import { compileDomains } from './lib/domain-policy.mjs';
-import { blockPagePath, buildDynamicRules, findMatchingDomain } from './lib/extension-rules.mjs';
+import { applySessionPolicy, blockPagePath, findMatchingDomain, readPolicyWithTimeout } from './lib/extension-rules.mjs';
 
 const ALARM_NAME = 'bloom-policy-sync';
 const api = typeof browser !== 'undefined' ? browser : chrome;
 
-let lastRuleSignature = null;
 let syncInFlight = null;
 
 async function sendNative(message) {
@@ -14,20 +13,6 @@ async function sendNative(message) {
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'Could not reach Bloom.' };
   }
-}
-
-async function applyRules(policy) {
-  const rules = buildDynamicRules(policy);
-  const signature = JSON.stringify(rules);
-  if (signature === lastRuleSignature) return;
-
-  const existing = await api.declarativeNetRequest.getDynamicRules();
-  const removeRuleIds = existing.map((rule) => rule.id);
-  await api.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds,
-    addRules: rules,
-  });
-  lastRuleSignature = signature;
 }
 
 async function sweepOpenTabs(policy) {
@@ -53,7 +38,7 @@ async function sweepOpenTabs(policy) {
 async function syncPolicy() {
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
-    const response = await sendNative({ type: 'getPolicy' });
+    const response = await readPolicyWithTimeout(() => sendNative({ type: 'getPolicy' }));
     if (!response.ok) {
       const fallback = {
         connected: false,
@@ -65,6 +50,7 @@ async function syncPolicy() {
         error: response.error || 'Could not reach Bloom.',
         updatedAt: Date.now(),
       };
+      await applySessionPolicy(api.declarativeNetRequest, fallback);
       await api.storage.local.set({ bloomStatus: fallback });
       return fallback;
     }
@@ -82,7 +68,7 @@ async function syncPolicy() {
       updatedAt: Date.now(),
     };
 
-    await applyRules(policy);
+    await applySessionPolicy(api.declarativeNetRequest, policy);
     await sweepOpenTabs(policy);
     await api.storage.local.set({ bloomStatus: policy });
     return policy;

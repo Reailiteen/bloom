@@ -7,9 +7,14 @@ import SafariServices
 /// Runs in a system-managed extension, including while the Bloom app is closed.
 final class BloomDeviceActivityMonitor: DeviceActivityMonitor {
   private let countdownName = DeviceActivityName("bloom.countdown.expiry")
+  private let breakExpiryName = DeviceActivityName("bloom.break.expiry")
 
   override func intervalDidStart(for activity: DeviceActivityName) {
     super.intervalDidStart(for: activity)
+    if activity == breakExpiryName {
+      BloomBreakEngine.endBreak(force: false, appBundleId: BloomBreakEngine.hostAppBundleId())
+      return
+    }
     if activity.rawValue.hasPrefix("bloom.usage.expiry.") { finishExpired(activity); return }
     if activity.rawValue.hasPrefix("bloom.sched.") { applyScheduled(activity); return }
     guard activity == countdownName else { return }
@@ -18,6 +23,10 @@ final class BloomDeviceActivityMonitor: DeviceActivityMonitor {
 
   override func intervalDidEnd(for activity: DeviceActivityName) {
     super.intervalDidEnd(for: activity)
+    if activity == breakExpiryName {
+      BloomBreakEngine.endBreak(force: false, appBundleId: BloomBreakEngine.hostAppBundleId())
+      return
+    }
     if activity.rawValue.hasPrefix("bloom.usage.expiry.") { finishExpired(activity); return }
     if activity.rawValue.hasPrefix("bloom.sched.") { clearScheduled(activity); return }
     guard activity == countdownName else { return }
@@ -144,10 +153,15 @@ final class BloomDeviceActivityMonitor: DeviceActivityMonitor {
     let key = "bloom_safari_focus_suspended"
     let changed = defaults.bool(forKey: key) != suspended
     defaults.set(suspended, forKey: key)
+    syncManagedWebsiteFilter(defaults: defaults)
     guard changed,
           let identifier = Bundle.main.bundleIdentifier,
           identifier.hasSuffix(".DeviceActivityMonitorExtension") else { return }
     let appIdentifier = String(identifier.dropLast(".DeviceActivityMonitorExtension".count))
     SFContentBlockerManager.reloadContentBlocker(withIdentifier: appIdentifier + ".SafariContentBlocker") { _ in }
+  }
+
+  private func syncManagedWebsiteFilter(defaults: UserDefaults) {
+    BloomBreakEngine.syncManagedWebsiteFilter(defaults: defaults)
   }
 }

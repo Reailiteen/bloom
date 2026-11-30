@@ -5,6 +5,8 @@ export type BlockingStatus = {
   appCount: number;
   websiteCount: number;
   categoryCount: number;
+  focusWebsiteCount?: number;
+  alwaysWebsiteCount?: number;
   serviceConnected?: boolean;
   serviceHealth?: 'connected' | 'stopped' | 'serviceUnavailable' | 'permissionRequired';
   supportedBrowsers?: string[];
@@ -12,6 +14,15 @@ export type BlockingStatus = {
   scheduleError?: boolean;
   manualFocusActive?: boolean;
   manualFocusError?: boolean;
+  breakActive?: boolean;
+  breakRemainingMillis?: number;
+};
+
+export type BreakSettings = {
+  enabled: boolean;
+  durationMinutes: number;
+  active: boolean;
+  remainingMillis: number;
 };
 
 export type IosManualFocus = { appCount: number; websiteCount: number; categoryCount: number; active: boolean };
@@ -25,8 +36,11 @@ export type ManagedTargets = { apps: string[]; websites: string[]; accountId?: s
 export type SafariContentBlockerState = { bundled: boolean; stateAvailable: boolean; enabled: boolean };
 export type WebsiteRuleSyncStatus = {
   alwaysApplied: boolean;
+  focusApplied?: boolean;
   authorizationRequired: boolean;
   alwaysDomainCount: number;
+  effectiveManagedDomainCount?: number;
+  overflowCount?: number;
 };
 
 export type UsageAccess = {

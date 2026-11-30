@@ -1,0 +1,274 @@
+[
+  {
+    "width": 1440,
+    "viewport": 900,
+    "page": 4458,
+    "overflow": 0,
+    "sections": [
+      {
+        "name": "home-hero",
+        "top": 0,
+        "height": 595.25
+      },
+      {
+        "name": "home-problem",
+        "top": 595.25,
+        "height": 449.125
+      },
+      {
+        "name": "home-solution",
+        "top": 1044.375,
+        "height": 379.1875
+      },
+      {
+        "name": "home-pillars",
+        "top": 1423.5625,
+        "height": 563.453125
+      },
+      {
+        "name": "home-control",
+        "top": 1987.015625,
+        "height": 370.9375
+      },
+      {
+        "name": "home-family",
+        "top": 2357.953125,
+        "height": 335.671875
+      },
+      {
+        "name": "home-devices",
+        "top": 2693.625,
+        "height": 438.484375
+      },
+      {
+        "name": "home-privacy",
+        "top": 3132.109375,
+        "height": 122.75
+      },
+      {
+        "name": "home-faq",
+        "top": 3254.859375,
+        "height": 387.5
+      },
+      {
+        "name": "home-cta",
+        "top": 3642.359375,
+        "height": 349.5
+      },
+      {
+        "name": "site-footer",
+        "top": 3991.859375,
+        "height": 466.3125
+      }
+    ],
+    "firstView": [
+      "home-hero",
+      "home-problem"
+    ],
+    "images": true
+  },
+  {
+    "width": 1280,
+    "viewport": 800,
+    "page": 4243,
+    "overflow": 0,
+    "sections": [
+      {
+        "name": "home-hero",
+        "top": 0,
+        "height": 537.109375
+      },
+      {
+        "name": "home-problem",
+        "top": 537.109375,
+        "height": 408.296875
+      },
+      {
+        "name": "home-solution",
+        "top": 945.40625,
+        "height": 364.625
+      },
+      {
+        "name": "home-pillars",
+        "top": 1310.03125,
+        "height": 523.59375
+      },
+      {
+        "name": "home-control",
+        "top": 1833.625,
+        "height": 381.578125
+      },
+      {
+        "name": "home-family",
+        "top": 2215.203125,
+        "height": 317.96875
+      },
+      {
+        "name": "home-devices",
+        "top": 2533.171875,
+        "height": 400.65625
+      },
+      {
+        "name": "home-privacy",
+        "top": 2933.828125,
+        "height": 118
+      },
+      {
+        "name": "home-faq",
+        "top": 3051.828125,
+        "height": 392.375
+      },
+      {
+        "name": "home-cta",
+        "top": 3444.203125,
+        "height": 340
+      },
+      {
+        "name": "site-footer",
+        "top": 3784.203125,
+        "height": 459.1875
+      }
+    ],
+    "firstView": [
+      "home-hero",
+      "home-problem"
+    ],
+    "images": true
+  },
+  {
+    "width": 768,
+    "viewport": 1024,
+    "page": 5458,
+    "overflow": 0,
+    "sections": [
+      {
+        "name": "home-hero",
+        "top": 0,
+        "height": 801.59375
+      },
+      {
+        "name": "home-problem",
+        "top": 801.59375,
+        "height": 347.890625
+      },
+      {
+        "name": "home-solution",
+        "top": 1149.484375,
+        "height": 460.890625
+      },
+      {
+        "name": "home-pillars",
+        "top": 1610.375,
+        "height": 881.84375
+      },
+      {
+        "name": "home-control",
+        "top": 2492.21875,
+        "height": 536.046875
+      },
+      {
+        "name": "home-family",
+        "top": 3028.265625,
+        "height": 404.703125
+      },
+      {
+        "name": "home-devices",
+        "top": 3432.96875,
+        "height": 552.09375
+      },
+      {
+        "name": "home-privacy",
+        "top": 3985.0625,
+        "height": 270
+      },
+      {
+        "name": "home-faq",
+        "top": 4255.0625,
+        "height": 376
+      },
+      {
+        "name": "home-cta",
+        "top": 4631.0625,
+        "height": 374
+      },
+      {
+        "name": "site-footer",
+        "top": 5005.0625,
+        "height": 452.859375
+      }
+    ],
+    "firstView": [
+      "home-hero",
+      "home-problem"
+    ],
+    "images": true
+  },
+  {
+    "width": 375,
+    "viewport": 812,
+    "page": 7057,
+    "overflow": 0,
+    "sections": [
+      {
+        "name": "home-hero",
+        "top": 0,
+        "height": 625.359375
+      },
+      {
+        "name": "home-problem",
+        "top": 625.359375,
+        "height": 504.828125
+      },
+      {
+        "name": "home-solution",
+        "top": 1130.1875,
+        "height": 863.953125
+      },
+      {
+        "name": "home-pillars",
+        "top": 1994.140625,
+        "height": 1286.53125
+      },
+      {
+        "name": "home-control",
+        "top": 3280.671875,
+        "height": 713.90625
+      },
+      {
+        "name": "home-family",
+        "top": 3994.578125,
+        "height": 644.984375
+      },
+      {
+        "name": "home-devices",
+        "top": 4639.5625,
+        "height": 718.359375
+      },
+      {
+        "name": "home-privacy",
+        "top": 5357.921875,
+        "height": 255.84375
+      },
+      {
+        "name": "home-faq",
+        "top": 5613.765625,
+        "height": 553.671875
+      },
+      {
+        "name": "home-cta",
+        "top": 6167.4375,
+        "height": 345.71875
+      },
+      {
+        "name": "site-footer",
+        "top": 6513.15625,
+        "height": 543.34375
+      }
+    ],
+    "firstView": [
+      "home-hero",
+      "home-problem"
+    ],
+    "images": true
+  }
+]

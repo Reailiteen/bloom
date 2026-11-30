@@ -1,0 +1,19 @@
+{
+  "hero": {
+    "ready": true,
+    "motion": true
+  },
+  "core": {
+    "entered": true,
+    "stageOpacity": "1",
+    "arrowAnimation": "features-arrow-draw"
+  },
+  "modes": {
+    "entered": true,
+    "coin": "features-coin-settle",
+    "play": "features-play-reveal",
+    "check": "features-calendar-check"
+  },
+  "enteredPersists": true,
+  "reducedMotion": false
+}

@@ -13,6 +13,30 @@ final class MacPolicyBrokerClient {
 
   private init() {}
 
+  func installationLease(completion: @escaping (Int64, Double) -> Void) {
+    guard let connection = connectionForService(),
+          let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in }) as? MacPolicyBrokerXPCProtocol else { return }
+    proxy.installationLease(reply: completion)
+  }
+
+  func hostsCleanupNeeded(completion: @escaping (String) -> Void) {
+    let lock = NSLock()
+    var completed = false
+    func finish(_ status: String) {
+      lock.lock(); defer { lock.unlock() }
+      guard !completed else { return }
+      completed = true
+      completion(status)
+    }
+    guard let connection = connectionForService(),
+          let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in finish("unavailable") }) as? MacPolicyBrokerXPCProtocol else {
+      finish("unavailable")
+      return
+    }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 5) { finish("unavailable") }
+    proxy.hostsCleanupNeeded(reply: finish)
+  }
+
   func hostsPolicyStatus(profileID: String, completion: @escaping (String) -> Void) {
     let resultLock = NSLock()
     var completed = false

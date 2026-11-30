@@ -1,0 +1,78 @@
+{
+  "result": [
+    {
+      "expected": "/faq#exercise",
+      "actual": "/faq#exercise",
+      "fragment": true,
+      "y": 86.09375,
+      "scrollY": 701,
+      "active": "SUMMARY",
+      "disclosureOpen": true
+    },
+    {
+      "expected": "/faq#study",
+      "actual": "/faq#study",
+      "fragment": true,
+      "y": 86.09375,
+      "scrollY": 773,
+      "active": "SUMMARY",
+      "disclosureOpen": true
+    },
+    {
+      "expected": "/faq#read",
+      "actual": "/faq#read",
+      "fragment": true,
+      "y": 86.09375,
+      "scrollY": 845,
+      "active": "SUMMARY",
+      "disclosureOpen": true
+    },
+    {
+      "expected": "/faq#tasks",
+      "actual": "/faq#tasks",
+      "fragment": true,
+      "y": 86.09375,
+      "scrollY": 917,
+      "active": "SUMMARY",
+      "disclosureOpen": true
+    },
+    {
+      "expected": "/download",
+      "actual": "/download",
+      "fragment": null,
+      "scrollY": 0,
+      "active": "BODY",
+      "disclosureOpen": null
+    },
+    {
+      "expected": "/download",
+      "actual": "/download",
+      "fragment": null,
+      "scrollY": 0,
+      "active": "BODY",
+      "disclosureOpen": null
+    },
+    {
+      "expected": "/waitlist#join",
+      "actual": "/waitlist#join",
+      "fragment": true,
+      "y": 86.09375,
+      "scrollY": 240,
+      "active": "BODY",
+      "disclosureOpen": null
+    },
+    {
+      "expected": "/waitlist#join",
+      "actual": "/waitlist#join",
+      "fragment": true,
+      "y": 86.09375,
+      "scrollY": 240,
+      "active": "BODY",
+      "disclosureOpen": null
+    }
+  ],
+  "back": {
+    "path": "/",
+    "homeFaqClosed": true
+  }
+}

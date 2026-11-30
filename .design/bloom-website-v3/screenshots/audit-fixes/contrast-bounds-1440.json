@@ -1,0 +1,205 @@
+[
+  {
+    "s": ".home-pillar-grid",
+    "clip": {
+      "x": 60,
+      "y": 1333,
+      "width": 1320,
+      "height": 248
+    },
+    "labels": [
+      {
+        "text": "Exercise",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          53,
+          165,
+          199,
+          31
+        ]
+      },
+      {
+        "text": "Build physical health and energy.",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          53,
+          199,
+          199,
+          35
+        ]
+      },
+      {
+        "text": "Read the Exercise details in the FAQ",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          260,
+          190,
+          44,
+          44
+        ]
+      },
+      {
+        "text": "Study",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          387,
+          165,
+          199,
+          31
+        ]
+      },
+      {
+        "text": "Deepen focus and make progress.",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          387,
+          199,
+          199,
+          35
+        ]
+      },
+      {
+        "text": "Read the Study details in the FAQ",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          594,
+          190,
+          44,
+          44
+        ]
+      },
+      {
+        "text": "Read",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          721,
+          165,
+          199,
+          31
+        ]
+      },
+      {
+        "text": "Grow your knowledge and perspective.",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          721,
+          199,
+          199,
+          35
+        ]
+      },
+      {
+        "text": "Read the Read details in the FAQ",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          928,
+          190,
+          44,
+          44
+        ]
+      },
+      {
+        "text": "Tasks",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          1055,
+          165,
+          199,
+          31
+        ]
+      },
+      {
+        "text": "Plan, organize, and get things done.",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          1055,
+          199,
+          199,
+          35
+        ]
+      },
+      {
+        "text": "Read the Tasks details in the FAQ",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          1262,
+          190,
+          44,
+          44
+        ]
+      }
+    ]
+  },
+  {
+    "s": ".home-cta",
+    "clip": {
+      "x": 0,
+      "y": 2916,
+      "width": 1440,
+      "height": 264
+    },
+    "labels": [
+      {
+        "text": "Make time forwhat matters.",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          60,
+          59,
+          409,
+          111
+        ]
+      },
+      {
+        "text": "Turn your time, effort, and habits into real progress with Bloom.",
+        "color": "rgba(255, 255, 255, 0.94)",
+        "box": [
+          60,
+          182,
+          409,
+          22
+        ]
+      },
+      {
+        "text": " Get launch updates",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          1196,
+          109,
+          184,
+          46
+        ]
+      }
+    ]
+  },
+  {
+    "s": ".site-footer",
+    "clip": {
+      "x": 0,
+      "y": 3180,
+      "width": 1440,
+      "height": 402
+    },
+    "labels": [
+      {
+        "text": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.",
+        "color": "rgb(210, 219, 240)",
+        "box": [
+          705,
+          268,
+          703,
+          63
+        ]
+      },
+      {
+        "text": "Creative Commons 3.0 Attribution License",
+        "color": "rgb(255, 255, 255)",
+        "box": [
+          931,
+          287,
+          234,
+          44
+        ]
+      }
+    ]
+  }
+]

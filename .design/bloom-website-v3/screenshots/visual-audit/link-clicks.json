@@ -1,0 +1,50 @@
+[
+  {
+    "expected": "/faq#exercise",
+    "actual": "/faq#exercise",
+    "fragment": true,
+    "disclosureOpen": false
+  },
+  {
+    "expected": "/faq#study",
+    "actual": "/faq#study",
+    "fragment": true,
+    "disclosureOpen": false
+  },
+  {
+    "expected": "/faq#read",
+    "actual": "/faq#read",
+    "fragment": true,
+    "disclosureOpen": false
+  },
+  {
+    "expected": "/faq#tasks",
+    "actual": "/faq#tasks",
+    "fragment": true,
+    "disclosureOpen": false
+  },
+  {
+    "expected": "/download",
+    "actual": "/download",
+    "fragment": null,
+    "disclosureOpen": null
+  },
+  {
+    "expected": "/download",
+    "actual": "/download",
+    "fragment": null,
+    "disclosureOpen": null
+  },
+  {
+    "expected": "/waitlist#join",
+    "actual": "/waitlist#join",
+    "fragment": true,
+    "disclosureOpen": null
+  },
+  {
+    "expected": "/waitlist#join",
+    "actual": "/waitlist#join",
+    "fragment": true,
+    "disclosureOpen": null
+  }
+]

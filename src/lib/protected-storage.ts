@@ -17,16 +17,25 @@ const mobileSecureDriver: StorageDriver = {
 
 const macosKeychainDriver: StorageDriver = {
   async getItem(key) {
-    const value = await invoke<string | null>('macos_secure_storage_get', { key });
+    const value = await invokeMacSecureStorage<string | null>('macos_secure_storage_get', { key });
     return typeof value === 'string' ? value : null;
   },
   async setItem(key, value) {
-    await invoke('macos_secure_storage_set', { key, value });
+    await invokeMacSecureStorage<void>('macos_secure_storage_set', { key, value });
   },
   async removeItem(key) {
-    await invoke('macos_secure_storage_delete', { key });
+    await invokeMacSecureStorage<void>('macos_secure_storage_delete', { key });
   },
 };
+
+async function invokeMacSecureStorage<T>(command: string, args: Record<string, string>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    if (typeof error === 'string') throw new Error(error);
+    throw error;
+  }
+}
 
 const webLocalStorageLegacyDriver: StorageDriver = {
   async getItem(key) {

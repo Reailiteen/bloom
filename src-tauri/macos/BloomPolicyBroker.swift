@@ -21,6 +21,17 @@ private final class MacPolicyBrokerSession: NSObject, MacPolicyBrokerXPCProtocol
       claimedUID: claimedUID, nowMillis: FilterCreditClock.nowMillis()))
   }
 
+  func installationLease(reply: @escaping (Int64, Double) -> Void) {
+    let checkedAt = FilterCreditClock.nowMillis()
+    guard MacPolicyBrokerAccessPolicy.mayRead(peerIdentifier: peerIdentifier,
+      peerUID: UInt32(connection.effectiveUserIdentifier)),
+      let boot = FilterCreditClock.boot(), BloomPolicyBroker.installation.installed else {
+      reply(0, 0)
+      return
+    }
+    reply(boot, checkedAt + MacInstallationPresence.leaseMillis)
+  }
+
   func snapshot(forUID uid: UInt32, reply: @escaping (Data?) -> Void) {
     let peerUID = UInt32(connection.effectiveUserIdentifier)
     reply(store.snapshot(for: uid, peerIdentifier: peerIdentifier,
@@ -42,6 +53,17 @@ private final class MacPolicyBrokerSession: NSObject, MacPolicyBrokerXPCProtocol
     updateHosts(authorization, domains: Data("[]".utf8)) { result in
       reply(result == "updated" ? "cleaned" : result)
     }
+  }
+
+  func hostsCleanupNeeded(reply: @escaping (String) -> Void) {
+    guard MacPolicyBrokerAccessPolicy.mayRequestHostsCleanup(peerIdentifier: peerIdentifier,
+      peerUID: UInt32(connection.effectiveUserIdentifier)) else { reply("unavailable"); return }
+    recovery.inspect({
+      do {
+        let transaction = MacHostsTransaction(directory: URL(fileURLWithPath: "/private/etc", isDirectory: true), expectedOwner: 0)
+        return try transaction.hasPersistentPolicy() ? "needed" : "clear"
+      } catch { return "unavailable" }
+    }, reply: reply)
   }
 
   func updateHosts(_ authorization: Data, domains: Data, reply: @escaping (String) -> Void) {
@@ -250,6 +272,7 @@ private final class MacPolicyBrokerListener: NSObject, NSXPCListenerDelegate {
 }
 
 @main struct BloomPolicyBroker {
+  fileprivate static let installation = MacInstallationPresence(team: BloomPolicyBrokerBuildIdentity.teamIdentifier)
   static func main() {
     let logger = Logger(subsystem: "com.focusflow.focusFlowFlutter.policy-broker", category: "lifecycle")
     let team = BloomPolicyBrokerBuildIdentity.teamIdentifier
@@ -259,8 +282,18 @@ private final class MacPolicyBrokerListener: NSObject, NSXPCListenerDelegate {
     }
     let listener = NSXPCListener(machServiceName: "\(team).com.nashaat.bloomexercise.policy")
     let transaction = MacHostsTransaction(directory: URL(fileURLWithPath: "/private/etc", isDirectory: true), expectedOwner: 0)
+    var lastPresent: Double?
     let recovery = MacHostsRecoveryCoordinator(recover: { try transaction.recoverInterruptedTransactions() },
-      reconcile: { try transaction.reconcilePersistentDomains(now: FilterCreditClock.nowMillis(), boot: FilterCreditClock.boot()) })
+      reconcile: {
+        let now = FilterCreditClock.nowMillis()
+        guard try transaction.hasPersistentPolicy() else { return }
+        if installation.installed {
+          lastPresent = now
+          try transaction.reconcilePersistentDomains(now: now, boot: FilterCreditClock.boot())
+        } else if let lastPresent, now - lastPresent >= 30_000, installation.confirmedAbsent {
+          try transaction.setPersistentDomains([])
+        }
+      })
     recovery.restore { status in
       if status != "clear" { logger.notice("hosts recovery check requires attention") }
     }

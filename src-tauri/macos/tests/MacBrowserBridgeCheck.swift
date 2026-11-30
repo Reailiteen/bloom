@@ -33,6 +33,18 @@ import Foundation
     let extParsed = try JSONSerialization.jsonObject(with: Data(contentsOf: extFile)) as? [String: Any]
     precondition(extParsed?["external_update_url"] as? String == MacBrowserPolicyProfile.chromeWebStoreUpdateURL)
 
+    let home = tempDir.resolvingSymlinksInPath()
+    let chromeHosts = home.appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts")
+    _ = try MacBrowserBridgeInstaller.install(
+      bridgePath: "/Applications/Bloom.app/Contents/MacOS/BloomBrowserBridge", directories: [chromeHosts])
+    let owned = chromeHosts.appendingPathComponent("\(MacBrowserBridgeInstaller.hostName).json")
+    let other = chromeHosts.appendingPathComponent("another.extension.json")
+    try Data("unrelated".utf8).write(to: other)
+    try MacBrowserBridgeInstaller.removeOwnedRegistrations(homeDirectory: home)
+    precondition(!FileManager.default.fileExists(atPath: owned.path))
+    precondition(FileManager.default.fileExists(atPath: other.path))
+    try MacBrowserBridgeInstaller.removeOwnedRegistrations(homeDirectory: home)
+
     // 3. Mobileconfig policy profile generation (standard & strict)
     precondition(MacBrowserPolicyProfile.isValidExtensionId(storeId))
     precondition(!MacBrowserPolicyProfile.isValidExtensionId("invalid-id"))

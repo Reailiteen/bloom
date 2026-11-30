@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { AppCandidate, BlockingStatus } from '../../modules/bloom-blocking/src/BloomBlocking.types';
 import { useBloomTheme } from '../lib/theme-context';
+import { BlockedBreakSettings } from './blocked-break-settings';
 import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, LocalizedText as Text, Panel, Screen, sharedStyles } from './bloom-ui';
 import { FocusAppPicker } from './focus-app-picker';
 
@@ -23,6 +24,12 @@ type Props = {
   initialSection: string;
   showEarnedAccess: boolean;
   earnedAccessContent: ReactNode;
+  childProfile: boolean;
+  breakEnabled: boolean;
+  breakDurationMinutes: number;
+  breakRemainingMillis: number;
+  onChangeBreakSettings: (enabled: boolean, durationMinutes: number) => void;
+  onEndBreak: () => void;
   onBack: () => void;
   onChangeSelected: (selected: string[]) => void;
   onSaveSelection: () => Promise<boolean>;
@@ -159,6 +166,7 @@ export function AndroidFocusSettings(props: Props) {
       </Pressable>
       {showWebsites && <View style={styles.websiteDetails}>
         <Body>Bloom checks website addresses on this device in supported browsers. Addresses are not sent to Bloom.</Body>
+        {props.websiteConsent && websiteCount > 0 && !props.status.active && <Body>Turn on blocking above to enforce these website rules.</Body>}
         {props.managedWebsites.length > 0 && <Body>Your family also manages {props.managedWebsites.length} website {props.managedWebsites.length === 1 ? 'rule' : 'rules'}.</Body>}
         {!props.websiteConsent
           ? <Button label="Enable website blocking" variant="secondary" onPress={() => props.onToggleWebsiteChecks(true)} busy={props.busy} />
@@ -198,6 +206,16 @@ export function AndroidFocusSettings(props: Props) {
       </Pressable>
       {props.showEarnedAccess && props.earnedAccessContent}
     </Panel>
+
+    <BlockedBreakSettings
+      childProfile={props.childProfile}
+      breakEnabled={props.breakEnabled}
+      breakDurationMinutes={props.breakDurationMinutes}
+      breakRemainingMillis={props.breakRemainingMillis}
+      busy={props.busy}
+      onChangeBreakSettings={props.onChangeBreakSettings}
+      onEndBreak={props.onEndBreak}
+    />
 
     {(props.syncError || props.error) && <ErrorText>{props.syncError || props.error}</ErrorText>}
   </Screen>;

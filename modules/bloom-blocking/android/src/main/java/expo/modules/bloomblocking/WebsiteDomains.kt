@@ -19,6 +19,18 @@ internal object WebsiteDomains {
     catch (_: java.net.URISyntaxException) { null }
   }
 
+  internal fun stripLeadingWww(domain: String): String {
+    if (domain.startsWith("www.")) {
+      val stripped = domain.substring(4)
+      if (stripped.contains('.')) return stripped
+    }
+    return domain
+  }
+
   fun matches(hostname: String, domains: Set<String>): Boolean =
-    domains.any { hostname == it || hostname.endsWith(".$it") }
+    domains.any { rule ->
+      val normalized = stripLeadingWww(rule)
+      hostname == rule || hostname.endsWith(".$rule") ||
+        hostname == normalized || hostname.endsWith(".$normalized")
+    }
 }

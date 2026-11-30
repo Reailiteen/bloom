@@ -2,6 +2,7 @@ package expo.modules.bloomblocking
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BrowserAddressIdsTest {
@@ -10,6 +11,9 @@ class BrowserAddressIdsTest {
     assertEquals("com.android.chrome:id/url_bar", BrowserAddressIds.viewId("com.android.chrome"))
     assertEquals("com.sec.android.app.sbrowser:id/location_bar_edit_text", BrowserAddressIds.viewId("com.sec.android.app.sbrowser"))
     assertEquals("com.opera.browser:id/url_field", BrowserAddressIds.viewId("com.opera.browser"))
+    assertEquals("com.brave.browser_beta:id/url_bar", BrowserAddressIds.viewId("com.brave.browser_beta"))
+    assertEquals("com.brave.browser_nightly:id/url_bar", BrowserAddressIds.viewId("com.brave.browser_nightly"))
+    assertTrue(BrowserAddressIds.viewIds("com.android.chrome").size >= 2)
     assertNull(BrowserAddressIds.viewId("com.example.browser"))
   }
 

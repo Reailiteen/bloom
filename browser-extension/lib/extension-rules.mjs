@@ -31,3 +31,28 @@ export function findMatchingDomain(url, blockedDomains = []) {
   const compiled = compileDomains(blockedDomains);
   return setCovers(compiled, host) ? host : null;
 }
+
+export async function applySessionPolicy(api, policy) {
+  const oldRules = await api.getDynamicRules();
+  if (oldRules.length) {
+    await api.updateDynamicRules({ removeRuleIds: oldRules.map(({ id }) => id) });
+  }
+  const sessionRules = await api.getSessionRules();
+  const rules = buildDynamicRules(policy);
+  if (JSON.stringify(sessionRules) === JSON.stringify(rules)) return;
+  await api.updateSessionRules({ removeRuleIds: sessionRules.map(({ id }) => id), addRules: rules });
+}
+
+export async function readPolicyWithTimeout(read, timeoutMillis = 1000) {
+  let timer;
+  try {
+    return await Promise.race([
+      read(),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ ok: false, error: 'Bloom did not respond.' }), timeoutMillis);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

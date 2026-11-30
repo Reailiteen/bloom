@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockPagePath, buildDynamicRules, findMatchingDomain } from '../browser-extension/lib/extension-rules.mjs';
+import { applySessionPolicy, blockPagePath, buildDynamicRules, findMatchingDomain, readPolicyWithTimeout } from '../browser-extension/lib/extension-rules.mjs';
+
+test('migrates old browser rules to the session and clears them after native policy disappears', async () => {
+  let dynamic = [{ id: 99 }];
+  let session = [];
+  const api = {
+    async getDynamicRules() { return dynamic; },
+    async updateDynamicRules({ removeRuleIds }) { dynamic = dynamic.filter(({ id }) => !removeRuleIds.includes(id)); },
+    async getSessionRules() { return session; },
+    async updateSessionRules({ removeRuleIds, addRules }) {
+      session = [...session.filter(({ id }) => !removeRuleIds.includes(id)), ...addRules];
+    },
+  };
+  await applySessionPolicy(api, { enabled: true, blockedDomains: ['youtube.com'] });
+  assert.deepEqual(dynamic, []);
+  assert.equal(session.length, 1);
+  const disconnected = await readPolicyWithTimeout(() => new Promise(() => {}), 1);
+  assert.equal(disconnected.ok, false);
+  await applySessionPolicy(api, { enabled: disconnected.ok });
+  assert.deepEqual(session, []);
+});
 
 test('buildDynamicRules returns empty when disabled or screen time is active for personal domains only', () => {
   assert.deepEqual(buildDynamicRules({ enabled: false, blockedDomains: ['youtube.com'] }), []);

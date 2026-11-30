@@ -6,6 +6,7 @@ import test from 'node:test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const metadata = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+const tauri = JSON.parse(readFileSync(resolve(root, 'src-tauri/tauri.conf.json'), 'utf8'));
 const plist = readFileSync(resolve(root, 'src-tauri/macos/filter/Info.plist'), 'utf8');
 
 function plistValue(key) {
@@ -29,6 +30,6 @@ test('system extension version advances beyond the installed version and stays s
   assert.match(metadata.bloomFilterVersion, /^\d+(?:\.\d+){0,2}$/);
   assert.equal(plistValue('CFBundleShortVersionString'), metadata.bloomFilterVersion);
   assert.equal(plistValue('CFBundleVersion'), metadata.bloomFilterVersion);
-  assert.equal(metadata.version, '0.1.1');
-  assert.ok(compareVersions(metadata.bloomFilterVersion, '1.1.0') > 0);
+  assert.equal(tauri.version, '0.1.1');
+  assert.ok(compareVersions(metadata.bloomFilterVersion, '1.1.23') > 0);
 });

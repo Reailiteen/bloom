@@ -1,5 +1,5 @@
 import { NativeModule, requireNativeModule } from 'expo';
-import type { AppAccessDecision, AppCandidate, BlockingStatus, IosFocusRoutineSelection, IosManualFocus, ManagedTargets, SafariContentBlockerState, UsageAccess, WebsiteRuleSyncStatus } from './BloomBlocking.types';
+import type { AppAccessDecision, AppCandidate, BlockingStatus, BreakSettings, IosFocusRoutineSelection, IosManualFocus, ManagedTargets, SafariContentBlockerState, UsageAccess, WebsiteRuleSyncStatus } from './BloomBlocking.types';
 
 declare class BloomBlockingNativeModule extends NativeModule {
   getStatus(): BlockingStatus;
@@ -48,6 +48,12 @@ declare class BloomBlockingNativeModule extends NativeModule {
   startCreditAccessForAccount(accountId: string, durationMillis: number, requestElapsedMillis: number, requestBoot: number): Promise<void>;
   startCreditAccess(durationMillis: number, requestElapsedMillis: number, requestBoot: number): Promise<void>;
   endCreditAccess(): Promise<void>;
+  getBreakSettings(): BreakSettings;
+  setBreakSettings(enabled: boolean, durationMinutes: number): Promise<void>;
+  setChildProfileMode(isChild: boolean): Promise<void>;
+  startBreak(durationMinutes: number): Promise<void>;
+  endBreak(): Promise<void>;
+  consumeOpenFocusRequest(): boolean;
 }
 
 export default requireNativeModule<BloomBlockingNativeModule>('BloomBlocking');

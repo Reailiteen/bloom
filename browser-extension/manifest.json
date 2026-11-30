@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bloom Focus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minimum_chrome_version": "114",
   "description": "Enforces Bloom website rules in your browser and shows why a site is blocked.",
   "icons": {

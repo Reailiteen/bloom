@@ -18,11 +18,12 @@ import {
   type OnboardingState,
   type OnboardingUsageMode,
 } from '../../lib/onboarding';
+import { completeAccountOnboarding } from '../../lib/onboarding-sync';
 import { useBloomTheme } from '../../lib/theme-context';
 
 export default function OnboardingScreen() {
   const { theme } = useBloomTheme();
-  const { profileId, childProfile } = useAuth();
+  const { profileId, childProfile, refreshProfile } = useAuth();
   const { summary, refresh: refreshBilling } = useBilling();
   const [state, setState] = useState<OnboardingState>(defaultOnboardingState());
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -136,14 +137,25 @@ export default function OnboardingScreen() {
   }
 
   async function finishOnboarding(targetRoute: Href) {
+    if (!profileId || busy) return;
+    setBusy(true);
+    setError(null);
     const completedState: OnboardingState = {
       ...state,
       completed: true,
       completedAt: new Date().toISOString(),
     };
-    await persist(completedState);
-    void trackEvent('onboarding_completed', { source: actionTarget.pillar ?? 'focus' });
-    router.replace(targetRoute);
+    try {
+      await completeAccountOnboarding(profileId);
+      await persist(completedState);
+      await refreshProfile();
+      void trackEvent('onboarding_completed', { source: actionTarget.pillar ?? 'focus' });
+      router.replace(targetRoute);
+    } catch {
+      setError('Could not save your setup. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <Screen>
@@ -276,8 +288,8 @@ export default function OnboardingScreen() {
       {stepKey === 'first_action' && <Panel>
         <Label>Recommended next step: {actionTarget.label}</Label>
         <Body>{actionTarget.description}</Body>
-        <Button label={actionTarget.label} onPress={() => void finishOnboarding(actionTarget.route)} />
-        <Button label="Go to Home dashboard" variant="secondary" onPress={() => void finishOnboarding('/' as Href)} />
+        <Button label={actionTarget.label} onPress={() => void finishOnboarding(actionTarget.route)} busy={busy} />
+        <Button label="Go to Home dashboard" variant="secondary" onPress={() => void finishOnboarding('/' as Href)} disabled={busy} />
         <Button label="Back" variant="tertiary" onPress={() => void goToStep(5)} />
       </Panel>}
     </DesktopContent>

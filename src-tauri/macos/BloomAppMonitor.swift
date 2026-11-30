@@ -44,6 +44,8 @@ import os
     var lastBrokerPublish = 0.0
     var lastWebsitePolicySignature = ""
     var requestedAccessibilityPrompt = false
+    var lastInstallationCheck = -Double.infinity
+    var installed = false
 
     func clearShield() {
       activeShield = nil
@@ -69,6 +71,11 @@ import os
 
     func checkFrontmost() {
       let now = FilterCreditClock.nowMillis()
+      if now - lastInstallationCheck >= 1_000 {
+        installed = MacInstallationPresence.shared.installed
+        lastInstallationCheck = now
+      }
+      guard installed else { clearShield(); pendingWebsiteShield = nil; return }
       guard let boot = FilterCreditClock.boot() else {
         logger.error("Monitor cannot read the system boot clock.")
         return

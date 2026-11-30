@@ -9,14 +9,37 @@ final class BloomSafariContentBlockerRequestHandler: NSObject, NSExtensionReques
 
   func beginRequest(with context: NSExtensionContext) {
     let domains = activeDomains()
-    let rules: [[String: Any]] = domains.map { domain in
-      [
-        "trigger": [
-          "url-filter": Self.urlFilter(for: domain),
-          "url-filter-is-case-sensitive": false,
-        ],
-        "action": ["type": "block"],
+    let rules: [[String: Any]]
+    if domains.isEmpty {
+      // Safari rejects an empty JSON array with SFErrorDomain Code=3 and keeps stale rules.
+      rules = [
+        [
+          "trigger": ["url-filter": #"^https://bloom-noop\.invalid/"#],
+          "action": ["type": "ignore-previous-rules"],
+        ]
       ]
+    } else {
+      rules = domains.flatMap { domain in
+        [
+          [
+            "trigger": [
+              "url-filter": Self.urlFilter(for: domain),
+              "url-filter-is-case-sensitive": false,
+            ],
+            "action": ["type": "block"],
+          ],
+          [
+            "trigger": [
+              "url-filter": ".*",
+              "if-domain": ["*\(domain)"],
+            ],
+            "action": [
+              "type": "css-display-none",
+              "selector": "html",
+            ],
+          ],
+        ]
+      }
     }
     guard let data = try? JSONSerialization.data(withJSONObject: rules, options: []) else {
       context.cancelRequest(withError: NSError(domain: "BloomSafariContentBlocker", code: 1))
@@ -33,10 +56,22 @@ final class BloomSafariContentBlockerRequestHandler: NSObject, NSExtensionReques
           let defaults = UserDefaults(suiteName: group) else { return [] }
 
     var domains = Set(defaults.stringArray(forKey: alwaysRulesKey) ?? [])
-    if defaults.bool(forKey: focusActiveKey) && !defaults.bool(forKey: focusSuspendedKey) {
+    let onBreak = (defaults.object(forKey: "bloom_break_end") as? Date).map { $0 > Date() } ?? false
+    if defaults.bool(forKey: focusActiveKey) && !defaults.bool(forKey: focusSuspendedKey) && !onBreak {
       domains.formUnion(defaults.stringArray(forKey: focusRulesKey) ?? [])
     }
-    return domains.filter(Self.isValidDomain).sorted().map { $0 }
+    return Set(domains.filter(Self.isValidDomain).map(Self.filterRootDomain)).sorted()
+  }
+
+  private static func filterRootDomain(_ domain: String) -> String {
+    let lower = domain.lowercased()
+    if lower.hasPrefix("www.") {
+      let stripped = String(lower.dropFirst(4))
+      if stripped.split(separator: ".", omittingEmptySubsequences: false).count >= 2 {
+        return stripped
+      }
+    }
+    return lower
   }
 
   private static func isValidDomain(_ domain: String) -> Bool {
@@ -50,6 +85,6 @@ final class BloomSafariContentBlockerRequestHandler: NSObject, NSExtensionReques
 
   private static func urlFilter(for domain: String) -> String {
     let escaped = domain.replacingOccurrences(of: ".", with: #"\."#)
-    return #"^https?://+([^:/]+\.)?"# + escaped + #"[:/]"#
+    return #"^https?://([^/]+\.)?"# + escaped + #"([:/?#]|$)"#
   }
 }

@@ -1,0 +1,23 @@
+{
+  "url": "/",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "environment": "Local production build in headless Brave/Chromium over loopback, unthrottled, no user interaction",
+  "largestContentfulPaint": {
+    "milliseconds": 80,
+    "element": "IMG",
+    "targetMilliseconds": 2500,
+    "labResult": "pass"
+  },
+  "cumulativeLayoutShift": {
+    "value": 0.0213217914,
+    "target": 0.1,
+    "labResult": "pass"
+  },
+  "interactionToNextPaint": {
+    "targetMilliseconds": 200,
+    "result": "not measured; field interaction data is unavailable"
+  }
+}

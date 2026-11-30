@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Minus, Plus } from "lucide-react";
+import { ChevronDown, Minus, Plus } from "lucide-react";
 import { faqs } from "@/lib/site";
 import { track } from "@/lib/analytics";
 
-type FAQItem = typeof faqs[number];
+type FAQItem = { id: string; q: string; a: string };
 
-export function FAQList({ items = faqs }: { items?: readonly FAQItem[] }) {
+export function FAQList({ items = faqs, indicator = "plus" }: { items?: readonly FAQItem[]; indicator?: "plus" | "chevron" }) {
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,8 +45,12 @@ export function FAQList({ items = faqs }: { items?: readonly FAQItem[] }) {
         >
           <summary>
             <span>{item.q}</span>
-            <Plus className="faq-expand-icon" aria-hidden="true" />
-            <Minus className="faq-collapse-icon" aria-hidden="true" />
+            {indicator === "chevron" ? <ChevronDown className="faq-chevron" aria-hidden="true" /> : (
+              <>
+                <Plus className="faq-expand-icon" aria-hidden="true" />
+                <Minus className="faq-collapse-icon" aria-hidden="true" />
+              </>
+            )}
           </summary>
           <p>{item.a}</p>
         </details>

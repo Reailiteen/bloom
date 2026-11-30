@@ -46,8 +46,10 @@ async fn dispatch_filter_request(
   account_id: Option<String>,
   strict: Option<bool>,
   display_balance: Option<serde_json::Value>,
+  secure_storage_key: Option<String>,
+  secure_storage_value: Option<String>,
 ) -> Result<serde_json::Value, String> {
-  if !matches!(action.as_str(), "activate" | "start" | "stop" | "clearManualDomains" | "cleanupHosts" | "hostsRecoveryStatus" | "hostsPolicyStatus" | "syncHostsManaged" | "enrollHosts" | "startHostsUsage" | "stopHostsUsage" | "clearManualApps" | "status" | "appStatus" | "clock" | "startCreditAccess" | "endCreditAccess" | "activateApps" | "chooseApp" | "listInstalledApps" | "startApps" | "stopApps" | "getUsageAccess" | "startUsageAccess" | "closeUsageAccess" | "clearUsageAccess" | "openAccessibilitySettings" | "openLoginItemsSettings" | "installBrowserBridge" | "installBrowserProtection" | "openBrowserPolicyProfile" | "browserProtectionStatus" | "selfCheck" | "syncDisplayBalance" | "syncManagedRules") {
+  if !matches!(action.as_str(), "uninstall" | "upgradeInstalledFilter" | "activate" | "start" | "stop" | "clearManualDomains" | "cleanupHosts" | "hostsRecoveryStatus" | "hostsPolicyStatus" | "syncHostsManaged" | "enrollHosts" | "startHostsUsage" | "stopHostsUsage" | "clearManualApps" | "status" | "appStatus" | "clock" | "startCreditAccess" | "endCreditAccess" | "activateApps" | "chooseApp" | "listInstalledApps" | "startApps" | "stopApps" | "getUsageAccess" | "startUsageAccess" | "closeUsageAccess" | "clearUsageAccess" | "openAccessibilitySettings" | "openLoginItemsSettings" | "installBrowserBridge" | "installBrowserProtection" | "openBrowserPolicyProfile" | "browserProtectionStatus" | "selfCheck" | "syncDisplayBalance" | "syncManagedRules" | "secureStorageGet" | "secureStorageSet" | "secureStorageDelete") {
     return Err("Invalid filter action.".into());
   }
   let (display_credit_enabled, display_credit_balance_minutes) = if action == "syncDisplayBalance" {
@@ -172,7 +174,8 @@ async fn dispatch_filter_request(
       "usageRequestedMillis": usage_requested_millis, "usageAccessToken": usage_access_token, "hostsGrantKind": hosts_grant_kind,
       "creditWebsites": credit_websites, "creditApps": credit_apps,
       "sessionId": session_id, "userId": user_id, "accountId": account_id, "strict": strict,
-      "displayCreditEnabled": display_credit_enabled, "displayCreditBalanceMinutes": display_credit_balance_minutes }))
+      "displayCreditEnabled": display_credit_enabled, "displayCreditBalanceMinutes": display_credit_balance_minutes,
+      "secureStorageKey": secure_storage_key, "secureStorageValue": secure_storage_value }))
       .map_err(|_| "Could not prepare the protection request.")?;
     let input = CString::new(input).map_err(|_| "Invalid protection request.")?;
     let (sender, receiver) = mpsc::sync_channel::<Result<String, String>>(1);
@@ -183,7 +186,7 @@ async fn dispatch_filter_request(
         else { unsafe { CStr::from_ptr(response) }.to_str().map(str::to_owned).map_err(|_| "The macOS protection response was invalid.".to_string()) };
       let _ = sender.send(result);
     }
-    let timeout = if action == "chooseApp" || action == "cleanupHosts" || action == "enrollHosts" { Duration::from_secs(300) }
+    let timeout = if action == "uninstall" || action == "chooseApp" || action == "cleanupHosts" || action == "enrollHosts" { Duration::from_secs(300) }
       else if action == "startUsageAccess" { Duration::from_secs(130) }
       else if action == "startCreditAccess" { Duration::from_secs(90) }
       else if action == "syncHostsManaged" || action == "startHostsUsage" { Duration::from_secs(70) }
@@ -203,7 +206,7 @@ async fn macos_blocking_status(action: String, usage: Option<serde_json::Value>)
   if !matches!(action.as_str(), "status" | "appStatus" | "clock" | "hostsRecoveryStatus" | "hostsPolicyStatus" | "openAccessibilitySettings" | "openLoginItemsSettings" | "browserProtectionStatus" | "selfCheck") {
     return Err("Invalid blocking status operation.".into());
   }
-  dispatch_filter_request(action, None, None, None, None, usage, None, None, None).await
+  dispatch_filter_request(action, None, None, None, None, usage, None, None, None, None, None).await
 }
 
 #[cfg(target_os = "macos")]
@@ -218,7 +221,7 @@ async fn macos_manage_website_rules(
   if !matches!(action.as_str(), "activate" | "start" | "stop" | "clearManualDomains" | "cleanupHosts" | "syncHostsManaged" | "enrollHosts" | "installBrowserBridge" | "installBrowserProtection" | "openBrowserPolicyProfile" | "syncManagedRules") {
     return Err("Invalid website rule operation.".into());
   }
-  dispatch_filter_request(action, domains, None, None, None, usage, account_id, strict, None).await
+  dispatch_filter_request(action, domains, None, None, None, usage, account_id, strict, None, None, None).await
 }
 
 #[cfg(target_os = "macos")]
@@ -227,7 +230,7 @@ async fn macos_manage_app_rules(action: String, apps: Option<Vec<String>>) -> Re
   if !matches!(action.as_str(), "activateApps" | "chooseApp" | "listInstalledApps" | "startApps" | "stopApps" | "clearManualApps") {
     return Err("Invalid app rule operation.".into());
   }
-  dispatch_filter_request(action, None, apps, None, None, None, None, None, None).await
+  dispatch_filter_request(action, None, apps, None, None, None, None, None, None, None, None).await
 }
 
 #[cfg(target_os = "macos")]
@@ -242,7 +245,7 @@ async fn macos_credit_session(
   if !matches!(action.as_str(), "startCreditAccess" | "endCreditAccess" | "syncDisplayBalance") {
     return Err("Invalid credit session operation.".into());
   }
-  dispatch_filter_request(action, None, None, timing, targets, None, account_id, None, display_balance).await
+  dispatch_filter_request(action, None, None, timing, targets, None, account_id, None, display_balance, None, None).await
 }
 
 #[cfg(target_os = "macos")]
@@ -251,7 +254,7 @@ async fn macos_usage_session(action: String, usage: Option<serde_json::Value>) -
   if !matches!(action.as_str(), "getUsageAccess" | "startUsageAccess" | "closeUsageAccess" | "clearUsageAccess" | "startHostsUsage" | "stopHostsUsage") {
     return Err("Invalid usage session operation.".into());
   }
-  dispatch_filter_request(action, None, None, None, None, usage, None, None, None).await
+  dispatch_filter_request(action, None, None, None, None, usage, None, None, None, None, None).await
 }
 
 #[cfg(target_os = "macos")]
@@ -359,9 +362,6 @@ fn open_billing_url(target: String) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-const KEYCHAIN_SERVICE: &str = "app.bloom.exercise";
-
-#[cfg(target_os = "macos")]
 fn validate_keychain_key(key: &str) -> Result<(), String> {
   if key.is_empty()
     || key.len() > 128
@@ -373,94 +373,43 @@ fn validate_keychain_key(key: &str) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-fn encode_hex(value: &str) -> String {
-  let mut out = String::with_capacity(value.len() * 2);
-  for byte in value.as_bytes() {
-    use std::fmt::Write;
-    let _ = write!(&mut out, "{byte:02x}");
+fn secure_storage_response(response: &serde_json::Value) -> Result<(), String> {
+  if response.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
+    return Ok(());
   }
-  out
-}
-
-#[cfg(target_os = "macos")]
-fn decode_keychain_output(raw: &str) -> Result<String, String> {
-  let trimmed = raw.trim();
-  if trimmed.is_empty() {
-    return Ok(String::new());
-  }
-  if trimmed.len() % 2 == 0 && trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
-    let mut bytes = Vec::with_capacity(trimmed.len() / 2);
-    for pair in trimmed.as_bytes().chunks_exact(2) {
-      let hex_pair = std::str::from_utf8(pair).map_err(|_| "Invalid Keychain value.")?;
-      let byte = u8::from_str_radix(hex_pair, 16).map_err(|_| "Invalid Keychain value.")?;
-      bytes.push(byte);
-    }
-    if let Ok(text) = String::from_utf8(bytes) {
-      return Ok(text);
-    }
-  }
-  Ok(trimmed.to_string())
+  Err(response.get("error").and_then(serde_json::Value::as_str)
+    .unwrap_or("Could not access Bloom’s secure session storage.").to_string())
 }
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-fn macos_secure_storage_get(key: String) -> Result<Option<String>, String> {
+async fn macos_secure_storage_get(key: String) -> Result<Option<String>, String> {
   validate_keychain_key(&key)?;
-  let output = std::process::Command::new("/usr/bin/security")
-    .args(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", &key, "-w"])
-    .output()
-    .map_err(|_| "Could not access macOS Keychain.")?;
-  if !output.status.success() {
-    return Ok(None);
-  }
-  let raw = String::from_utf8(output.stdout).map_err(|_| "Invalid Keychain response.")?;
-  decode_keychain_output(&raw).map(Some)
+  let response = dispatch_filter_request("secureStorageGet".into(), None, None, None, None, None, None, None, None, Some(key), None).await?;
+  secure_storage_response(&response)?;
+  Ok(response.get("secureStorageValue").and_then(serde_json::Value::as_str).map(str::to_owned))
 }
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-fn macos_secure_storage_set(key: String, value: String) -> Result<(), String> {
-  use std::io::Write;
+async fn macos_secure_storage_set(key: String, value: String) -> Result<(), String> {
   validate_keychain_key(&key)?;
-  if value.len() > 32_768 {
-    return Err("Secure storage value exceeds size limit.".into());
-  }
-  let hex_value = encode_hex(&value);
-  let mut child = std::process::Command::new("/usr/bin/security")
-    .arg("-i")
-    .stdin(std::process::Stdio::piped())
-    .stdout(std::process::Stdio::null())
-    .stderr(std::process::Stdio::null())
-    .spawn()
-    .map_err(|_| "Could not access macOS Keychain.")?;
-  if let Some(mut stdin) = child.stdin.take() {
-    writeln!(
-      stdin,
-      "add-generic-password -U -s {KEYCHAIN_SERVICE} -a {key} -X {hex_value}"
-    )
-    .map_err(|_| "Could not write to macOS Keychain.")?;
-  }
-  let status = child.wait().map_err(|_| "Could not save to macOS Keychain.")?;
-  if !status.success() {
-    return Err("Could not save to macOS Keychain.".into());
-  }
-  Ok(())
+  if value.len() > 32_768 { return Err("Secure storage value exceeds size limit.".into()); }
+  let response = dispatch_filter_request("secureStorageSet".into(), None, None, None, None, None, None, None, None, Some(key), Some(value)).await?;
+  secure_storage_response(&response)
 }
 
 #[cfg(target_os = "macos")]
 #[tauri::command]
-fn macos_secure_storage_delete(key: String) -> Result<(), String> {
+async fn macos_secure_storage_delete(key: String) -> Result<(), String> {
   validate_keychain_key(&key)?;
-  let _ = std::process::Command::new("/usr/bin/security")
-    .args(["delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", &key])
-    .output()
-    .map_err(|_| "Could not remove item from macOS Keychain.")?;
-  Ok(())
+  let response = dispatch_filter_request("secureStorageDelete".into(), None, None, None, None, None, None, None, None, Some(key), None).await?;
+  secure_storage_response(&response)
 }
 
 #[cfg(all(test, target_os = "macos"))]
 mod reader_browser_tests {
-  use super::{build_reader_browser_url, decode_keychain_output, encode_hex, resolve_billing_url, validate_keychain_key};
+  use super::{build_reader_browser_url, resolve_billing_url, validate_keychain_key};
 
   const DOC_ID: &str = "7e09a2d3-f94c-47ac-82d6-8b64af1064e1";
 
@@ -484,14 +433,12 @@ mod reader_browser_tests {
   }
 
   #[test]
-  fn validates_keychain_keys_and_hex_roundtrip() {
+  fn validates_keychain_keys() {
     assert!(validate_keychain_key("bloom.child.refresh.v1").is_ok());
     assert!(validate_keychain_key("sb-project-auth-token:chunk:0").is_ok());
     assert!(validate_keychain_key("").is_err());
     assert!(validate_keychain_key("bad key with spaces").is_err());
     assert!(validate_keychain_key("bad\nkey").is_err());
-    let encoded = encode_hex("{\"refresh_token\":\"secret-123\"}");
-    assert_eq!(decode_keychain_output(&encoded).unwrap(), "{\"refresh_token\":\"secret-123\"}");
   }
 
   #[test]
@@ -547,6 +494,25 @@ pub fn run() {
   let builder = tauri::Builder::default();
   #[cfg(target_os = "macos")]
   let builder = builder
+    .menu(|app| {
+      use tauri::menu::{Menu, MenuItem};
+      let menu = Menu::default(app)?;
+      let item = MenuItem::with_id(app, "bloom-uninstall", "Uninstall Bloom…", true, None::<&str>)?;
+      if let Some(submenu) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        submenu.append(&item)?;
+      }
+      Ok(menu)
+    })
+    .on_menu_event(|app, event| {
+      if event.id().as_ref() != "bloom-uninstall" { return; }
+      let app = app.clone();
+      tauri::async_runtime::spawn(async move {
+        let result = dispatch_filter_request("uninstall".into(), None, None, None, None, None, None, None, None, None, None).await;
+        if result.ok().and_then(|value| value.get("status")?.as_str().map(str::to_owned)).as_deref() == Some("trashed") {
+          app.exit(0);
+        }
+      });
+    })
     .manage(PendingDeepLink(std::sync::Mutex::new(None)))
     .invoke_handler(tauri::generate_handler![
       macos_blocking_status,
@@ -576,6 +542,11 @@ pub fn run() {
     builder.build(tauri::generate_context!()).expect("failed to build Bloom")
       .run(|app, event| {
         match event {
+          tauri::RunEvent::Ready => {
+            tauri::async_runtime::spawn(async {
+              let _ = dispatch_filter_request("upgradeInstalledFilter".into(), None, None, None, None, None, None, None, None, None, None).await;
+            });
+          }
           tauri::RunEvent::Reopen { has_visible_windows: false, .. } => {
             if let Some(window) = app.get_webview_window("main") {
               let _ = window.show();

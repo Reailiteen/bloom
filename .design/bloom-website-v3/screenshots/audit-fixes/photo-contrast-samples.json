@@ -1,0 +1,818 @@
+[
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Exercise",
+    "sample_count": 334,
+    "minimum": 10.13,
+    "fifth_percentile": 11.9
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Build physical health and energy.",
+    "sample_count": 231,
+    "minimum": 8.73,
+    "fifth_percentile": 9.59
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Read the Exercise details in the FAQ",
+    "sample_count": 20,
+    "minimum": 9.34,
+    "fifth_percentile": 9.48
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Study",
+    "sample_count": 271,
+    "minimum": 9.57,
+    "fifth_percentile": 10.62
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Deepen focus and make progress.",
+    "sample_count": 251,
+    "minimum": 8.99,
+    "fifth_percentile": 9.66
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Read the Study details in the FAQ",
+    "sample_count": 22,
+    "minimum": 10.06,
+    "fifth_percentile": 10.06
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Read",
+    "sample_count": 250,
+    "minimum": 7.56,
+    "fifth_percentile": 8.68
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Grow your knowledge and perspective.",
+    "sample_count": 291,
+    "minimum": 8.81,
+    "fifth_percentile": 9.68
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Read the Read details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.92,
+    "fifth_percentile": 9.98
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Tasks",
+    "sample_count": 252,
+    "minimum": 6.42,
+    "fifth_percentile": 6.88
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Plan, organize, and get things done.",
+    "sample_count": 248,
+    "minimum": 7.64,
+    "fifth_percentile": 7.84
+  },
+  {
+    "width": 1440,
+    "region": ".home-pillar-grid",
+    "label": "Read the Tasks details in the FAQ",
+    "sample_count": 26,
+    "minimum": 9.43,
+    "fifth_percentile": 9.43
+  },
+  {
+    "width": 1440,
+    "region": ".home-cta",
+    "label": "Make time forwhat matters.",
+    "sample_count": 12160,
+    "minimum": 11.03,
+    "fifth_percentile": 14.15
+  },
+  {
+    "width": 1440,
+    "region": ".home-cta",
+    "label": "Turn your time, effort, and habits into real progress with Bloom.",
+    "sample_count": 53,
+    "minimum": 13.19,
+    "fifth_percentile": 13.62
+  },
+  {
+    "width": 1440,
+    "region": ".home-cta",
+    "label": "Get launch updates",
+    "sample_count": 254,
+    "minimum": 12.44,
+    "fifth_percentile": 14.36
+  },
+  {
+    "width": 1440,
+    "region": ".site-footer",
+    "label": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared",
+    "sample_count": 272,
+    "minimum": 10.32,
+    "fifth_percentile": 10.32
+  },
+  {
+    "width": 1440,
+    "region": ".site-footer",
+    "label": "Creative Commons 3.0 Attribution License",
+    "sample_count": 269,
+    "minimum": 14.74,
+    "fifth_percentile": 14.78
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Exercise",
+    "sample_count": 224,
+    "minimum": 9.08,
+    "fifth_percentile": 11.04
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Build physical health and energy.",
+    "sample_count": 249,
+    "minimum": 10.27,
+    "fifth_percentile": 11.27
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Read the Exercise details in the FAQ",
+    "sample_count": 15,
+    "minimum": 9.99,
+    "fifth_percentile": 9.99
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Study",
+    "sample_count": 164,
+    "minimum": 9.69,
+    "fifth_percentile": 11.49
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Deepen focus and make progress.",
+    "sample_count": 241,
+    "minimum": 9.54,
+    "fifth_percentile": 10.61
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Read the Study details in the FAQ",
+    "sample_count": 15,
+    "minimum": 10.42,
+    "fifth_percentile": 10.42
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Read",
+    "sample_count": 167,
+    "minimum": 7.8,
+    "fifth_percentile": 8.01
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Grow your knowledge and perspective.",
+    "sample_count": 290,
+    "minimum": 8.51,
+    "fifth_percentile": 9.47
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Read the Read details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.84,
+    "fifth_percentile": 9.86
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Tasks",
+    "sample_count": 156,
+    "minimum": 7.23,
+    "fifth_percentile": 7.57
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Plan, organize, and get things done.",
+    "sample_count": 258,
+    "minimum": 7.94,
+    "fifth_percentile": 8.34
+  },
+  {
+    "width": 1024,
+    "region": ".home-pillar-grid",
+    "label": "Read the Tasks details in the FAQ",
+    "sample_count": 24,
+    "minimum": 9.68,
+    "fifth_percentile": 9.72
+  },
+  {
+    "width": 1024,
+    "region": ".home-cta",
+    "label": "Make time forwhat matters.",
+    "sample_count": 9483,
+    "minimum": 7.2,
+    "fifth_percentile": 11.45
+  },
+  {
+    "width": 1024,
+    "region": ".home-cta",
+    "label": "Turn your time, effort, and habits into real progress with Bloom.",
+    "sample_count": 57,
+    "minimum": 11.11,
+    "fifth_percentile": 12.41
+  },
+  {
+    "width": 1024,
+    "region": ".home-cta",
+    "label": "Get launch updates",
+    "sample_count": 248,
+    "minimum": 12.84,
+    "fifth_percentile": 14.09
+  },
+  {
+    "width": 1024,
+    "region": ".site-footer",
+    "label": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared",
+    "sample_count": 267,
+    "minimum": 10.32,
+    "fifth_percentile": 10.32
+  },
+  {
+    "width": 1024,
+    "region": ".site-footer",
+    "label": "Creative Commons 3.0 Attribution License",
+    "sample_count": 274,
+    "minimum": 14.74,
+    "fifth_percentile": 14.78
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Exercise",
+    "sample_count": 214,
+    "minimum": 7.75,
+    "fifth_percentile": 9.32
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Build physical health and energy.",
+    "sample_count": 229,
+    "minimum": 8.13,
+    "fifth_percentile": 10.12
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Read the Exercise details in the FAQ",
+    "sample_count": 15,
+    "minimum": 9.99,
+    "fifth_percentile": 9.99
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Study",
+    "sample_count": 163,
+    "minimum": 10.45,
+    "fifth_percentile": 11.24
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Deepen focus and make progress.",
+    "sample_count": 238,
+    "minimum": 9.49,
+    "fifth_percentile": 10.55
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Read the Study details in the FAQ",
+    "sample_count": 15,
+    "minimum": 10.44,
+    "fifth_percentile": 10.44
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Read",
+    "sample_count": 158,
+    "minimum": 7.72,
+    "fifth_percentile": 8.28
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Grow your knowledge and perspective.",
+    "sample_count": 278,
+    "minimum": 8.19,
+    "fifth_percentile": 9.14
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Read the Read details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.86,
+    "fifth_percentile": 9.91
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Tasks",
+    "sample_count": 156,
+    "minimum": 7.23,
+    "fifth_percentile": 7.6
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Plan, organize, and get things done.",
+    "sample_count": 262,
+    "minimum": 7.89,
+    "fifth_percentile": 8.43
+  },
+  {
+    "width": 961,
+    "region": ".home-pillar-grid",
+    "label": "Read the Tasks details in the FAQ",
+    "sample_count": 24,
+    "minimum": 9.68,
+    "fifth_percentile": 9.68
+  },
+  {
+    "width": 961,
+    "region": ".home-cta",
+    "label": "Make time forwhat matters.",
+    "sample_count": 8211,
+    "minimum": 6.36,
+    "fifth_percentile": 11.28
+  },
+  {
+    "width": 961,
+    "region": ".home-cta",
+    "label": "Turn your time, effort, and habits into real progress with Bloom.",
+    "sample_count": 44,
+    "minimum": 7.9,
+    "fifth_percentile": 12.26
+  },
+  {
+    "width": 961,
+    "region": ".home-cta",
+    "label": "Get launch updates",
+    "sample_count": 246,
+    "minimum": 13.61,
+    "fifth_percentile": 14.65
+  },
+  {
+    "width": 961,
+    "region": ".site-footer",
+    "label": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared",
+    "sample_count": 205,
+    "minimum": 10.32,
+    "fifth_percentile": 10.32
+  },
+  {
+    "width": 961,
+    "region": ".site-footer",
+    "label": "Creative Commons 3.0 Attribution License",
+    "sample_count": 255,
+    "minimum": 14.74,
+    "fifth_percentile": 15.99
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Exercise",
+    "sample_count": 223,
+    "minimum": 11.57,
+    "fifth_percentile": 11.96
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Build physical health and energy.",
+    "sample_count": 231,
+    "minimum": 8.93,
+    "fifth_percentile": 9.71
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Read the Exercise details in the FAQ",
+    "sample_count": 16,
+    "minimum": 9.62,
+    "fifth_percentile": 9.62
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Study",
+    "sample_count": 156,
+    "minimum": 7.56,
+    "fifth_percentile": 8.4
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Deepen focus and make progress.",
+    "sample_count": 254,
+    "minimum": 9.34,
+    "fifth_percentile": 9.77
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Read the Study details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.7,
+    "fifth_percentile": 9.72
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Read",
+    "sample_count": 165,
+    "minimum": 7.69,
+    "fifth_percentile": 8.57
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Grow your knowledge and perspective.",
+    "sample_count": 291,
+    "minimum": 8.6,
+    "fifth_percentile": 9.56
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Read the Read details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.92,
+    "fifth_percentile": 9.98
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Tasks",
+    "sample_count": 127,
+    "minimum": 6.81,
+    "fifth_percentile": 7.04
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Plan, organize, and get things done.",
+    "sample_count": 261,
+    "minimum": 7.69,
+    "fifth_percentile": 7.84
+  },
+  {
+    "width": 821,
+    "region": ".home-pillar-grid",
+    "label": "Read the Tasks details in the FAQ",
+    "sample_count": 26,
+    "minimum": 9.43,
+    "fifth_percentile": 9.45
+  },
+  {
+    "width": 821,
+    "region": ".home-cta",
+    "label": "Make time forwhat matters.",
+    "sample_count": 9756,
+    "minimum": 7.99,
+    "fifth_percentile": 9.53
+  },
+  {
+    "width": 821,
+    "region": ".home-cta",
+    "label": "Turn your time, effort, and habits into real progress with Bloom.",
+    "sample_count": 55,
+    "minimum": 13.14,
+    "fifth_percentile": 13.34
+  },
+  {
+    "width": 821,
+    "region": ".home-cta",
+    "label": "Get launch updates",
+    "sample_count": 242,
+    "minimum": 14.87,
+    "fifth_percentile": 15.46
+  },
+  {
+    "width": 821,
+    "region": ".site-footer",
+    "label": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared",
+    "sample_count": 265,
+    "minimum": 10.32,
+    "fifth_percentile": 10.32
+  },
+  {
+    "width": 821,
+    "region": ".site-footer",
+    "label": "Creative Commons 3.0 Attribution License",
+    "sample_count": 275,
+    "minimum": 14.74,
+    "fifth_percentile": 14.78
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Exercise",
+    "sample_count": 222,
+    "minimum": 11.81,
+    "fifth_percentile": 11.96
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Build physical health and energy.",
+    "sample_count": 231,
+    "minimum": 8.66,
+    "fifth_percentile": 9.84
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Read the Exercise details in the FAQ",
+    "sample_count": 17,
+    "minimum": 9.48,
+    "fifth_percentile": 9.48
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Study",
+    "sample_count": 177,
+    "minimum": 7.78,
+    "fifth_percentile": 9.03
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Deepen focus and make progress.",
+    "sample_count": 241,
+    "minimum": 9.24,
+    "fifth_percentile": 9.68
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Read the Study details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.78,
+    "fifth_percentile": 9.78
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Read",
+    "sample_count": 165,
+    "minimum": 7.69,
+    "fifth_percentile": 8.39
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Grow your knowledge and perspective.",
+    "sample_count": 291,
+    "minimum": 8.87,
+    "fifth_percentile": 9.59
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Read the Read details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.98,
+    "fifth_percentile": 9.98
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Tasks",
+    "sample_count": 156,
+    "minimum": 6.65,
+    "fifth_percentile": 7.02
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Plan, organize, and get things done.",
+    "sample_count": 246,
+    "minimum": 7.57,
+    "fifth_percentile": 7.96
+  },
+  {
+    "width": 768,
+    "region": ".home-pillar-grid",
+    "label": "Read the Tasks details in the FAQ",
+    "sample_count": 26,
+    "minimum": 9.43,
+    "fifth_percentile": 9.43
+  },
+  {
+    "width": 768,
+    "region": ".home-cta",
+    "label": "Make time forwhat matters.",
+    "sample_count": 9758,
+    "minimum": 7.87,
+    "fifth_percentile": 9.41
+  },
+  {
+    "width": 768,
+    "region": ".home-cta",
+    "label": "Turn your time, effort, and habits into real progress with Bloom.",
+    "sample_count": 55,
+    "minimum": 12.73,
+    "fifth_percentile": 13.12
+  },
+  {
+    "width": 768,
+    "region": ".home-cta",
+    "label": "Get launch updates",
+    "sample_count": 244,
+    "minimum": 14.89,
+    "fifth_percentile": 15.41
+  },
+  {
+    "width": 768,
+    "region": ".site-footer",
+    "label": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared",
+    "sample_count": 309,
+    "minimum": 10.32,
+    "fifth_percentile": 10.32
+  },
+  {
+    "width": 768,
+    "region": ".site-footer",
+    "label": "Creative Commons 3.0 Attribution License",
+    "sample_count": 268,
+    "minimum": 14.74,
+    "fifth_percentile": 15.17
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Exercise",
+    "sample_count": 316,
+    "minimum": 11.11,
+    "fifth_percentile": 12.27
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Build physical health and energy.",
+    "sample_count": 232,
+    "minimum": 8.93,
+    "fifth_percentile": 10.03
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Read the Exercise details in the FAQ",
+    "sample_count": 15,
+    "minimum": 10.65,
+    "fifth_percentile": 10.65
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Study",
+    "sample_count": 259,
+    "minimum": 8.1,
+    "fifth_percentile": 9.27
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Deepen focus and make progress.",
+    "sample_count": 253,
+    "minimum": 9.74,
+    "fifth_percentile": 10.21
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Read the Study details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.78,
+    "fifth_percentile": 9.8
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Read",
+    "sample_count": 235,
+    "minimum": 7.47,
+    "fifth_percentile": 8.08
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Grow your knowledge and perspective.",
+    "sample_count": 290,
+    "minimum": 8.72,
+    "fifth_percentile": 9.64
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Read the Read details in the FAQ",
+    "sample_count": 22,
+    "minimum": 9.86,
+    "fifth_percentile": 9.86
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Tasks",
+    "sample_count": 222,
+    "minimum": 6.56,
+    "fifth_percentile": 6.88
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Plan, organize, and get things done.",
+    "sample_count": 248,
+    "minimum": 7.57,
+    "fifth_percentile": 7.84
+  },
+  {
+    "width": 375,
+    "region": ".home-pillar-grid",
+    "label": "Read the Tasks details in the FAQ",
+    "sample_count": 23,
+    "minimum": 9.6,
+    "fifth_percentile": 9.79
+  },
+  {
+    "width": 375,
+    "region": ".home-cta",
+    "label": "Make time forwhat matters.",
+    "sample_count": 5550,
+    "minimum": 5.41,
+    "fifth_percentile": 7.23
+  },
+  {
+    "width": 375,
+    "region": ".home-cta",
+    "label": "Turn your time, effort, and habits into real progress with Bloom.",
+    "sample_count": 49,
+    "minimum": 10.04,
+    "fifth_percentile": 11.39
+  },
+  {
+    "width": 375,
+    "region": ".home-cta",
+    "label": "Get launch updates",
+    "sample_count": 244,
+    "minimum": 14.18,
+    "fifth_percentile": 15.25
+  },
+  {
+    "width": 375,
+    "region": ".site-footer",
+    "label": "Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared",
+    "sample_count": 265,
+    "minimum": 10.32,
+    "fifth_percentile": 10.32
+  },
+  {
+    "width": 375,
+    "region": ".site-footer",
+    "label": "Creative Commons 3.0 Attribution License",
+    "sample_count": 270,
+    "minimum": 14.74,
+    "fifth_percentile": 14.91
+  }
+]

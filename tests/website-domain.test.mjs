@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canonicalWebsiteDomain, MAX_IOS_ALWAYS_WEBSITE_DOMAINS } from '../src/lib/website-domain.ts';
+import { canonicalWebsiteDomain, effectiveFilterDomain, MAX_IOS_ALWAYS_WEBSITE_DOMAINS } from '../src/lib/website-domain.ts';
 
 test('matches the documented iOS always-domain filter limit', () => {
   assert.equal(MAX_IOS_ALWAYS_WEBSITE_DOMAINS, 50);
+});
+
+test('strips leading www. for effective filter domains when a registrable domain remains', () => {
+  assert.equal(effectiveFilterDomain('www.youtube.com'), 'youtube.com');
+  assert.equal(effectiveFilterDomain('WWW.Example.COM'), 'example.com');
+  assert.equal(effectiveFilterDomain('m.youtube.com'), 'm.youtube.com');
+  assert.equal(effectiveFilterDomain('www.com'), 'www.com');
 });
 
 test('canonicalizes URLs, paths, ports, case, and trailing dots to a host', () => {

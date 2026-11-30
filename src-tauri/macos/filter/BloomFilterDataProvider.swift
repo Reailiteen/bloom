@@ -7,6 +7,16 @@ import os
 final class BloomFilterDataProvider: NEFilterDataProvider {
   private let logger = Logger(subsystem: "com.focusflow.focusFlowFlutter", category: "website-flow")
   private var heartbeatTimer: DispatchSourceTimer?
+  private let installationLock = NSLock()
+  private let providerBoot = FilterCreditClock.boot()
+  private var lease: (boot: Int64, deadline: Double) = (0, 0)
+  private var leaseTimer: DispatchSourceTimer?
+
+  private var installationApproved: Bool {
+    installationLock.lock(); defer { installationLock.unlock() }
+    return MacInstallationPresence.validLease(boot: lease.boot, deadline: lease.deadline,
+      currentBoot: providerBoot, now: FilterCreditClock.nowMillis())
+  }
 
   // Debug diagnostics contain only flow class and decision, never addresses,
   // app identities, audit tokens, or packet contents.
@@ -64,9 +74,25 @@ final class BloomFilterDataProvider: NEFilterDataProvider {
     // rule or default action explicitly asks for inspection.
     apply(NEFilterSettings(rules: [], defaultAction: .filterData)) { [weak self] error in
       if error == nil, let self {
+        let leaseTimer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+        leaseTimer.schedule(deadline: .now(), repeating: .seconds(1), leeway: .milliseconds(50))
+        leaseTimer.setEventHandler { [weak self] in
+          MacPolicyBrokerClient.shared.installationLease { [weak self] boot, deadline in
+            guard let self else { return }
+            self.installationLock.lock(); defer { self.installationLock.unlock() }
+            guard self.leaseTimer != nil, boot == self.providerBoot, deadline > self.lease.deadline else { return }
+            self.lease = (boot, deadline)
+          }
+        }
+        self.installationLock.lock()
+        self.leaseTimer = leaseTimer
+        leaseTimer.resume()
+        self.installationLock.unlock()
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
         timer.schedule(deadline: .now(), repeating: .seconds(5), leeway: .seconds(1))
-        timer.setEventHandler { MacPolicyBrokerClient.shared.reportProviderHeartbeat() }
+        timer.setEventHandler { [weak self] in
+          if self?.installationApproved == true { MacPolicyBrokerClient.shared.reportProviderHeartbeat() }
+        }
         self.heartbeatTimer = timer
         timer.resume()
       }
@@ -75,12 +101,18 @@ final class BloomFilterDataProvider: NEFilterDataProvider {
   }
 
   override func stopFilter(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
+    installationLock.lock()
+    leaseTimer?.cancel()
+    leaseTimer = nil
+    lease = (0, 0)
+    installationLock.unlock()
     heartbeatTimer?.cancel()
     heartbeatTimer = nil
     completionHandler()
   }
 
   override func handleNewFlow(_ flow: NEFilterFlow) -> NEFilterNewFlowVerdict {
+    guard installationApproved else { return .allow() }
     let configuration = filterConfiguration.vendorConfiguration
     let rules = WebsiteRules(configuration: configuration)
     guard !rules.isEmpty else { return .allow() }
@@ -155,11 +187,13 @@ final class BloomFilterDataProvider: NEFilterDataProvider {
   }
 
   override func handleInboundData(from flow: NEFilterFlow, readBytesStartOffset offset: Int, readBytes: Data) -> NEFilterDataVerdict {
+    guard installationApproved else { forget(flow); return .allow() }
     guard let target = selectedTarget(flow) else { return .allow() }
     return dataVerdict(flow: flow, target: target, bytes: readBytes.count)
   }
 
   override func handleOutboundData(from flow: NEFilterFlow, readBytesStartOffset offset: Int, readBytes: Data) -> NEFilterDataVerdict {
+    guard installationApproved else { forget(flow); return .allow() }
     if let target = selectedTarget(flow) { return dataVerdict(flow: flow, target: target, bytes: readBytes.count) }
     guard let socket = flow as? NEFilterSocketFlow else {
       outboundInspector.forget(flowID: flow.identifier)

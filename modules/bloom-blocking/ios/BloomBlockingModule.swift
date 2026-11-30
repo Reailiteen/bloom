@@ -20,10 +20,12 @@ public class BloomBlockingModule: Module {
     Function("getStatus") {
       #if canImport(FamilyControls) && canImport(ManagedSettings)
       BloomBlockingStore.reconcileCountdown()
+      BloomBreakEngine.endBreak(force: false, appBundleId: Bundle.main.bundleIdentifier)
       let selection = BloomBlockingStore.loadSelection()
       let authorized = BloomBlockingStore.authorized()
       let active = BloomBlockingStore.defaults?.bool(forKey: BloomBlockingStore.activeKey) == true
       let schedule = BloomScheduledFocusStore.currentStatus()
+      let breakRemaining = BloomBreakEngine.breakRemainingSeconds(defaults: BloomBlockingStore.defaults)
       return [
         "supported": true,
         "authorized": authorized,
@@ -31,12 +33,74 @@ public class BloomBlockingModule: Module {
         "appCount": selection?.applicationTokens.count ?? 0,
         "websiteCount": selection?.webDomainTokens.count ?? 0,
         "categoryCount": selection?.categoryTokens.count ?? 0,
+        "focusWebsiteCount": BloomSafariBlocker.focusDomains.count,
+        "alwaysWebsiteCount": BloomSafariBlocker.alwaysDomains.count,
         "manualFocusActive": BloomManualFocusStore.activeAccount != nil,
         "scheduledActiveCount": schedule.activeCount,
         "scheduleError": schedule.error,
+        "breakActive": breakRemaining > 0,
+        "breakRemainingMillis": breakRemaining * 1000,
       ] as [String: Any]
       #else
       return ["supported": false, "authorized": false, "active": false, "appCount": 0, "websiteCount": 0, "categoryCount": 0] as [String: Any]
+      #endif
+    }
+
+    Function("getBreakSettings") { () -> [String: Any] in
+      #if canImport(FamilyControls) && canImport(ManagedSettings)
+      BloomBreakEngine.endBreak(force: false, appBundleId: Bundle.main.bundleIdentifier)
+      let defaults = BloomBlockingStore.defaults
+      let remaining = BloomBreakEngine.breakRemainingSeconds(defaults: defaults)
+      return [
+        "enabled": BloomBreakEngine.isBreakEnabled(defaults),
+        "durationMinutes": BloomBreakEngine.configuredMinutes(defaults: defaults),
+        "active": remaining > 0,
+        "remainingMillis": remaining * 1000,
+      ]
+      #else
+      return ["enabled": false, "durationMinutes": 5, "active": false, "remainingMillis": 0.0]
+      #endif
+    }
+
+    AsyncFunction("setBreakSettings") { (enabled: Bool, durationMinutes: Int) throws -> Void in
+      #if canImport(FamilyControls) && canImport(ManagedSettings)
+      guard let defaults = BloomBlockingStore.defaults else { throw BlockingControlError.appGroupUnavailable }
+      defaults.set(enabled, forKey: BloomBreakEngine.enabledKey)
+      defaults.set(BloomBreakEngine.clampMinutes(durationMinutes), forKey: BloomBreakEngine.durationKey)
+      guard defaults.synchronize() else { throw BlockingControlError.appGroupUnavailable }
+      #endif
+    }
+
+    AsyncFunction("setChildProfileMode") { (isChild: Bool) -> Void in
+      #if canImport(FamilyControls) && canImport(ManagedSettings)
+      guard let defaults = BloomBlockingStore.defaults else { return }
+      defaults.set(isChild, forKey: BloomBreakEngine.childProfileKey)
+      defaults.synchronize()
+      if isChild {
+        BloomBreakEngine.endBreak(force: true, appBundleId: Bundle.main.bundleIdentifier)
+      }
+      #endif
+    }
+
+    AsyncFunction("startBreak") { (durationMinutes: Int) throws -> Void in
+      #if canImport(FamilyControls) && canImport(ManagedSettings)
+      try BloomBreakEngine.startBreak(minutes: durationMinutes, appBundleId: Bundle.main.bundleIdentifier)
+      #else
+      throw BlockingControlError.unavailable
+      #endif
+    }
+
+    AsyncFunction("endBreak") { () async -> Void in
+      #if canImport(FamilyControls) && canImport(ManagedSettings)
+      BloomBreakEngine.endBreak(force: true, appBundleId: Bundle.main.bundleIdentifier)
+      #endif
+    }
+
+    Function("consumeOpenFocusRequest") { () -> Bool in
+      #if canImport(FamilyControls) && canImport(ManagedSettings)
+      return BloomBreakEngine.consumeOpenFocusRequest()
+      #else
+      return false
       #endif
     }
 
@@ -53,12 +117,15 @@ public class BloomBlockingModule: Module {
       let normalizedAlways = try BloomSafariBlocker.canonicalDomains(alwaysDomains)
       let normalizedFocus = try BloomSafariBlocker.canonicalDomains(focusDomains)
       try BloomSafariBlocker.save(alwaysDomains: normalizedAlways, focusDomains: normalizedFocus, accountId: accountId)
-      let websiteStatus = BloomManagedWebsiteFilter.synchronize(alwaysDomains: normalizedAlways)
+      let websiteStatus = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       await BloomSafariBlocker.reloadIgnoringErrors()
       return [
         "alwaysApplied": websiteStatus.alwaysApplied,
+        "focusApplied": websiteStatus.focusApplied,
         "authorizationRequired": websiteStatus.authorizationRequired,
         "alwaysDomainCount": normalizedAlways.count,
+        "effectiveManagedDomainCount": websiteStatus.effectiveDomainCount,
+        "overflowCount": websiteStatus.overflowCount,
       ]
       #else
       throw BlockingControlError.unavailable
@@ -68,7 +135,11 @@ public class BloomBlockingModule: Module {
     AsyncFunction("requestAuthorization") { () async throws -> Bool in
       #if canImport(FamilyControls)
       try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
-      return BloomBlockingStore.authorized()
+      let authorized = BloomBlockingStore.authorized()
+      if authorized {
+        _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
+      }
+      return authorized
       #else
       return false
       #endif
@@ -150,6 +221,9 @@ public class BloomBlockingModule: Module {
       #if canImport(FamilyControls) && canImport(ManagedSettings)
       try BloomManualFocusStore.clearAccount(accountId)
       try BloomScheduledFocusStore.clearAccount(accountId)
+      BloomSafariBlocker.clearAccount(accountId)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
+      Task { await BloomSafariBlocker.reloadIgnoringErrors() }
       #endif
     }
 
@@ -294,6 +368,8 @@ public class BloomBlockingModule: Module {
       else { BloomBlockingStore.clearShields() }
       BloomBlockingStore.defaults?.set(true, forKey: BloomBlockingStore.activeKey)
       BloomSafariBlocker.setFocusActive(true)
+      BloomSafariBlocker.setFocusSuspended(false)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       await BloomSafariBlocker.reloadIgnoringErrors()
       #else
       throw BlockingControlError.unavailable
@@ -332,11 +408,12 @@ public class BloomBlockingModule: Module {
 
     AsyncFunction("startUsageAccess") { (session: String, user: String, budget: Double, expiresIn: Double, requestElapsed: Double, requestBoot: Int) async throws -> Void in
       #if canImport(FamilyControls) && canImport(ManagedSettings)
+      let selection = BloomBlockingStore.loadSelection() ?? FamilyActivitySelection()
       guard requestBoot == 1, budget.isFinite, expiresIn.isFinite, requestElapsed.isFinite,
             budget >= 1000, budget <= 604800000, expiresIn >= 1000, requestElapsed >= 0,
             BloomBlockingStore.defaults?.bool(forKey: BloomBlockingStore.activeKey) == true,
             BloomBlockingStore.authorized(),
-            let selection = BloomBlockingStore.loadSelection(), BloomBlockingStore.hasTargets(selection) else { throw BlockingControlError.invalidDuration }
+            BloomBlockingStore.hasTargets(selection) || BloomSafariBlocker.hasFocusDomains else { throw BlockingControlError.invalidDuration }
       let now = BloomBlockingStore.continuousMillis()
       let elapsedSinceRequest = now - requestElapsed
       let remaining = min(budget, expiresIn) - elapsedSinceRequest
@@ -373,9 +450,10 @@ public class BloomBlockingModule: Module {
       guard requestBoot == 1, durationMillis.isFinite, requestElapsedMillis.isFinite,
             durationMillis >= 1000, durationMillis <= 86400000,
             requestElapsedMillis >= 0 else { throw BlockingControlError.invalidDuration }
+      let selection = BloomBlockingStore.loadSelection() ?? FamilyActivitySelection()
       guard BloomBlockingStore.authorized(),
             BloomBlockingStore.defaults?.bool(forKey: BloomBlockingStore.activeKey) == true,
-            let selection = BloomBlockingStore.loadSelection(), BloomBlockingStore.hasTargets(selection) else {
+            BloomBlockingStore.hasTargets(selection) || BloomSafariBlocker.hasFocusDomains else {
         throw BlockingControlError.authorizationRequired
       }
       guard try !BloomBlockingStore.usageExists() else { throw BlockingControlError.usageNeedsSync }
@@ -402,6 +480,8 @@ public class BloomBlockingModule: Module {
       BloomBlockingStore.clearShields()
       BloomBlockingStore.defaults?.set(false, forKey: BloomBlockingStore.activeKey)
       BloomSafariBlocker.setFocusActive(false)
+      BloomSafariBlocker.setFocusSuspended(false)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       await BloomSafariBlocker.reloadIgnoringErrors()
       #endif
     }
@@ -460,7 +540,36 @@ private enum BloomSafariBlocker {
   }
 
   static var focusIsActive: Bool { defaults?.bool(forKey: focusActiveKey) == true }
-  static var hasFocusDomains: Bool { !(defaults?.stringArray(forKey: focusRulesKey) ?? []).isEmpty }
+  static var focusIsSuspended: Bool { defaults?.bool(forKey: focusSuspendedKey) == true }
+  static var alwaysDomains: [String] { defaults?.stringArray(forKey: alwaysRulesKey) ?? [] }
+  static var focusDomains: [String] { defaults?.stringArray(forKey: focusRulesKey) ?? [] }
+  static var hasFocusDomains: Bool { !focusDomains.isEmpty }
+
+  static func activeFocusDomains() -> [String] {
+    guard focusIsActive && !focusIsSuspended && !BloomBreakEngine.isBreakActive(defaults: defaults) else { return [] }
+    return focusDomains
+  }
+
+  static func filterRootDomain(_ domain: String) -> String {
+    let lower = domain.lowercased()
+    if lower.hasPrefix("www.") {
+      let stripped = String(lower.dropFirst(4))
+      if stripped.split(separator: ".", omittingEmptySubsequences: false).count >= 2 {
+        return stripped
+      }
+    }
+    return lower
+  }
+
+  static func clearAccount(_ accountId: String) {
+    guard let defaults, defaults.string(forKey: accountKey) == accountId else { return }
+    defaults.removeObject(forKey: alwaysRulesKey)
+    defaults.removeObject(forKey: focusRulesKey)
+    defaults.removeObject(forKey: focusActiveKey)
+    defaults.removeObject(forKey: focusSuspendedKey)
+    defaults.removeObject(forKey: accountKey)
+    defaults.synchronize()
+  }
 
   static func save(alwaysDomains: [String], focusDomains: [String], accountId: String) throws {
     guard UUID(uuidString: accountId) != nil, let defaults else { throw BlockingControlError.appGroupUnavailable }
@@ -473,6 +582,8 @@ private enum BloomSafariBlocker {
     } else if previousAccount != accountId {
       defaults.set(false, forKey: focusActiveKey)
       defaults.set(false, forKey: focusSuspendedKey)
+    } else if defaults.bool(forKey: "bloom_blocking_active") {
+      defaults.set(true, forKey: focusActiveKey)
     }
     defaults.set(always, forKey: alwaysRulesKey)
     defaults.set(focus, forKey: focusRulesKey)
@@ -560,7 +671,13 @@ private enum BloomSafariBlocker {
 #else
 private enum BloomSafariBlocker {
   static var focusIsActive: Bool { false }
+  static var focusIsSuspended: Bool { false }
+  static var alwaysDomains: [String] { [] }
+  static var focusDomains: [String] { [] }
   static var hasFocusDomains: Bool { false }
+  static func activeFocusDomains() -> [String] { [] }
+  static func filterRootDomain(_ domain: String) -> String { domain.lowercased() }
+  static func clearAccount(_ accountId: String) {}
   static func setFocusActive(_ active: Bool) {}
   static func setFocusSuspended(_ suspended: Bool) {}
   static func reloadIgnoringErrors() async {}
@@ -571,19 +688,46 @@ private enum BloomSafariBlocker {
 @available(iOS 16.0, *)
 private enum BloomManagedWebsiteFilter {
   private static let storeName = ManagedSettingsStore.Name("bloom.always.website.rules")
+  static let maxManagedDomains = 50
 
   static func synchronize(alwaysDomains: [String]) -> (alwaysApplied: Bool, authorizationRequired: Bool) {
+    let status = synchronizeFromDefaults()
+    return (status.alwaysApplied, status.authorizationRequired)
+  }
+
+  static func synchronizeFromDefaults() -> (alwaysApplied: Bool, focusApplied: Bool, authorizationRequired: Bool, effectiveDomainCount: Int, overflowCount: Int) {
+    let always = BloomSafariBlocker.alwaysDomains.map(BloomSafariBlocker.filterRootDomain)
+    let activeFocus = BloomSafariBlocker.activeFocusDomains().map(BloomSafariBlocker.filterRootDomain)
+
+    var seen = Set<String>()
+    var ordered: [String] = []
+    for domain in always where seen.insert(domain).inserted {
+      ordered.append(domain)
+    }
+    let alwaysCount = ordered.count
+    for domain in activeFocus where seen.insert(domain).inserted {
+      ordered.append(domain)
+    }
+
+    let capped = Array(ordered.prefix(maxManagedDomains))
+    let overflow = max(0, ordered.count - capped.count)
+
     guard BloomBlockingStore.authorized() else {
-      return (false, !alwaysDomains.isEmpty)
+      return (false, false, !ordered.isEmpty, 0, overflow)
     }
 
     let store = ManagedSettingsStore(named: storeName)
-    if alwaysDomains.isEmpty {
+    if capped.isEmpty {
       store.webContent.blockedByFilter = nil
     } else {
-      store.webContent.blockedByFilter = .specific(Set(alwaysDomains.map { WebDomain(domain: $0) }))
+      // Use `.auto(domains)` rather than `.specific(domains)` so iOS enforces
+      // blocked domains reliably across Safari, Chrome, Brave, and other browsers.
+      store.webContent.blockedByFilter = .auto(Set(capped.map { WebDomain(domain: $0) }))
     }
-    return (true, false)
+
+    let alwaysApplied = true
+    let focusApplied = !activeFocus.isEmpty && (capped.count > alwaysCount || always.isEmpty || overflow == 0)
+    return (alwaysApplied, focusApplied, false, capped.count, overflow)
   }
 }
 
@@ -614,6 +758,7 @@ private enum BloomBlockingStore {
         if wasOpen && current.closed {
           if defaults?.bool(forKey: activeKey) == true, let selection = loadSelection() { apply(selection) }
           BloomSafariBlocker.setFocusSuspended(false)
+          _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
           Task { await BloomSafariBlocker.reloadIgnoringErrors() }
         }
         state = current
@@ -629,6 +774,7 @@ private enum BloomBlockingStore {
       current.finish(now: Date())
       if defaults?.bool(forKey: activeKey) == true, let selection = loadSelection() { apply(selection) }
       BloomSafariBlocker.setFocusSuspended(false)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       state = current
       return current
     }
@@ -664,6 +810,7 @@ private enum BloomBlockingStore {
       try file.mutate { state in
         guard let current = state, current.sessionId == session, !current.closed, current.expiry.timeIntervalSinceNow > 1 else { throw BlockingControlError.invalidDuration }
         BloomSafariBlocker.setFocusSuspended(true)
+        _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
         clearShields()
       }
       await BloomSafariBlocker.reloadIgnoringErrors()
@@ -676,6 +823,7 @@ private enum BloomBlockingStore {
         }
       }
       BloomSafariBlocker.setFocusSuspended(false)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       await BloomSafariBlocker.reloadIgnoringErrors()
       apply(selection)
       throw error
@@ -733,6 +881,7 @@ private enum BloomBlockingStore {
     guard let defaults = defaults, defaults.object(forKey: countdownEndKey) != nil, countdownRemaining() <= 0 else { return }
     if defaults.bool(forKey: activeKey), let selection = loadSelection() { apply(selection) }
     BloomSafariBlocker.setFocusSuspended(false)
+    _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
     Task { await BloomSafariBlocker.reloadIgnoringErrors() }
     defaults.removeObject(forKey: countdownEndKey)
   }
@@ -757,12 +906,14 @@ private enum BloomBlockingStore {
       try DeviceActivityCenter().startMonitoring(countdownName, during: schedule)
       guard end.timeIntervalSinceNow > 2 else { throw BlockingControlError.invalidDuration }
       BloomSafariBlocker.setFocusSuspended(true)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       clearShields()
       await BloomSafariBlocker.reloadIgnoringErrors()
     } catch {
       defaults.removeObject(forKey: countdownEndKey)
       DeviceActivityCenter().stopMonitoring([countdownName])
       BloomSafariBlocker.setFocusSuspended(false)
+      _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
       await BloomSafariBlocker.reloadIgnoringErrors()
       apply(selection)
       throw error
@@ -773,6 +924,7 @@ private enum BloomBlockingStore {
     DeviceActivityCenter().stopMonitoring([countdownName])
     if defaults?.bool(forKey: activeKey) == true, let selection = loadSelection() { apply(selection) }
     BloomSafariBlocker.setFocusSuspended(false)
+    _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
     defaults?.removeObject(forKey: countdownEndKey)
     await BloomSafariBlocker.reloadIgnoringErrors()
   }
@@ -1207,6 +1359,199 @@ private struct BloomActivityPicker: View {
           ToolbarItem(placement: .topBarTrailing) { Button("Save") { onSave(selection) }.fontWeight(.semibold) }
         }
     }
+  }
+}
+
+@available(iOS 16.0, *)
+private enum BloomBreakEngine {
+  static let enabledKey = "bloom_break_enabled"
+  static let durationKey = "bloom_break_duration_minutes"
+  static let endKey = "bloom_break_end"
+  static let childProfileKey = "bloom_is_child_profile"
+  static let openFocusKey = "bloom_shield_open_focus_requested_at"
+  static let activityName = DeviceActivityName("bloom.break.expiry")
+
+  private struct UsageSnapshot: Decodable {
+    let closed: Bool
+    let expiry: Date
+  }
+
+  private struct ScheduledRoutineSnapshot: Decodable {
+    let id: String
+    let enabled: Bool
+    let startMinute: Int
+    let endMinute: Int
+    let days: [Int]
+
+    func isActive(now: Date = Date()) -> Bool {
+      guard enabled else { return false }
+      let calendar = Calendar.current
+      let day = calendar.component(.weekday, from: now) - 1
+      let minute = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+      if startMinute < endMinute {
+        return days.contains(day) && minute >= startMinute && minute < endMinute
+      }
+      return (days.contains(day) && minute >= startMinute)
+        || (days.contains((day + 6) % 7) && minute < endMinute)
+    }
+  }
+
+  static func clampMinutes(_ value: Int) -> Int {
+    min(15, max(1, value))
+  }
+
+  static func isBreakEnabled(_ defaults: UserDefaults?) -> Bool {
+    guard let defaults else { return false }
+    if defaults.object(forKey: enabledKey) == nil { return true }
+    return defaults.bool(forKey: enabledKey)
+  }
+
+  static func configuredMinutes(defaults: UserDefaults?) -> Int {
+    guard let defaults else { return 5 }
+    let stored = defaults.integer(forKey: durationKey)
+    return stored > 0 ? clampMinutes(stored) : 5
+  }
+
+  static func isChildProfile(_ defaults: UserDefaults?) -> Bool {
+    defaults?.bool(forKey: childProfileKey) == true
+  }
+
+  static func breakRemainingSeconds(defaults: UserDefaults?, now: Date = Date()) -> TimeInterval {
+    guard let end = defaults?.object(forKey: endKey) as? Date else { return 0 }
+    return max(0, end.timeIntervalSince(now))
+  }
+
+  static func isBreakActive(defaults: UserDefaults?, now: Date = Date()) -> Bool {
+    breakRemainingSeconds(defaults: defaults, now: now) > 0
+  }
+
+  static func consumeOpenFocusRequest(now: Date = Date()) -> Bool {
+    guard let defaults = BloomBlockingStore.defaults else { return false }
+    let requestedAt = defaults.double(forKey: openFocusKey)
+    defaults.removeObject(forKey: openFocusKey)
+    guard requestedAt > 0 else { return false }
+    return now.timeIntervalSince1970 - requestedAt <= 30
+  }
+
+  static func startBreak(minutes: Int, appBundleId: String?) throws {
+    guard let defaults = BloomBlockingStore.defaults else { throw BlockingControlError.appGroupUnavailable }
+    guard !isChildProfile(defaults), isBreakEnabled(defaults) else { throw BlockingControlError.invalidDuration }
+    let clamped = clampMinutes(minutes)
+    let end = Date(timeIntervalSince1970: floor(Date().addingTimeInterval(Double(clamped * 60)).timeIntervalSince1970))
+    let calendar = Calendar.current
+    let components: Set<Calendar.Component> = [.calendar, .timeZone, .year, .month, .day, .hour, .minute, .second]
+    let schedule = DeviceActivitySchedule(
+      intervalStart: calendar.dateComponents(components, from: end),
+      intervalEnd: calendar.dateComponents(components, from: end.addingTimeInterval(16 * 60)),
+      repeats: false
+    )
+
+    defaults.set(end, forKey: endKey)
+    defaults.set(clamped, forKey: durationKey)
+    guard defaults.synchronize() else { throw BlockingControlError.appGroupUnavailable }
+
+    do {
+      try DeviceActivityCenter().startMonitoring(activityName, during: schedule)
+      suspendPersonalRestrictions(defaults: defaults, appBundleId: appBundleId)
+    } catch {
+      defaults.removeObject(forKey: endKey)
+      defaults.synchronize()
+      DeviceActivityCenter().stopMonitoring([activityName])
+      throw error
+    }
+  }
+
+  static func endBreak(force: Bool, appBundleId: String?, now: Date = Date()) {
+    guard let defaults = BloomBlockingStore.defaults,
+          let end = defaults.object(forKey: endKey) as? Date else { return }
+    if !force {
+      guard end <= now.addingTimeInterval(1) else { return }
+    }
+    defaults.removeObject(forKey: endKey)
+    defaults.synchronize()
+    DeviceActivityCenter().stopMonitoring([activityName])
+    restorePersonalRestrictions(defaults: defaults, appBundleId: appBundleId, now: now)
+  }
+
+  private static func suspendPersonalRestrictions(defaults: UserDefaults, appBundleId: String?) {
+    BloomBlockingStore.clearShields()
+    clearShields(store: ManagedSettingsStore(named: ManagedSettingsStore.Name("bloom.manual.focus")))
+    if let schedAccount = defaults.string(forKey: "bloom_scheduled_focus_account"),
+       let data = defaults.data(forKey: "bloom_scheduled_focus_routines:" + schedAccount),
+       let routines = try? JSONDecoder().decode([ScheduledRoutineSnapshot].self, from: data) {
+      for routine in routines {
+        clearShields(store: ManagedSettingsStore(named: ManagedSettingsStore.Name("bloom.sched." + schedAccount + "." + routine.id)))
+      }
+    }
+    _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
+    reloadSafariBlocker(appBundleId: appBundleId)
+  }
+
+  private static func restorePersonalRestrictions(defaults: UserDefaults, appBundleId: String?, now: Date = Date()) {
+    let countdownActive = (defaults.object(forKey: "bloom_countdown_end") as? Date).map { $0 > now } ?? false
+    let usageActive = (try? BloomBlockingStore.usageExists()) == true && hasOpenUsageSession(now: now)
+    let accessActive = countdownActive || usageActive
+
+    if !accessActive {
+      if defaults.bool(forKey: BloomBlockingStore.activeKey),
+         let selection = BloomBlockingStore.loadSelection() {
+        BloomBlockingStore.apply(selection)
+      }
+      if defaults.bool(forKey: "bloom_safari_focus_suspended") {
+        defaults.set(false, forKey: "bloom_safari_focus_suspended")
+      }
+    }
+
+    if let manualAccount = defaults.string(forKey: "bloom_manual_active_account"),
+       let data = defaults.data(forKey: "bloom_manual_selection:" + manualAccount),
+       let selection = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
+      applyShields(selection, store: ManagedSettingsStore(named: ManagedSettingsStore.Name("bloom.manual.focus")))
+    }
+
+    if let schedAccount = defaults.string(forKey: "bloom_scheduled_focus_account"),
+       let data = defaults.data(forKey: "bloom_scheduled_focus_routines:" + schedAccount),
+       let routines = try? JSONDecoder().decode([ScheduledRoutineSnapshot].self, from: data) {
+      for routine in routines where routine.isActive(now: now) {
+        let key = "bloom_scheduled_focus_selection:" + schedAccount + ":" + routine.id
+        if let selData = defaults.data(forKey: key),
+           let selection = try? JSONDecoder().decode(FamilyActivitySelection.self, from: selData) {
+          applyShields(selection, store: ManagedSettingsStore(named: ManagedSettingsStore.Name("bloom.sched." + schedAccount + "." + routine.id)))
+        }
+      }
+    }
+
+    _ = BloomManagedWebsiteFilter.synchronizeFromDefaults()
+    reloadSafariBlocker(appBundleId: appBundleId)
+  }
+
+  private static func hasOpenUsageSession(now: Date) -> Bool {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "BloomAppGroup") as? String,
+          let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return false }
+    let url = dir.appendingPathComponent("bloom-usage.json")
+    guard let data = try? Data(contentsOf: url),
+          let usage = try? JSONDecoder().decode(UsageSnapshot.self, from: data) else { return false }
+    return !usage.closed && usage.expiry > now
+  }
+
+  private static func applyShields(_ selection: FamilyActivitySelection, store: ManagedSettingsStore) {
+    store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
+    store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
+    store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
+    store.shield.webDomainCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
+  }
+
+  private static func clearShields(store: ManagedSettingsStore) {
+    store.shield.applications = nil
+    store.shield.applicationCategories = nil
+    store.shield.webDomains = nil
+    store.shield.webDomainCategories = nil
+  }
+
+  private static func reloadSafariBlocker(appBundleId: String?) {
+    #if os(iOS) && canImport(SafariServices)
+    guard let appBundleId else { return }
+    SFContentBlockerManager.reloadContentBlocker(withIdentifier: appBundleId + ".SafariContentBlocker") { _ in }
+    #endif
   }
 }
 #endif

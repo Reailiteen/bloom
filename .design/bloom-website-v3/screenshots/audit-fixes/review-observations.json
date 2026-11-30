@@ -1,0 +1,1332 @@
+{
+  "rows": [
+    {
+      "width": 1440,
+      "overflow": 0,
+      "pillars": "318px 318px 318px 318px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          510
+        ],
+        [
+          "home-problem",
+          364
+        ],
+        [
+          "home-solution",
+          294
+        ],
+        [
+          "home-pillars",
+          478
+        ],
+        [
+          "home-control",
+          285
+        ],
+        [
+          "home-family",
+          250
+        ],
+        [
+          "home-devices",
+          353
+        ],
+        [
+          "home-privacy",
+          80
+        ],
+        [
+          "home-faq",
+          302
+        ],
+        [
+          "home-cta",
+          264
+        ],
+        [
+          "site-footer",
+          402
+        ]
+      ],
+      "headings": [
+        1498,
+        1498,
+        1498,
+        1498
+      ],
+      "fonts": {
+        ".home-hero h1": "68px",
+        ".home-hero h1 em": "68px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        1440,
+        510
+      ],
+      "heroMedia": [
+        346,
+        72,
+        1094,
+        438
+      ],
+      "heroMark": [
+        346,
+        72,
+        1094,
+        438
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 1280,
+      "overflow": 0,
+      "pillars": "282.391px 282.406px 282.391px 282.406px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          484
+        ],
+        [
+          "home-problem",
+          332
+        ],
+        [
+          "home-solution",
+          289
+        ],
+        [
+          "home-pillars",
+          448
+        ],
+        [
+          "home-control",
+          306
+        ],
+        [
+          "home-family",
+          242
+        ],
+        [
+          "home-devices",
+          325
+        ],
+        [
+          "home-privacy",
+          80
+        ],
+        [
+          "home-faq",
+          316
+        ],
+        [
+          "home-cta",
+          264
+        ],
+        [
+          "site-footer",
+          402
+        ]
+      ],
+      "headings": [
+        1408,
+        1408,
+        1408,
+        1408
+      ],
+      "fonts": {
+        ".home-hero h1": "64px",
+        ".home-hero h1 em": "64px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        1280,
+        484
+      ],
+      "heroMedia": [
+        307,
+        72,
+        973,
+        389
+      ],
+      "heroMark": [
+        307,
+        72,
+        973,
+        389
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 1024,
+      "overflow": 0,
+      "pillars": "223.516px 223.516px 223.516px 223.531px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          449
+        ],
+        [
+          "home-problem",
+          294
+        ],
+        [
+          "home-solution",
+          322
+        ],
+        [
+          "home-pillars",
+          393
+        ],
+        [
+          "home-control",
+          316
+        ],
+        [
+          "home-family",
+          261
+        ],
+        [
+          "home-devices",
+          299
+        ],
+        [
+          "home-privacy",
+          80
+        ],
+        [
+          "home-faq",
+          302
+        ],
+        [
+          "home-cta",
+          264
+        ],
+        [
+          "site-footer",
+          393
+        ]
+      ],
+      "headings": [
+        1299,
+        1299,
+        1299,
+        1299
+      ],
+      "fonts": {
+        ".home-hero h1": "52px",
+        ".home-hero h1 em": "52px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        1024,
+        449
+      ],
+      "heroMedia": [
+        246,
+        72,
+        778,
+        360
+      ],
+      "heroMark": [
+        246,
+        72,
+        778,
+        360
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 961,
+      "overflow": 0,
+      "pillars": "209.016px 209.031px 209.031px 209.031px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          449
+        ],
+        [
+          "home-problem",
+          313
+        ],
+        [
+          "home-solution",
+          322
+        ],
+        [
+          "home-pillars",
+          413
+        ],
+        [
+          "home-control",
+          332
+        ],
+        [
+          "home-family",
+          296
+        ],
+        [
+          "home-devices",
+          298
+        ],
+        [
+          "home-privacy",
+          91
+        ],
+        [
+          "home-faq",
+          302
+        ],
+        [
+          "home-cta",
+          264
+        ],
+        [
+          "site-footer",
+          389
+        ]
+      ],
+      "headings": [
+        1339,
+        1339,
+        1339,
+        1339
+      ],
+      "fonts": {
+        ".home-hero h1": "52px",
+        ".home-hero h1 em": "52px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        961,
+        449
+      ],
+      "heroMedia": [
+        231,
+        72,
+        730,
+        360
+      ],
+      "heroMark": [
+        231,
+        72,
+        730,
+        360
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 960,
+      "overflow": 0,
+      "pillars": "453.5px 453.5px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          744
+        ],
+        [
+          "home-problem",
+          343
+        ],
+        [
+          "home-solution",
+          378
+        ],
+        [
+          "home-pillars",
+          968
+        ],
+        [
+          "home-control",
+          431
+        ],
+        [
+          "home-family",
+          375
+        ],
+        [
+          "home-devices",
+          521
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          312
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          389
+        ]
+      ],
+      "headings": [
+        1930,
+        1930,
+        2298,
+        2298
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        960,
+        744
+      ],
+      "heroMedia": [
+        0,
+        389,
+        960,
+        355
+      ],
+      "heroMark": [
+        0,
+        389,
+        960,
+        355
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 881,
+      "overflow": 0,
+      "pillars": "414px 414px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          744
+        ],
+        [
+          "home-problem",
+          319
+        ],
+        [
+          "home-solution",
+          397
+        ],
+        [
+          "home-pillars",
+          906
+        ],
+        [
+          "home-control",
+          452
+        ],
+        [
+          "home-family",
+          361
+        ],
+        [
+          "home-devices",
+          500
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          312
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          384
+        ]
+      ],
+      "headings": [
+        1894,
+        1894,
+        2230,
+        2230
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        881,
+        744
+      ],
+      "heroMedia": [
+        0,
+        389,
+        881,
+        355
+      ],
+      "heroMark": [
+        0,
+        389,
+        881,
+        355
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 880,
+      "overflow": 0,
+      "pillars": "413.5px 413.5px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          738
+        ],
+        [
+          "home-problem",
+          318
+        ],
+        [
+          "home-solution",
+          397
+        ],
+        [
+          "home-pillars",
+          905
+        ],
+        [
+          "home-control",
+          452
+        ],
+        [
+          "home-family",
+          361
+        ],
+        [
+          "home-devices",
+          500
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          312
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          384
+        ]
+      ],
+      "headings": [
+        1887,
+        1887,
+        2223,
+        2223
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        880,
+        738
+      ],
+      "heroMedia": [
+        0,
+        383,
+        880,
+        355
+      ],
+      "heroMark": [
+        0,
+        383,
+        880,
+        355
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 821,
+      "overflow": 0,
+      "pillars": "384px 384px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          738
+        ],
+        [
+          "home-problem",
+          300
+        ],
+        [
+          "home-solution",
+          397
+        ],
+        [
+          "home-pillars",
+          859
+        ],
+        [
+          "home-control",
+          452
+        ],
+        [
+          "home-family",
+          350
+        ],
+        [
+          "home-devices",
+          488
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          312
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          408
+        ]
+      ],
+      "headings": [
+        1846,
+        1846,
+        2159,
+        2159
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        821,
+        738
+      ],
+      "heroMedia": [
+        0,
+        383,
+        821,
+        355
+      ],
+      "heroMark": [
+        0,
+        383,
+        821,
+        355
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 820,
+      "overflow": 0,
+      "pillars": "383.5px 383.5px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          738
+        ],
+        [
+          "home-problem",
+          300
+        ],
+        [
+          "home-solution",
+          397
+        ],
+        [
+          "home-pillars",
+          858
+        ],
+        [
+          "home-control",
+          452
+        ],
+        [
+          "home-family",
+          350
+        ],
+        [
+          "home-devices",
+          488
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          312
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          408
+        ]
+      ],
+      "headings": [
+        1845,
+        1845,
+        2158,
+        2158
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        820,
+        738
+      ],
+      "heroMedia": [
+        0,
+        383,
+        820,
+        355
+      ],
+      "heroMark": [
+        0,
+        383,
+        820,
+        355
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 768,
+      "overflow": 0,
+      "pillars": "357.5px 357.5px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          738
+        ],
+        [
+          "home-problem",
+          284
+        ],
+        [
+          "home-solution",
+          397
+        ],
+        [
+          "home-pillars",
+          818
+        ],
+        [
+          "home-control",
+          472
+        ],
+        [
+          "home-family",
+          341
+        ],
+        [
+          "home-devices",
+          488
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          312
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          405
+        ]
+      ],
+      "headings": [
+        1809,
+        1809,
+        2101,
+        2101
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        768,
+        738
+      ],
+      "heroMedia": [
+        0,
+        383,
+        768,
+        355
+      ],
+      "heroMark": [
+        0,
+        383,
+        768,
+        355
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 561,
+      "overflow": 0,
+      "pillars": "254px 254px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          697
+        ],
+        [
+          "home-problem",
+          568
+        ],
+        [
+          "home-solution",
+          687
+        ],
+        [
+          "home-pillars",
+          686
+        ],
+        [
+          "home-control",
+          557
+        ],
+        [
+          "home-family",
+          541
+        ],
+        [
+          "home-devices",
+          743
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          518
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          498
+        ]
+      ],
+      "headings": [
+        2273,
+        2273,
+        2485,
+        2485
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        561,
+        697
+      ],
+      "heroMedia": [
+        0,
+        383,
+        561,
+        314
+      ],
+      "heroMark": [
+        0,
+        383,
+        561,
+        314
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 560,
+      "overflow": 0,
+      "pillars": "520px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          696
+        ],
+        [
+          "home-problem",
+          567
+        ],
+        [
+          "home-solution",
+          775
+        ],
+        [
+          "home-pillars",
+          1746
+        ],
+        [
+          "home-control",
+          602
+        ],
+        [
+          "home-family",
+          616
+        ],
+        [
+          "home-devices",
+          743
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          518
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          498
+        ]
+      ],
+      "headings": [
+        2551,
+        2921,
+        3292,
+        3663
+      ],
+      "fonts": {
+        ".home-hero h1": "49px",
+        ".home-hero h1 em": "49px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        560,
+        696
+      ],
+      "heroMedia": [
+        0,
+        383,
+        560,
+        314
+      ],
+      "heroMark": [
+        0,
+        383,
+        560,
+        314
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 375,
+      "overflow": 0,
+      "pillars": "335px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          590
+        ],
+        [
+          "home-problem",
+          469
+        ],
+        [
+          "home-solution",
+          828
+        ],
+        [
+          "home-pillars",
+          1251
+        ],
+        [
+          "home-control",
+          678
+        ],
+        [
+          "home-family",
+          609
+        ],
+        [
+          "home-devices",
+          683
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          518
+        ],
+        [
+          "home-cta",
+          310
+        ],
+        [
+          "site-footer",
+          517
+        ]
+      ],
+      "headings": [
+        2287,
+        2530,
+        2755,
+        2998
+      ],
+      "fonts": {
+        ".home-hero h1": "39.75px",
+        ".home-hero h1 em": "39.75px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        375,
+        590
+      ],
+      "heroMedia": [
+        0,
+        380,
+        375,
+        210
+      ],
+      "heroMark": [
+        0,
+        380,
+        375,
+        210
+      ],
+      "cookieBanner": false
+    },
+    {
+      "width": 320,
+      "overflow": 0,
+      "pillars": "280px",
+      "sectionBreaks": [
+        [
+          "home-hero",
+          618
+        ],
+        [
+          "home-problem",
+          461
+        ],
+        [
+          "home-solution",
+          866
+        ],
+        [
+          "home-pillars",
+          1099
+        ],
+        [
+          "home-control",
+          719
+        ],
+        [
+          "home-family",
+          590
+        ],
+        [
+          "home-devices",
+          732
+        ],
+        [
+          "home-privacy",
+          238
+        ],
+        [
+          "home-faq",
+          523
+        ],
+        [
+          "home-cta",
+          323
+        ],
+        [
+          "site-footer",
+          542
+        ]
+      ],
+      "headings": [
+        2289,
+        2495,
+        2700,
+        2905
+      ],
+      "fonts": {
+        ".home-hero h1": "33.92px",
+        ".home-hero h1 em": "33.92px",
+        ".home-pillar-content p": "13px",
+        ".home-control-card p": "14px",
+        ".home-family-features p": "13px",
+        ".home-pricing p:not(.home-section-tag)": "14px",
+        ".home-privacy-inner > p": "13px",
+        ".home-faq summary": "14px",
+        ".footer-column a": "13px",
+        ".home-cta-copy p": "14px"
+      },
+      "undersized": [],
+      "hero": [
+        0,
+        0,
+        320,
+        618
+      ],
+      "heroMedia": [
+        0,
+        439,
+        320,
+        179
+      ],
+      "heroMark": [
+        0,
+        439,
+        320,
+        179
+      ],
+      "cookieBanner": false
+    }
+  ],
+  "menuTab": {
+    "beforeEnter": {
+      "expanded": "false",
+      "focused": "",
+      "inPanel": false,
+      "onToggle": true
+    },
+    "afterEnter": {
+      "expanded": "true",
+      "focused": "",
+      "inPanel": false,
+      "onToggle": true
+    },
+    "firstTab": {
+      "expanded": "true",
+      "focused": "Home",
+      "inPanel": true,
+      "onToggle": false
+    },
+    "shiftTab": {
+      "expanded": "true",
+      "focused": "",
+      "inPanel": false,
+      "onToggle": true
+    },
+    "tabStops": [
+      {
+        "expanded": "true",
+        "focused": "Home",
+        "inPanel": true,
+        "onToggle": false
+      },
+      {
+        "expanded": "true",
+        "focused": "How it works",
+        "inPanel": true,
+        "onToggle": false
+      },
+      {
+        "expanded": "true",
+        "focused": "Features",
+        "inPanel": true,
+        "onToggle": false
+      },
+      {
+        "expanded": "true",
+        "focused": "Downloads",
+        "inPanel": true,
+        "onToggle": false
+      },
+      {
+        "expanded": "true",
+        "focused": "Support",
+        "inPanel": true,
+        "onToggle": false
+      },
+      {
+        "expanded": "true",
+        "focused": "FAQ",
+        "inPanel": true,
+        "onToggle": false
+      },
+      {
+        "expanded": "true",
+        "focused": "Get launch updates",
+        "inPanel": true,
+        "onToggle": false
+      }
+    ],
+    "afterEscape": {
+      "expanded": "false",
+      "focused": "",
+      "inPanel": false,
+      "onToggle": true
+    }
+  },
+  "focus": {
+    "tag": "SUMMARY",
+    "focusVisible": true,
+    "outline": "rgba(0, 0, 0, 0) solid 2px",
+    "ancestorOverflow": "visible"
+  }
+}

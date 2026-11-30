@@ -1,0 +1,166 @@
+[
+  {
+    "id": "exercise",
+    "readings": [
+      {
+        "url": "/faq#exercise",
+        "open": true,
+        "active": "BODY",
+        "y": 787.09375,
+        "scrollY": 0,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#exercise",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 701,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#exercise",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 701,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#exercise",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 701,
+        "visibility": "visible",
+        "hasFocus": false
+      }
+    ]
+  },
+  {
+    "id": "study",
+    "readings": [
+      {
+        "url": "/faq#study",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 773,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#study",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 773,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#study",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 773,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#study",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 773,
+        "visibility": "visible",
+        "hasFocus": false
+      }
+    ]
+  },
+  {
+    "id": "read",
+    "readings": [
+      {
+        "url": "/faq#read",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 845,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#read",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 845,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#read",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 845,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#read",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 845,
+        "visibility": "visible",
+        "hasFocus": false
+      }
+    ]
+  },
+  {
+    "id": "tasks",
+    "readings": [
+      {
+        "url": "/faq#tasks",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 917,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#tasks",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 917,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#tasks",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 917,
+        "visibility": "visible",
+        "hasFocus": false
+      },
+      {
+        "url": "/faq#tasks",
+        "open": true,
+        "active": "SUMMARY",
+        "y": 86.09375,
+        "scrollY": 917,
+        "visibility": "visible",
+        "hasFocus": false
+      }
+    ]
+  }
+]

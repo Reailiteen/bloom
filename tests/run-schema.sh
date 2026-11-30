@@ -24,7 +24,8 @@ create schema storage;
 create table auth.users (id uuid primary key, raw_app_meta_data jsonb not null default '{}'::jsonb,
   email text, email_confirmed_at timestamptz, is_anonymous boolean default false);
 create table public.profiles (id uuid primary key references auth.users(id) on delete cascade, first_name text, last_name text,
-  username text, streak_count integer default 0, last_workout_date date, timezone text default 'UTC');
+  username text, streak_count integer default 0, last_workout_date date, timezone text default 'UTC',
+  status text default 'active', created_at timestamptz default now(), updated_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
@@ -139,6 +140,8 @@ docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d
   < "$bloom_dir/tests/offline-activity-sync.sql" >/dev/null
 docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
   < "$bloom_dir/tests/account-export-deletion.sql" >/dev/null
+docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+  < "$bloom_dir/tests/onboarding-status.sql" >/dev/null
 docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
   < "$bloom_dir/tests/exercise-bests.sql" >/dev/null
 docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \

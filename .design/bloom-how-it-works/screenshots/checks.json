@@ -1,0 +1,535 @@
+{
+  "measures": [
+    {
+      "width": 1440,
+      "height": 2918,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/how-it-works",
+      "faq": [
+        49,
+        49,
+        49,
+        49
+      ],
+      "assets": [
+        {
+          "alt": "A sunlit desk with books, a ceramic mug, a plant, and a laptop.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 696
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 119
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 244
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 244
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 244
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 244
+        },
+        {
+          "alt": "A phone showing the Bloom logo on a knitted blanket.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 662
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 58
+        },
+        {
+          "alt": "Books stacked beside a sunny window and trailing plant.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 489
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 432
+        }
+      ],
+      "sections": [
+        {
+          "class": "hiw-hero",
+          "y": 0,
+          "height": 528
+        },
+        {
+          "class": "hiw-core hiw-dark",
+          "y": 528,
+          "height": 416
+        },
+        {
+          "class": "hiw-pillars",
+          "y": 944,
+          "height": 269
+        },
+        {
+          "class": "hiw-blocking",
+          "y": 1213,
+          "height": 330
+        },
+        {
+          "class": "hiw-routine hiw-dark",
+          "y": 1543,
+          "height": 239
+        },
+        {
+          "class": "hiw-family",
+          "y": 1782,
+          "height": 252
+        },
+        {
+          "class": "hiw-privacy",
+          "y": 2034,
+          "height": 230
+        },
+        {
+          "class": "hiw-faq",
+          "y": 2265,
+          "height": 281
+        },
+        {
+          "class": "site-footer",
+          "y": 2546,
+          "height": 373
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0
+    },
+    {
+      "width": 1024,
+      "height": 2891,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/how-it-works",
+      "faq": [
+        49,
+        49,
+        49,
+        49
+      ],
+      "assets": [
+        {
+          "alt": "A sunlit desk with books, a ceramic mug, a plant, and a laptop.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 495
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 119
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 174
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 174
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 174
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 174
+        },
+        {
+          "alt": "A phone showing the Bloom logo on a knitted blanket.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 471
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 58
+        },
+        {
+          "alt": "Books stacked beside a sunny window and trailing plant.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 348
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 307
+        }
+      ],
+      "sections": [
+        {
+          "class": "hiw-hero",
+          "y": 0,
+          "height": 528
+        },
+        {
+          "class": "hiw-core hiw-dark",
+          "y": 528,
+          "height": 416
+        },
+        {
+          "class": "hiw-pillars",
+          "y": 944,
+          "height": 240
+        },
+        {
+          "class": "hiw-blocking",
+          "y": 1184,
+          "height": 352
+        },
+        {
+          "class": "hiw-routine hiw-dark",
+          "y": 1536,
+          "height": 218
+        },
+        {
+          "class": "hiw-family",
+          "y": 1754,
+          "height": 284
+        },
+        {
+          "class": "hiw-privacy",
+          "y": 2038,
+          "height": 216
+        },
+        {
+          "class": "hiw-faq",
+          "y": 2254,
+          "height": 281
+        },
+        {
+          "class": "site-footer",
+          "y": 2535,
+          "height": 356
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0
+    },
+    {
+      "width": 768,
+      "height": 3291,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/how-it-works",
+      "faq": [
+        49,
+        49,
+        56,
+        49
+      ],
+      "assets": [
+        {
+          "alt": "A sunlit desk with books, a ceramic mug, a plant, and a laptop.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 371
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 119
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 130
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 130
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 130
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 130
+        },
+        {
+          "alt": "A phone showing the Bloom logo on a knitted blanket.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 353
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 58
+        },
+        {
+          "alt": "Books stacked beside a sunny window and trailing plant.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 261
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 230
+        }
+      ],
+      "sections": [
+        {
+          "class": "hiw-hero",
+          "y": 0,
+          "height": 559
+        },
+        {
+          "class": "hiw-core hiw-dark",
+          "y": 559,
+          "height": 578
+        },
+        {
+          "class": "hiw-pillars",
+          "y": 1137,
+          "height": 300
+        },
+        {
+          "class": "hiw-blocking",
+          "y": 1436,
+          "height": 391
+        },
+        {
+          "class": "hiw-routine hiw-dark",
+          "y": 1827,
+          "height": 271
+        },
+        {
+          "class": "hiw-family",
+          "y": 2098,
+          "height": 305
+        },
+        {
+          "class": "hiw-privacy",
+          "y": 2403,
+          "height": 223
+        },
+        {
+          "class": "hiw-faq",
+          "y": 2625,
+          "height": 288
+        },
+        {
+          "class": "site-footer",
+          "y": 2913,
+          "height": 378
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0
+    },
+    {
+      "width": 390,
+      "height": 5137,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/how-it-works",
+      "faq": [
+        51,
+        51,
+        56,
+        56
+      ],
+      "assets": [
+        {
+          "alt": "A sunlit desk with books, a ceramic mug, a plant, and a laptop.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 277
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 119
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 179
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 179
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 179
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 179
+        },
+        {
+          "alt": "A phone showing the Bloom logo on a knitted blanket.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 390
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 58
+        },
+        {
+          "alt": "Books stacked beside a sunny window and trailing plant.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 390
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 390
+        }
+      ],
+      "sections": [
+        {
+          "class": "hiw-hero",
+          "y": 0,
+          "height": 600
+        },
+        {
+          "class": "hiw-core hiw-dark",
+          "y": 600,
+          "height": 559
+        },
+        {
+          "class": "hiw-pillars",
+          "y": 1159,
+          "height": 519
+        },
+        {
+          "class": "hiw-blocking",
+          "y": 1678,
+          "height": 689
+        },
+        {
+          "class": "hiw-routine hiw-dark",
+          "y": 2367,
+          "height": 522
+        },
+        {
+          "class": "hiw-family",
+          "y": 2890,
+          "height": 603
+        },
+        {
+          "class": "hiw-privacy",
+          "y": 3492,
+          "height": 526
+        },
+        {
+          "class": "hiw-faq",
+          "y": 4019,
+          "height": 412
+        },
+        {
+          "class": "site-footer",
+          "y": 4430,
+          "height": 707
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0
+    }
+  ],
+  "keyboard": {
+    "open": true,
+    "visible": true,
+    "focus": "SUMMARY",
+    "icon": "matrix(1, 0, 0, 1, 0, 0)"
+  },
+  "links": {
+    "anchor": true,
+    "pillars": [
+      "/faq#study",
+      "/faq#exercise",
+      "/faq#read",
+      "/faq#tasks"
+    ],
+    "footer": "flex",
+    "video": 0
+  },
+  "cycleVerification": {
+    "separateFreshPage": true,
+    "cardDelaysMs": [
+      0,
+      520,
+      1120
+    ],
+    "arrowDelaysMs": [
+      230,
+      920,
+      1500
+    ],
+    "replayed": false
+  }
+}

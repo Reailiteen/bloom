@@ -11,6 +11,7 @@ import { buildSignInHref } from '../../lib/auth-return-path';
 import { BillingProvider, useBilling } from '../../lib/billing-context';
 import { useBloom, BloomProvider } from '../../lib/bloom-context';
 import { loadOnboardingState, shouldShowOnboarding } from '../../lib/onboarding';
+import { completeAccountOnboarding } from '../../lib/onboarding-sync';
 import { MacCreditRecovery } from '../../components/mac-credit-recovery';
 import { supabase } from '../../lib/supabase';
 import { isChildRestrictedRoute } from '../../lib/route-access';
@@ -22,7 +23,7 @@ import { isMacDesktop, macosFilter } from '../../lib/macos-blocking';
 
 export default function AppLayout() {
   const { theme } = useBloomTheme();
-  const { session, loading, passwordRecovery, profileId, profileLoading, profileError, childProfile, assignedModules, refreshProfile } = useAuth();
+  const { session, loading, passwordRecovery, profileId, profileLoading, profileError, childProfile, onboardingCompleted, assignedModules, refreshProfile } = useAuth();
   const pathname = usePathname();
   const { attempt, tap_id: tapId } = useGlobalSearchParams<{ attempt?: string; tap_id?: string }>();
   const { width } = useWindowDimensions();
@@ -37,8 +38,22 @@ export default function AppLayout() {
   useEffect(() => {
     if (!profileId || childProfile) return;
     let active = true;
-    void loadOnboardingState(profileId).then((state) => {
-      if (active) {
+    void Promise.resolve().then(async () => {
+      if (onboardingCompleted) {
+        if (active) setOnboardingCheck({ profileId, needsOnboarding: false });
+        return;
+      }
+      const state = await loadOnboardingState(profileId);
+      if (!active) return;
+      if (state.completed) {
+        void completeAccountOnboarding(profileId).then(async () => {
+          await refreshProfile();
+          if (active) setOnboardingCheck({ profileId, needsOnboarding: false });
+        }).catch(() => {
+          // Existing local completion remains valid if the migration sync is temporarily offline.
+          if (active) setOnboardingCheck({ profileId, needsOnboarding: false });
+        });
+      } else {
         setOnboardingCheck({
           profileId,
           needsOnboarding: shouldShowOnboarding(state, { childProfile }),
@@ -46,7 +61,7 @@ export default function AppLayout() {
       }
     });
     return () => { active = false; };
-  }, [childProfile, pathname, profileId]);
+  }, [childProfile, onboardingCompleted, pathname, profileId, refreshProfile]);
 
   if (loading || (session && profileLoading)) return <Screen><ActivityIndicator color={theme.colors.action} /></Screen>;
   if (passwordRecovery) return <Redirect href={'/reset-password' as Href} />;
@@ -56,6 +71,9 @@ export default function AppLayout() {
   if (profileError || !profileId) return <Screen><Panel><ErrorText>{profileError ?? 'Profile unavailable.'}</ErrorText><Button label="Try again" onPress={() => void refreshProfile()} /><Button label="Sign out" secondary onPress={() => { void supabase?.auth.signOut({ scope: 'local' }); }} /></Panel></Screen>;
   if (isChildRestrictedRoute(pathname, childProfile, assignedModules)) return <Redirect href="/" />;
   const onboardingAllowedRoute = ['/onboarding', '/subscription', '/legal', '/focus', '/reset-password'].includes(pathname);
+  if (!childProfile && onboardingCheck?.profileId === profileId && !onboardingCheck.needsOnboarding && pathname === '/onboarding') {
+    return <Redirect href={'/' as Href} />;
+  }
   if (!childProfile && onboardingCheck?.profileId === profileId && onboardingCheck.needsOnboarding && !onboardingAllowedRoute) {
     return <Redirect href={'/onboarding' as Href} />;
   }

@@ -1,0 +1,246 @@
+{
+  "rows": [
+    {
+      "width": 1440,
+      "overflow": 0,
+      "track": 1377.59375,
+      "cards": [
+        {
+          "slot": "center",
+          "title": "Exercise",
+          "width": 672.25,
+          "left": 352.671875,
+          "right": 1024.921875,
+          "angle": "0deg",
+          "visibleWidth": 672.25,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "right",
+          "title": "Study",
+          "width": 234.1839599609375,
+          "left": 1058.257080078125,
+          "right": 1292.4410400390625,
+          "angle": "34deg",
+          "visibleWidth": 234.1839599609375,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "parked",
+          "title": "Read",
+          "width": 126.34230041503906,
+          "left": -320.0505676269531,
+          "right": -193.70826721191406,
+          "angle": "-64deg",
+          "visibleWidth": 0,
+          "opacity": "0",
+          "inert": true,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "left",
+          "title": "Tasks",
+          "width": 234.1839599609375,
+          "left": 85.1527328491211,
+          "right": 319.3366928100586,
+          "angle": "calc(-1 * 34deg)",
+          "visibleWidth": 234.1839599609375,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        }
+      ],
+      "phoneScale": "1.12 1"
+    },
+    {
+      "width": 1160,
+      "overflow": 0,
+      "track": 1113.5625,
+      "cards": [
+        {
+          "slot": "center",
+          "title": "Exercise",
+          "width": 543.4000244140625,
+          "left": 285.08123779296875,
+          "right": 828.4812622070312,
+          "angle": "0deg",
+          "visibleWidth": 543.4000244140625,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "right",
+          "title": "Study",
+          "width": 204.4775390625,
+          "left": 849.33740234375,
+          "right": 1053.81494140625,
+          "angle": "34deg",
+          "visibleWidth": 204.4775390625,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "parked",
+          "title": "Read",
+          "width": 55.91596984863281,
+          "left": -231.71070861816406,
+          "right": -175.79473876953125,
+          "angle": "-64deg",
+          "visibleWidth": 0,
+          "opacity": "0",
+          "inert": true,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "left",
+          "title": "Tasks",
+          "width": 204.47755432128906,
+          "left": 59.74754333496094,
+          "right": 264.22509765625,
+          "angle": "calc(-1 * 34deg)",
+          "visibleWidth": 204.47755432128906,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        }
+      ],
+      "phoneScale": "1.12 1"
+    },
+    {
+      "width": 768,
+      "overflow": 0,
+      "track": 758.71875,
+      "cards": [
+        {
+          "slot": "center",
+          "title": "Exercise",
+          "width": 348.0775146484375,
+          "left": 205.32061767578125,
+          "right": 553.3981323242188,
+          "angle": "0deg",
+          "visibleWidth": 348.0775146484375,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "right",
+          "title": "Study",
+          "width": 160.65997314453125,
+          "left": 559.4274291992188,
+          "right": 720.08740234375,
+          "angle": "30deg",
+          "visibleWidth": 160.65997314453125,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "parked",
+          "title": "Read",
+          "width": 16.779403686523438,
+          "left": -119.96501922607422,
+          "right": -103.18561553955078,
+          "angle": "-64deg",
+          "visibleWidth": 0,
+          "opacity": "0",
+          "inert": true,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "left",
+          "title": "Tasks",
+          "width": 160.6599884033203,
+          "left": 38.63132858276367,
+          "right": 199.29131698608398,
+          "angle": "calc(-1 * 30deg)",
+          "visibleWidth": 160.6599884033203,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        }
+      ],
+      "phoneScale": "1.12 1"
+    },
+    {
+      "width": 375,
+      "overflow": 0,
+      "track": 363,
+      "cards": [
+        {
+          "slot": "center",
+          "title": "Exercise",
+          "width": 317.6171875,
+          "left": 22.69140625,
+          "right": 340.30859375,
+          "angle": "0deg",
+          "visibleWidth": 317.6171875,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "visible"
+        },
+        {
+          "slot": "right",
+          "title": "Study",
+          "width": 163.38555908203125,
+          "left": 350.093017578125,
+          "right": 513.4785766601562,
+          "angle": "31deg",
+          "visibleWidth": 12.906982421875,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "hidden"
+        },
+        {
+          "slot": "parked",
+          "title": "Read",
+          "width": 40.198822021484375,
+          "left": -307.728271484375,
+          "right": -267.5294494628906,
+          "angle": "-64deg",
+          "visibleWidth": 0,
+          "opacity": "0",
+          "inert": true,
+          "linkVisibility": "hidden"
+        },
+        {
+          "slot": "left",
+          "title": "Tasks",
+          "width": 163.38552856445312,
+          "left": -150.4785614013672,
+          "right": 12.906967163085938,
+          "angle": "calc(-1 * 31deg)",
+          "visibleWidth": 12.906967163085938,
+          "opacity": "1",
+          "inert": false,
+          "linkVisibility": "hidden"
+        }
+      ],
+      "phoneScale": "1.12 1"
+    }
+  ],
+  "reduced": "Exercise",
+  "reducedManual": "Study",
+  "autoplay": [
+    "Exercise",
+    "Study",
+    "Read",
+    "Tasks",
+    "Exercise"
+  ],
+  "paused": "Exercise",
+  "resumed": "Study",
+  "keyboard": "Read",
+  "faq": {
+    "path": "/faq",
+    "hash": "#read",
+    "open": true
+  },
+  "swipe": "Study"
+}

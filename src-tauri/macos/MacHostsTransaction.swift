@@ -386,6 +386,16 @@ struct MacHostsTransaction {
     return closed
   }
 
+  /// Check only existing Bloom policy state.
+  func hasPersistentPolicy() throws -> Bool {
+    var present = false
+    try withLockedDirectory(create: false) { dir, work in
+      try recover(in: work, hostsDirectory: dir)
+      present = try readDesiredPolicy(in: work) != nil
+    }
+    return present
+  }
+
   /// Restore the last administrator-approved intent after a broker restart.
   /// An absent policy never creates a staging directory or reads hosts.
   func reconcilePersistentDomains(now: Double? = nil, boot: Int64? = nil) throws {

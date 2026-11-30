@@ -210,11 +210,13 @@ final class MacPolicyBrokerStore {
 }
 
 @objc protocol MacPolicyBrokerXPCProtocol {
+  func installationLease(reply: @escaping (Int64, Double) -> Void)
   func publishSnapshot(_ data: Data, claimedUID: UInt32, reply: @escaping (Bool) -> Void)
   func snapshot(forUID uid: UInt32, reply: @escaping (Data?) -> Void)
   func reportProviderHeartbeat(reply: @escaping (Bool) -> Void)
   func providerHeartbeat(reply: @escaping (Double, Int64) -> Void)
   func cleanupHosts(_ authorization: Data, reply: @escaping (String) -> Void)
+  func hostsCleanupNeeded(reply: @escaping (String) -> Void)
   func updateHosts(_ authorization: Data, domains: Data, reply: @escaping (String) -> Void)
   func startHostsUsage(_ request: Data, reply: @escaping (String) -> Void)
   func stopHostsUsage(_ profileID: String, sessionID: String, reply: @escaping (String) -> Void)

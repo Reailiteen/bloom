@@ -1,0 +1,334 @@
+{
+  "measures": [
+    {
+      "width": 1440,
+      "height": 2776,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/downloads",
+      "faq": [
+        52,
+        52,
+        52,
+        52,
+        52
+      ],
+      "assets": [
+        {
+          "alt": "A Bloom-branded laptop on a sunlit desk beside books, a plant, and a water bottle.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 1330
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        },
+        {
+          "alt": "Layered blue mountains beneath a peach sunrise, with sunlit rocks and flowers in the foreground.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 1384
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        }
+      ],
+      "sections": [
+        {
+          "class": "downloads-hero",
+          "y": 0,
+          "height": 547
+        },
+        {
+          "class": "downloads-platforms",
+          "y": 547,
+          "height": 421
+        },
+        {
+          "class": "downloads-steps",
+          "y": 968,
+          "height": 262
+        },
+        {
+          "class": "downloads-launch",
+          "y": 1257,
+          "height": 536
+        },
+        {
+          "class": "downloads-privacy",
+          "y": 1821,
+          "height": 241
+        },
+        {
+          "class": "downloads-faq",
+          "y": 2062,
+          "height": 356
+        },
+        {
+          "class": "site-footer",
+          "y": 2418,
+          "height": 358
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0,
+      "launchHash": "#launch-updates",
+      "faqExpanded": true
+    },
+    {
+      "width": 1024,
+      "height": 2702,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/downloads",
+      "faq": [
+        52,
+        52,
+        52,
+        52,
+        52
+      ],
+      "assets": [
+        {
+          "alt": "A Bloom-branded laptop on a sunlit desk beside books, a plant, and a water bottle.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 946
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        },
+        {
+          "alt": "Layered blue mountains beneath a peach sunrise, with sunlit rocks and flowers in the foreground.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 968
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        }
+      ],
+      "sections": [
+        {
+          "class": "downloads-hero",
+          "y": 0,
+          "height": 517
+        },
+        {
+          "class": "downloads-platforms",
+          "y": 517,
+          "height": 410
+        },
+        {
+          "class": "downloads-steps",
+          "y": 927,
+          "height": 249
+        },
+        {
+          "class": "downloads-launch",
+          "y": 1204,
+          "height": 524
+        },
+        {
+          "class": "downloads-privacy",
+          "y": 1756,
+          "height": 243
+        },
+        {
+          "class": "downloads-faq",
+          "y": 1999,
+          "height": 356
+        },
+        {
+          "class": "site-footer",
+          "y": 2355,
+          "height": 347
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0,
+      "launchHash": "#launch-updates",
+      "faqExpanded": true
+    },
+    {
+      "width": 768,
+      "height": 3215,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/downloads",
+      "faq": [
+        52,
+        52,
+        52,
+        52,
+        52
+      ],
+      "assets": [
+        {
+          "alt": "A Bloom-branded laptop on a sunlit desk beside books, a plant, and a water bottle.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 709
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        },
+        {
+          "alt": "Layered blue mountains beneath a peach sunrise, with sunlit rocks and flowers in the foreground.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 712
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        }
+      ],
+      "sections": [
+        {
+          "class": "downloads-hero",
+          "y": 0,
+          "height": 511
+        },
+        {
+          "class": "downloads-platforms",
+          "y": 511,
+          "height": 704
+        },
+        {
+          "class": "downloads-steps",
+          "y": 1215,
+          "height": 378
+        },
+        {
+          "class": "downloads-launch",
+          "y": 1621,
+          "height": 520
+        },
+        {
+          "class": "downloads-privacy",
+          "y": 2169,
+          "height": 315
+        },
+        {
+          "class": "downloads-faq",
+          "y": 2484,
+          "height": 356
+        },
+        {
+          "class": "site-footer",
+          "y": 2840,
+          "height": 375
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0,
+      "launchHash": "#launch-updates",
+      "faqExpanded": true
+    },
+    {
+      "width": 390,
+      "height": 4113,
+      "overflow": 0,
+      "heroCount": 1,
+      "active": "/downloads",
+      "faq": [
+        54,
+        54,
+        54,
+        54,
+        54
+      ],
+      "assets": [
+        {
+          "alt": "A Bloom-branded laptop on a sunlit desk beside books, a plant, and a water bottle.",
+          "loaded": true,
+          "loading": "auto",
+          "size": 360
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        },
+        {
+          "alt": "Layered blue mountains beneath a peach sunrise, with sunlit rocks and flowers in the foreground.",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 389
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "loading": "lazy",
+          "size": 152
+        }
+      ],
+      "sections": [
+        {
+          "class": "downloads-hero",
+          "y": 0,
+          "height": 662
+        },
+        {
+          "class": "downloads-platforms",
+          "y": 662,
+          "height": 724
+        },
+        {
+          "class": "downloads-steps",
+          "y": 1386,
+          "height": 468
+        },
+        {
+          "class": "downloads-launch",
+          "y": 1866,
+          "height": 623
+        },
+        {
+          "class": "downloads-privacy",
+          "y": 2501,
+          "height": 501
+        },
+        {
+          "class": "downloads-faq",
+          "y": 3002,
+          "height": 611
+        },
+        {
+          "class": "site-footer",
+          "y": 3613,
+          "height": 500
+        }
+      ],
+      "duplicateIds": [],
+      "serif": "\"Fraunces Variable\", Georgia, serif",
+      "motion": 0,
+      "launchHash": "#launch-updates",
+      "noDeviceMessage": "Choose at least one device for launch updates.",
+      "waitlistApiRequests": 0,
+      "faqExpanded": true
+    }
+  ]
+}

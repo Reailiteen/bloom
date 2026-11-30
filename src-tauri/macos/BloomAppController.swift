@@ -18,6 +18,13 @@ import UniformTypeIdentifiers
     try await ensureMonitor()
   }
 
+  func unregisterMonitorForUninstall() async throws {
+    let service = SMAppService.agent(plistName: plist)
+    if service.status == .enabled || service.status == .requiresApproval {
+      try await service.unregister()
+    }
+  }
+
   func ensureMonitor() async throws -> String {
     let service = SMAppService.agent(plistName: plist)
     let agentPlist = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/LaunchAgents/\(plist)")

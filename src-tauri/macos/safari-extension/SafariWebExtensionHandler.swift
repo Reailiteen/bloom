@@ -25,6 +25,9 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
   }
 
   private func readPolicy() -> [String: Any] {
+    guard MacInstallationPresence.shared.installed else {
+      return ["ok": false, "error": "Bloom is not installed."]
+    }
     guard let group = BloomAppGroup.identifier,
           FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
           let defaults = UserDefaults(suiteName: group) else {

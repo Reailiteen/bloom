@@ -7,7 +7,7 @@ import { resetAnalytics, setAnalyticsIdentity } from './analytics';
 import { setSentryUser } from './sentry';
 import type { ModuleKey } from '../theme';
 
-type ProfileState = { accountId: string; profileId: string | null; managedChild: boolean; childProfile: boolean; assignedModules: ModuleKey[]; error: string | null };
+type ProfileState = { accountId: string; profileId: string | null; managedChild: boolean; childProfile: boolean; onboardingCompleted: boolean; assignedModules: ModuleKey[]; error: string | null };
 type AuthState = {
   session: Session | null;
   loading: boolean;
@@ -17,6 +17,7 @@ type AuthState = {
   profileId: string | null;
   managedChild: boolean;
   childProfile: boolean;
+  onboardingCompleted: boolean;
   assignedModules: ModuleKey[];
   profileLoading: boolean;
   profileError: string | null;
@@ -31,6 +32,7 @@ const AuthContext = createContext<AuthState>({
   profileId: null,
   managedChild: false,
   childProfile: false,
+  onboardingCompleted: false,
   assignedModules: [],
   profileLoading: false,
   profileError: null,
@@ -100,16 +102,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     try {
       const { data, error } = await supabase.rpc('bloom_current_profile');
-      if (error || typeof data?.profile_id !== 'string' || typeof data?.managed_child !== 'boolean' || typeof data?.child_profile !== 'boolean') throw new Error('Profile unavailable');
+      if (error || typeof data?.profile_id !== 'string' || typeof data?.managed_child !== 'boolean' || typeof data?.child_profile !== 'boolean' || typeof data?.onboarding_completed !== 'boolean') throw new Error('Profile unavailable');
       const assignedModules = data.child_profile ? await loadMyModuleAssignments() : [];
       if (profileVersion.current === version) {
-        setProfile({ accountId, profileId: data.profile_id, managedChild: data.managed_child, childProfile: data.child_profile, assignedModules, error: null });
+        setProfile({ accountId, profileId: data.profile_id, managedChild: data.managed_child, childProfile: data.child_profile, onboardingCompleted: data.onboarding_completed, assignedModules, error: null });
         setSentryUser(data.profile_id, { childProfile: data.child_profile });
         setAnalyticsIdentity(data.profile_id, { childProfile: data.child_profile });
       }
     } catch {
       if (profileVersion.current === version) {
-        setProfile({ accountId, profileId: null, managedChild: false, childProfile: false, assignedModules: [], error: 'Could not load your Bloom profile. Check your connection and try again.' });
+        setProfile({ accountId, profileId: null, managedChild: false, childProfile: false, onboardingCompleted: false, assignedModules: [], error: 'Could not load your Bloom profile. Check your connection and try again.' });
       }
     }
   }, [accountId]);
@@ -135,6 +137,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     profileId: current?.profileId ?? null,
     managedChild: current?.managedChild ?? false,
     childProfile: current?.childProfile ?? false,
+    onboardingCompleted: current?.onboardingCompleted ?? false,
     assignedModules: current?.assignedModules ?? [],
     profileLoading: Boolean(accountId && !current),
     profileError: current?.error ?? null,

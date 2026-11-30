@@ -1,0 +1,42 @@
+[
+  {
+    "width": 1440,
+    "height": 3582,
+    "originalFullSurfaceDiff": [
+      61,
+      252,
+      463,
+      305
+    ],
+    "viewportDiff": null,
+    "finalDiff": null,
+    "matchingElementRects": true,
+    "overflow": 0,
+    "afterCaptureMethod": "Current viewport plus remainder of the full-surface capture"
+  },
+  {
+    "width": 768,
+    "height": 4802,
+    "originalFullSurfaceDiff": [
+      21,
+      200,
+      311,
+      239
+    ],
+    "viewportDiff": null,
+    "finalDiff": null,
+    "matchingElementRects": true,
+    "overflow": 0,
+    "afterCaptureMethod": "Current viewport plus remainder of the full-surface capture"
+  },
+  {
+    "width": 375,
+    "height": 6690,
+    "originalFullSurfaceDiff": null,
+    "viewportDiff": null,
+    "finalDiff": null,
+    "matchingElementRects": true,
+    "overflow": 0,
+    "afterCaptureMethod": "Full-surface Chromium capture"
+  }
+]

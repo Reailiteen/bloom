@@ -1,0 +1,137 @@
+{
+  "first": {
+    "w": 1440,
+    "controls": [
+      {
+        "label": "Previous dimension",
+        "x": 58.203125,
+        "y": 542.265625,
+        "width": 44
+      },
+      {
+        "label": "Next dimension",
+        "x": 1381.796875,
+        "y": 542.265625,
+        "width": 44
+      }
+    ],
+    "center": "Exercise",
+    "overflow": 0,
+    "orbit": {
+      "name": "pillar-orbit",
+      "duration": "4.2s",
+      "offset": "80.9542px",
+      "length": 1457.54296875
+    },
+    "vignette": "linear-gradient(90deg, rgba(17, 26, 53, 0.2), rgba(0, 0, 0, 0) 187.2px, rgba(0, 0, 0, 0) calc(100% - 187.2px), rgba(17, 26, 53, 0.2))",
+    "rotating": true
+  },
+  "later": {
+    "w": 1440,
+    "controls": [
+      {
+        "label": "Previous dimension",
+        "x": 58.203125,
+        "y": 542.265625,
+        "width": 44
+      },
+      {
+        "label": "Next dimension",
+        "x": 1381.796875,
+        "y": 542.265625,
+        "width": 44
+      }
+    ],
+    "center": "Exercise",
+    "overflow": 0,
+    "orbit": {
+      "name": "pillar-orbit",
+      "duration": "4.2s",
+      "offset": "56.3518px",
+      "length": 1457.54296875
+    },
+    "vignette": "linear-gradient(90deg, rgba(17, 26, 53, 0.2), rgba(0, 0, 0, 0) 187.2px, rgba(0, 0, 0, 0) calc(100% - 187.2px), rgba(17, 26, 53, 0.2))",
+    "rotating": true
+  },
+  "autoplay": {
+    "w": 1440,
+    "controls": [
+      {
+        "label": "Previous dimension",
+        "x": 58.203125,
+        "y": 542.265625,
+        "width": 44
+      },
+      {
+        "label": "Next dimension",
+        "x": 1381.796875,
+        "y": 542.265625,
+        "width": 44
+      }
+    ],
+    "center": "Study",
+    "overflow": 0,
+    "orbit": {
+      "name": "pillar-orbit",
+      "duration": "4.2s",
+      "offset": "100px",
+      "length": 1457.54296875
+    },
+    "vignette": "linear-gradient(90deg, rgba(17, 26, 53, 0.2), rgba(0, 0, 0, 0) 187.2px, rgba(0, 0, 0, 0) calc(100% - 187.2px), rgba(17, 26, 53, 0.2))",
+    "rotating": true
+  },
+  "mobile": {
+    "w": 375,
+    "controls": [
+      {
+        "label": "Previous dimension",
+        "x": 33,
+        "y": 532.53125,
+        "width": 44
+      },
+      {
+        "label": "Next dimension",
+        "x": 342,
+        "y": 532.53125,
+        "width": 44
+      }
+    ],
+    "center": "Exercise",
+    "overflow": 0,
+    "orbit": {
+      "name": "none",
+      "duration": "1e-05s",
+      "offset": "0px",
+      "length": 865.9493408203125
+    },
+    "vignette": "linear-gradient(90deg, rgba(17, 26, 53, 0.2), rgba(0, 0, 0, 0) 54px, rgba(0, 0, 0, 0) calc(100% - 54px), rgba(17, 26, 53, 0.2))",
+    "rotating": false
+  },
+  "manuallyAdvanced": {
+    "w": 375,
+    "controls": [
+      {
+        "label": "Previous dimension",
+        "x": 33,
+        "y": 532.53125,
+        "width": 44
+      },
+      {
+        "label": "Next dimension",
+        "x": 342,
+        "y": 532.53125,
+        "width": 44
+      }
+    ],
+    "center": "Study",
+    "overflow": 0,
+    "orbit": {
+      "name": "none",
+      "duration": "1e-05s",
+      "offset": "0px",
+      "length": 865.9493408203125
+    },
+    "vignette": "linear-gradient(90deg, rgba(17, 26, 53, 0.2), rgba(0, 0, 0, 0) 54px, rgba(0, 0, 0, 0) calc(100% - 54px), rgba(17, 26, 53, 0.2))",
+    "rotating": false
+  }
+}

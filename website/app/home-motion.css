@@ -10,21 +10,11 @@
 
 /* Animate only after an observer has seen a target. The server renders the final state. */
 .home-control-coins,
-.home-control-check,
-.home-device-motion > g {
+.home-control-check {
   opacity: 0;
 }
 
 .home-hero-line { display: contents; }
-
-.home-device-art { position: relative; }
-.home-device-motion {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 
 @media (prefers-reduced-motion: no-preference) {
   [data-bloom-entered] .home-hero-line {
@@ -111,23 +101,6 @@
     animation-name: bloom-guardian;
     animation-delay: 400ms;
   }
-
-  .home-device-art[data-bloom-entered] img {
-    animation: bloom-device-mask 1150ms steps(1, end);
-  }
-  .home-device-art[data-bloom-entered] .home-device-motion > g { opacity: 1; }
-  .home-device-art[data-bloom-entered] mask :is(path, rect) {
-    animation: bloom-device-in var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
-  }
-  .home-device-mask-tablet { --bloom-delay: 240ms; }
-  .home-device-mask-phone { --bloom-delay: 470ms; }
-  .home-device-motion > g > * { opacity: 0; }
-  .home-device-art[data-bloom-entered] .home-device-motion > g > * {
-    animation: bloom-screen-sync var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay) backwards;
-  }
-  .home-device-sync-laptop { --bloom-delay: 930ms; }
-  .home-device-sync-tablet { --bloom-delay: 1030ms; }
-  .home-device-sync-phone { --bloom-delay: 1130ms; }
 
   .home-privacy-inner[data-bloom-entered] :is(.home-privacy-title > svg, p > svg) {
     animation: bloom-symbol var(--bloom-motion-enter) var(--bloom-ease-enter) var(--bloom-delay, 0ms) backwards;
@@ -255,9 +228,6 @@
   55%, 75% { opacity: 1; stroke-dasharray: 1; stroke-dashoffset: 0; }
   100% { opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
-@keyframes bloom-device-mask { from, to { mask-image: url(#bloom-device-entrance); } }
-@keyframes bloom-device-in { from { opacity: 0; } }
-@keyframes bloom-screen-sync { 0%, 100% { opacity: 0; } 35% { opacity: .14; } }
 @keyframes bloom-ring {
   0%, 100% { rotate: 0deg; }
   23% { rotate: 11deg; }

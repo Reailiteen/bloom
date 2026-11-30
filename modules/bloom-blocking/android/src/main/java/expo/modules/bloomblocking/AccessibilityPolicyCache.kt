@@ -17,6 +17,9 @@ internal data class CachedAccessibilityPolicy(
   val focusRoutineAccount: String?,
   val routines: List<FocusSchedule.Routine>,
   val manual: ManualFocusStore.RawConfig?,
+  val breakEnabled: Boolean = true,
+  val breakDurationMinutes: Int = BreakPolicy.DEFAULT_MINUTES,
+  val isChildProfile: Boolean = false,
 ) {
   fun activeRoutines(now: Calendar = Calendar.getInstance()): List<FocusSchedule.Routine> {
     if (routines.isEmpty()) return emptyList()
@@ -60,7 +63,7 @@ object AccessibilityPolicyHelper {
   }
 }
 
-class AccessibilityPolicyCache {
+internal class AccessibilityPolicyCache {
   @Volatile
   private var dirty = true
   @Volatile
@@ -86,6 +89,9 @@ class AccessibilityPolicyCache {
     val focusRoutineAccount = FocusRoutineStore.account(context)
     val routines = try { FocusRoutineStore.read(context) } catch (_: Exception) { emptyList() }
     val manual = try { ManualFocusStore.readRaw(context) } catch (_: Exception) { null }
+    val breakEnabled = preferences.getBoolean(BloomBlockingModule.BREAK_ENABLED, true)
+    val breakDurationMinutes = BreakPolicy.clampMinutes(preferences.getInt(BloomBlockingModule.BREAK_DURATION_MINUTES, BreakPolicy.DEFAULT_MINUTES))
+    val isChildProfile = preferences.getBoolean(BloomBlockingModule.IS_CHILD_PROFILE, false)
 
     val snapshot = CachedAccessibilityPolicy(
       revision = nextRevision,
@@ -99,6 +105,9 @@ class AccessibilityPolicyCache {
       focusRoutineAccount = focusRoutineAccount,
       routines = routines,
       manual = manual,
+      breakEnabled = breakEnabled,
+      breakDurationMinutes = breakDurationMinutes,
+      isChildProfile = isChildProfile,
     )
     cached = snapshot
     dirty = false

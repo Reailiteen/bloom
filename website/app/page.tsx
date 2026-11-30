@@ -2,7 +2,6 @@ import Image from "next/image";
 import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, Check, Goal, ListChecks, LockKeyhole, Play, ShieldCheck, Smartphone, Timer, User, Users } from "lucide-react";
 import { TrackedLink } from "@/components/tracked-link";
 import { FAQList } from "@/components/faq-list";
-import { HomeDeviceMotion } from "@/components/home-device-motion";
 import { HomeMotion } from "@/components/home-motion";
 import { PillarCarousel } from "@/components/pillar-carousel";
 import { homeFaqs, site } from "@/lib/site";
@@ -252,7 +251,7 @@ export default function HomePage() {
             <h2>One Bloom.<br />Across your devices.</h2>
             <p>Your activity and shared account balance stay in sync across supported devices. App selections and permissions stay device-specific where a platform requires it.</p>
           </div>
-          <figure className="home-device-art" data-bloom-reveal="">
+          <figure className="home-device-art">
             <Image
               src="/images/bloom-v3/cross-device.svg"
               alt="Bloom shown on a laptop, tablet, and phone."
@@ -260,7 +259,6 @@ export default function HomePage() {
               height={530}
               sizes="(max-width: 960px) 100vw, 42vw"
             />
-            <HomeDeviceMotion />
           </figure>
           <div className="home-pricing">
             <p className="home-section-tag home-tag-lilac">Pricing</p>

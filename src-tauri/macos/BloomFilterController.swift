@@ -17,8 +17,8 @@ final class BloomFilterController: NSObject, @preconcurrency OSSystemExtensionRe
   private(set) var activation: Activation?
   private(set) var lastError: String?
 
-  func activate() async throws -> Activation {
-    _ = MacBrowserBridgeInstaller.installFromMainBundle()
+  func activate(installBrowserBridge: Bool = true) async throws -> Activation {
+    if installBrowserBridge { _ = MacBrowserBridgeInstaller.installFromMainBundle() }
     let monitorStatus = try await BloomAppController.shared.ensureMonitor()
     if monitorStatus == "needsApproval" { throw FilterError.monitorNeedsApproval }
     guard monitorStatus == "active" else { throw FilterError.websitePolicyNotReady }
@@ -101,6 +101,35 @@ final class BloomFilterController: NSObject, @preconcurrency OSSystemExtensionRe
     manager.isEnabled = false
     try await manager.saveToPreferences()
     guard MacSharedPreferences.write(["websiteBlockingEnabled": false], removing: ["usageTargetDomain"]) else { throw FilterError.unavailable }
+  }
+
+  func removeConfigurationForUninstall() async throws {
+    let manager = NEFilterManager.shared()
+    try await manager.loadFromPreferences()
+    guard manager.providerConfiguration?.filterDataProviderBundleIdentifier == Self.extensionIdentifier else { return }
+    manager.isEnabled = false
+    try await manager.saveToPreferences()
+    try await manager.removeFromPreferences()
+    try await manager.loadFromPreferences()
+    guard manager.providerConfiguration?.filterDataProviderBundleIdentifier != Self.extensionIdentifier else {
+      throw FilterError.unavailable
+    }
+  }
+
+  func deactivateForUninstall() async throws -> Activation {
+    guard !activationInProgress else { throw FilterError.requestInProgress }
+    activationInProgress = true
+    do {
+      return try await withCheckedThrowingContinuation { continuation in
+        pending = continuation
+        let request = OSSystemExtensionRequest.deactivationRequest(forExtensionWithIdentifier: Self.extensionIdentifier, queue: .main)
+        request.delegate = self
+        OSSystemExtensionManager.shared.submitRequest(request)
+      }
+    } catch let error as NSError where error.domain == OSSystemExtensionErrorDomain &&
+      error.code == OSSystemExtensionError.Code.extensionNotFound.rawValue {
+      return .active
+    }
   }
 
   func clearManualDomains() async throws {

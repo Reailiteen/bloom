@@ -2,6 +2,7 @@
 insert into auth.users(id) values
  ('00000000-0000-0000-0000-000000000111'),
  ('00000000-0000-0000-0000-000000000112');
+insert into public.profiles(id, status) values ('00000000-0000-0000-0000-000000000111', 'onboarded');
 insert into public.bloom_settings(user_id) values ('00000000-0000-0000-0000-000000000112');
 insert into public.bloom_workout_plans(id, user_id, title) values
  ('11000000-0000-0000-0000-000000000111', '00000000-0000-0000-0000-000000000112', 'Existing plan');

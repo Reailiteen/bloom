@@ -1,6 +1,15 @@
 /** Normalize a user-entered URL or host into the canonical domain we store. */
 export const MAX_IOS_ALWAYS_WEBSITE_DOMAINS = 50;
 
+export function effectiveFilterDomain(domain: string): string {
+  const lower = domain.toLowerCase();
+  if (lower.startsWith('www.')) {
+    const stripped = lower.slice(4);
+    if (stripped.split('.').length >= 2) return stripped;
+  }
+  return lower;
+}
+
 export function canonicalWebsiteDomain(value: string): string | null {
   const input = value.trim();
   if (!input || input.length > 2048) return null;

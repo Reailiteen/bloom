@@ -117,6 +117,9 @@ private struct BridgeSimpleResponse: Encodable {
   }
 
   private static func readPolicy() -> Data {
+    guard MacInstallationPresence.shared.installed else {
+      return encodeSimple(ok: false, type: nil, error: "Bloom is not installed.")
+    }
     guard let group = BloomAppGroup.identifier,
           FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
           let defaults = UserDefaults(suiteName: group) else {

@@ -1,0 +1,494 @@
+{
+  "measures": [
+    {
+      "width": 1440,
+      "height": 2696,
+      "overflow": 0,
+      "h1": 1,
+      "active": "/features",
+      "faq": 5,
+      "images": [
+        {
+          "alt": "A glass hourglass, books, and a pencil holder on a sunlit desk beside a leafy plant.",
+          "loaded": true,
+          "width": 1330,
+          "deferred": false
+        },
+        {
+          "alt": "Illustrative Bloom phone screen showing an example credit balance and activity rewards on a knitted blanket.",
+          "loaded": true,
+          "width": 696,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 46,
+          "deferred": false
+        },
+        {
+          "alt": "Black dumbbells on an exercise mat beside a water bottle in warm natural light.",
+          "loaded": true,
+          "width": 331,
+          "deferred": false
+        },
+        {
+          "alt": "An open study notebook and pen on a sunlit desk.",
+          "loaded": true,
+          "width": 331,
+          "deferred": false
+        },
+        {
+          "alt": "An open book resting on a soft blanket in warm light.",
+          "loaded": true,
+          "width": 331,
+          "deferred": false
+        },
+        {
+          "alt": "A spiral-bound planner with checked tasks and a pen on a wooden desk.",
+          "loaded": true,
+          "width": 331,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 460,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 180,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 400,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": false,
+          "width": 0,
+          "deferred": true
+        }
+      ],
+      "sections": [
+        {
+          "class": "features-hero",
+          "y": 0,
+          "height": 490
+        },
+        {
+          "class": "features-core-banner",
+          "y": 490,
+          "height": 490
+        },
+        {
+          "class": "features-modes",
+          "y": 999,
+          "height": 238
+        },
+        {
+          "class": "features-pillars",
+          "y": 1237,
+          "height": 408
+        },
+        {
+          "class": "features-capabilities",
+          "y": 1644,
+          "height": 165
+        },
+        {
+          "class": "features-privacy",
+          "y": 1813,
+          "height": 190
+        },
+        {
+          "class": "features-faq",
+          "y": 2027,
+          "height": 291
+        },
+        {
+          "class": "site-footer site-footer-features",
+          "y": 2318,
+          "height": 378
+        }
+      ],
+      "duplicateIds": [],
+      "motionDisabled": true,
+      "coreOrder": false,
+      "faqExpanded": true
+    },
+    {
+      "width": 1024,
+      "height": 2701,
+      "overflow": 0,
+      "h1": 1,
+      "active": "/features",
+      "faq": 5,
+      "images": [
+        {
+          "alt": "A glass hourglass, books, and a pencil holder on a sunlit desk beside a leafy plant.",
+          "loaded": true,
+          "width": 946,
+          "deferred": false
+        },
+        {
+          "alt": "Illustrative Bloom phone screen showing an example credit balance and activity rewards on a knitted blanket.",
+          "loaded": true,
+          "width": 495,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 46,
+          "deferred": false
+        },
+        {
+          "alt": "Black dumbbells on an exercise mat beside a water bottle in warm natural light.",
+          "loaded": true,
+          "width": 460,
+          "deferred": false
+        },
+        {
+          "alt": "An open study notebook and pen on a sunlit desk.",
+          "loaded": true,
+          "width": 460,
+          "deferred": false
+        },
+        {
+          "alt": "An open book resting on a soft blanket in warm light.",
+          "loaded": true,
+          "width": 460,
+          "deferred": false
+        },
+        {
+          "alt": "A spiral-bound planner with checked tasks and a pen on a wooden desk.",
+          "loaded": true,
+          "width": 460,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 327,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 180,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 400,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": false,
+          "width": 0,
+          "deferred": true
+        }
+      ],
+      "sections": [
+        {
+          "class": "features-hero",
+          "y": 0,
+          "height": 432
+        },
+        {
+          "class": "features-core-banner",
+          "y": 432,
+          "height": 450
+        },
+        {
+          "class": "features-modes",
+          "y": 902,
+          "height": 257
+        },
+        {
+          "class": "features-pillars",
+          "y": 1159,
+          "height": 398
+        },
+        {
+          "class": "features-capabilities",
+          "y": 1557,
+          "height": 205
+        },
+        {
+          "class": "features-privacy",
+          "y": 1765,
+          "height": 227
+        },
+        {
+          "class": "features-faq",
+          "y": 2016,
+          "height": 291
+        },
+        {
+          "class": "site-footer site-footer-features",
+          "y": 2307,
+          "height": 394
+        }
+      ],
+      "duplicateIds": [],
+      "motionDisabled": true,
+      "coreOrder": false,
+      "faqExpanded": true
+    },
+    {
+      "width": 768,
+      "height": 3764,
+      "overflow": 0,
+      "h1": 1,
+      "active": "/features",
+      "faq": 5,
+      "images": [
+        {
+          "alt": "A glass hourglass, books, and a pencil holder on a sunlit desk beside a leafy plant.",
+          "loaded": true,
+          "width": 709,
+          "deferred": false
+        },
+        {
+          "alt": "Illustrative Bloom phone screen showing an example credit balance and activity rewards on a knitted blanket.",
+          "loaded": true,
+          "width": 371,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 46,
+          "deferred": false
+        },
+        {
+          "alt": "Black dumbbells on an exercise mat beside a water bottle in warm natural light.",
+          "loaded": true,
+          "width": 345,
+          "deferred": false
+        },
+        {
+          "alt": "An open study notebook and pen on a sunlit desk.",
+          "loaded": true,
+          "width": 345,
+          "deferred": false
+        },
+        {
+          "alt": "An open book resting on a soft blanket in warm light.",
+          "loaded": true,
+          "width": 345,
+          "deferred": false
+        },
+        {
+          "alt": "A spiral-bound planner with checked tasks and a pen on a wooden desk.",
+          "loaded": true,
+          "width": 345,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 245,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 180,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 400,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": false,
+          "width": 0,
+          "deferred": true
+        }
+      ],
+      "sections": [
+        {
+          "class": "features-hero",
+          "y": 0,
+          "height": 426
+        },
+        {
+          "class": "features-core-banner",
+          "y": 426,
+          "height": 698
+        },
+        {
+          "class": "features-modes",
+          "y": 1144,
+          "height": 339
+        },
+        {
+          "class": "features-pillars",
+          "y": 1483,
+          "height": 721
+        },
+        {
+          "class": "features-capabilities",
+          "y": 2204,
+          "height": 255
+        },
+        {
+          "class": "features-privacy",
+          "y": 2463,
+          "height": 428
+        },
+        {
+          "class": "features-faq",
+          "y": 2915,
+          "height": 291
+        },
+        {
+          "class": "site-footer site-footer-features",
+          "y": 3206,
+          "height": 558
+        }
+      ],
+      "duplicateIds": [],
+      "motionDisabled": true,
+      "coreOrder": true,
+      "faqExpanded": true
+    },
+    {
+      "width": 390,
+      "height": 4446,
+      "overflow": 0,
+      "h1": 1,
+      "active": "/features",
+      "faq": 5,
+      "images": [
+        {
+          "alt": "A glass hourglass, books, and a pencil holder on a sunlit desk beside a leafy plant.",
+          "loaded": true,
+          "width": 360,
+          "deferred": false
+        },
+        {
+          "alt": "Illustrative Bloom phone screen showing an example credit balance and activity rewards on a knitted blanket.",
+          "loaded": true,
+          "width": 277,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 46,
+          "deferred": false
+        },
+        {
+          "alt": "Black dumbbells on an exercise mat beside a water bottle in warm natural light.",
+          "loaded": true,
+          "width": 179,
+          "deferred": false
+        },
+        {
+          "alt": "An open study notebook and pen on a sunlit desk.",
+          "loaded": true,
+          "width": 179,
+          "deferred": false
+        },
+        {
+          "alt": "An open book resting on a soft blanket in warm light.",
+          "loaded": true,
+          "width": 179,
+          "deferred": false
+        },
+        {
+          "alt": "A spiral-bound planner with checked tasks and a pen on a wooden desk.",
+          "loaded": true,
+          "width": 179,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 390,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 180,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": true,
+          "width": 400,
+          "deferred": false
+        },
+        {
+          "alt": "",
+          "loaded": false,
+          "width": 0,
+          "deferred": true
+        }
+      ],
+      "sections": [
+        {
+          "class": "features-hero",
+          "y": 0,
+          "height": 560
+        },
+        {
+          "class": "features-core-banner",
+          "y": 560,
+          "height": 676
+        },
+        {
+          "class": "features-modes",
+          "y": 1256,
+          "height": 464
+        },
+        {
+          "class": "features-pillars",
+          "y": 1719,
+          "height": 679
+        },
+        {
+          "class": "features-capabilities",
+          "y": 2398,
+          "height": 350
+        },
+        {
+          "class": "features-privacy",
+          "y": 2754,
+          "height": 502
+        },
+        {
+          "class": "features-faq",
+          "y": 3283,
+          "height": 516
+        },
+        {
+          "class": "site-footer site-footer-features",
+          "y": 3799,
+          "height": 648
+        }
+      ],
+      "duplicateIds": [],
+      "motionDisabled": true,
+      "coreOrder": true,
+      "faqExpanded": true,
+      "formValidation": "Choose at least one device for launch updates.",
+      "waitlistRequests": 0
+    }
+  ]
+}

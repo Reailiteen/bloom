@@ -13,6 +13,8 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 
 class BloomAccessibilityService : AccessibilityService() {
@@ -39,6 +41,9 @@ class BloomAccessibilityService : AccessibilityService() {
       || key == BloomBlockingModule.BLOCKED_APPS || key == BloomBlockingModule.BLOCKED_WEBSITES
       || key == BloomBlockingModule.MANAGED_APPS || key == BloomBlockingModule.MANAGED_WEBSITES
       || key == BloomBlockingModule.WEBSITE_CONSENT
+      || key == BloomBlockingModule.BREAK_ENABLED || key == BloomBlockingModule.BREAK_DURATION_MINUTES
+      || key == BloomBlockingModule.BREAK_DEADLINE || key == BloomBlockingModule.BREAK_BOOT
+      || key == BloomBlockingModule.BREAK_ACCOUNT || key == BloomBlockingModule.IS_CHILD_PROFILE
       || key == "focus_routine_account" || key?.startsWith("focus_routines:") == true
       || key?.startsWith("manual_focus_") == true) {
       policyCache.invalidate()
@@ -134,33 +139,41 @@ class BloomAccessibilityService : AccessibilityService() {
       currentBoot,
       nowMs,
     ) else 0L
+    val breakRemaining = if (policy.isChildProfile) 0L else BreakPolicy.remainingMillis(
+      deadlineElapsed = preferences.getLong(BloomBlockingModule.BREAK_DEADLINE, 0L),
+      recordedBoot = preferences.getInt(BloomBlockingModule.BREAK_BOOT, -1),
+      currentBoot = currentBoot,
+      nowElapsed = nowMs,
+      breakAccount = preferences.getString(BloomBlockingModule.BREAK_ACCOUNT, null),
+      currentAccount = policy.focusRoutineAccount,
+    )
     handler.removeCallbacks(checkDeadline)
     val personalWebsites = policy.personalWebsites
     val managedWebsites = policy.managedWebsites
     val scheduledWebsites = routines.flatMap { it.websites }.toSet()
     val blockedWebsites = (if (active) personalWebsites + managedWebsites else emptySet()) + scheduledWebsites + (manual?.websites ?: emptySet())
     val websiteChecksEnabled = policy.websiteChecksEnabled
-    val addressViewId = BrowserAddressIds.viewId(effectivePackage)
+    val addressViewIds = BrowserAddressIds.viewIds(effectivePackage)
+    if (lastAddressCheckPackage != effectivePackage) {
+      lastAddressValue = null
+    }
     val address = if (packageName != this.packageName && AccessibilityPolicyHelper.shouldInspectBrowserAddress(
         eventType = eventType,
         packageName = effectivePackage,
         websiteChecksEnabled = websiteChecksEnabled,
         hasBlockedWebsites = blockedWebsites.isNotEmpty(),
-        hasAddressViewId = addressViewId != null,
+        hasAddressViewId = addressViewIds.isNotEmpty(),
         lastCheckedPackage = lastAddressCheckPackage,
         lastCheckedAtMs = lastAddressCheckAtMs,
         nowMs = nowMs,
       )
     ) {
-      val root = rootInActiveWindow?.takeIf { it.packageName?.toString() == effectivePackage }
-      val resolved = root?.findAccessibilityNodeInfosByViewId(addressViewId!!)?.asSequence()
-        ?.mapNotNull { it.text?.toString() }
-        ?.firstOrNull()
+      val resolved = resolveBrowserAddress(effectivePackage, addressViewIds)
       lastAddressCheckPackage = effectivePackage
       lastAddressCheckAtMs = nowMs
       lastAddressValue = resolved
       resolved
-    } else if (websiteChecksEnabled && addressViewId != null && lastAddressCheckPackage == effectivePackage) {
+    } else if (websiteChecksEnabled && addressViewIds.isNotEmpty() && lastAddressCheckPackage == effectivePackage) {
       lastAddressValue
     } else null
     fun target(apps: Set<String>, websites: Set<String>): String? {
@@ -182,6 +195,14 @@ class BloomAccessibilityService : AccessibilityService() {
     }
     val manualTarget = manual?.let { target(it.apps, it.websites) }
     val hard = EffectiveAccess.evaluate(managedTarget, manualTarget, scheduled, null, true)
+    if (breakRemaining > 0 && managedTarget == null) {
+      UsageTracker.setTracking(this, false)
+      lastBlockedTarget = null
+      lastBlockedPackage = null
+      dismissBlockedOverlay()
+      handler.postDelayed(checkDeadline, breakRemaining)
+      return
+    }
     if (remaining > 0 && !hard.blocked) {
       UsageTracker.setTracking(this, false)
       lastBlockedTarget = null
@@ -218,12 +239,21 @@ class BloomAccessibilityService : AccessibilityService() {
     lastBlockedTarget = blockedKey
     lastBlockedPackage = effectivePackage
     UsageTracker.setTracking(this, false)
+    val canTakeBreak = BreakPolicy.canOfferBreak(
+      enabled = policy.breakEnabled,
+      isChildProfile = policy.isChildProfile,
+      hasGuardianBlock = managedTarget != null,
+      breakRemainingMillis = breakRemaining,
+    )
     try {
       val notice = BloomBlockedOverlay(this)
       notice.show(
         targetLabel = blockedTargetLabel(effectivePackage, target),
         reasons = decision.reasons,
+        canTakeBreak = canTakeBreak,
+        initialBreakMinutes = policy.breakDurationMinutes,
         onOpenBloom = ::openBloomFromNotice,
+        onTakeBreak = ::startBreakFromNotice,
         onGoHome = ::goHomeFromNotice,
       )
       blockedOverlay?.dismiss()
@@ -237,6 +267,61 @@ class BloomAccessibilityService : AccessibilityService() {
       ).show()
       performGlobalAction(GLOBAL_ACTION_HOME)
     }
+  }
+
+  private fun resolveBrowserAddress(packageName: String, candidateViewIds: List<String>): String? {
+    val roots = mutableListOf<AccessibilityNodeInfo>()
+    rootInActiveWindow?.takeIf { it.packageName?.toString() == packageName }?.let { roots.add(it) }
+    val appWindows = windows.orEmpty()
+      .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+      .mapNotNull { it.root }
+      .filter { it.packageName?.toString() == packageName }
+    for (winRoot in appWindows) {
+      if (roots.none { it == winRoot }) roots.add(winRoot)
+    }
+
+    for (root in roots) {
+      for (viewId in candidateViewIds) {
+        val nodes = root.findAccessibilityNodeInfosByViewId(viewId).orEmpty()
+        for (node in nodes) {
+          val text = node.text?.toString()?.trim()
+          if (!text.isNullOrEmpty()) return text
+          val desc = node.contentDescription?.toString()?.trim()
+          if (!desc.isNullOrEmpty() && WebsiteDomains.host(desc) != null) return desc
+        }
+      }
+    }
+
+    for (root in roots) {
+      findAddressBarFallback(root)?.let { return it }
+    }
+    return null
+  }
+
+  private fun findAddressBarFallback(root: AccessibilityNodeInfo): String? {
+    val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+    queue.add(root to 0)
+    var visited = 0
+    while (queue.isNotEmpty() && visited < 120) {
+      val (node, depth) = queue.removeFirst()
+      visited += 1
+      val className = node.className?.toString() ?: ""
+      val resName = node.viewIdResourceName?.lowercase() ?: ""
+      val isUrlCandidate = className.contains("EditText")
+        || resName.contains("url")
+        || resName.contains("omnibar")
+        || resName.contains("location_bar")
+      if (isUrlCandidate) {
+        val text = node.text?.toString()?.trim()
+        if (!text.isNullOrEmpty() && WebsiteDomains.host(text) != null) return text
+      }
+      if (depth < 12) {
+        for (i in 0 until node.childCount) {
+          node.getChild(i)?.let { queue.add(it to depth + 1) }
+        }
+      }
+    }
+    return null
   }
 
   private fun blockedTargetLabel(packageName: String, target: String): String {
@@ -253,7 +338,35 @@ class BloomAccessibilityService : AccessibilityService() {
     packageName.substringAfterLast('.')
   }
 
+  private fun startBreakFromNotice(minutes: Int) {
+    val preferences = getSharedPreferences(BloomBlockingModule.PREFERENCES, Context.MODE_PRIVATE)
+    val policy = policyCache.get(this, preferences)
+    if (policy.isChildProfile || !policy.breakEnabled) return
+    val clamped = BreakPolicy.clampMinutes(minutes)
+    val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+    if (boot < 0) return
+    val durationMillis = clamped * 60_000L
+    val deadline = SystemClock.elapsedRealtime() + durationMillis
+    val edit = preferences.edit()
+      .putLong(BloomBlockingModule.BREAK_DEADLINE, deadline)
+      .putInt(BloomBlockingModule.BREAK_BOOT, boot)
+      .putInt(BloomBlockingModule.BREAK_DURATION_MINUTES, clamped)
+    val account = policy.focusRoutineAccount
+    if (account == null) edit.remove(BloomBlockingModule.BREAK_ACCOUNT) else edit.putString(BloomBlockingModule.BREAK_ACCOUNT, account)
+    edit.commit()
+
+    policyCache.invalidate()
+    lastBlockedTarget = null
+    lastBlockedPackage = null
+    dismissBlockedOverlay()
+    handler.removeCallbacks(checkDeadline)
+    handler.postDelayed(checkDeadline, durationMillis)
+  }
+
   private fun openBloomFromNotice() {
+    getSharedPreferences(BloomBlockingModule.PREFERENCES, Context.MODE_PRIVATE).edit()
+      .putLong(BloomBlockingModule.OPEN_FOCUS_REQUESTED_AT, System.currentTimeMillis())
+      .apply()
     val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
     if (launchIntent == null) {
       Toast.makeText(this, "Open Bloom from your app launcher to review blocking rules.", Toast.LENGTH_LONG).show()

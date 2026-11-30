@@ -1,5 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
+import { router } from 'expo-router';
+import BloomBlocking from '../../modules/bloom-blocking/src/BloomBlockingModule';
+import { useAuth } from './auth';
 import {
   ensureBloomSettingsInitialized,
   loadAnalyticsSection,
@@ -40,6 +43,7 @@ const BloomContext = createContext<BloomState | null>(null);
 const bloomCoordinator = createProfileQueryCoordinator();
 
 export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {
+  const { childProfile, managedChild } = useAuth();
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [completedSessions, setCompletedSessions] = useState(0);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
@@ -94,8 +98,25 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
   useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
+    if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;
+    void BloomBlocking.setChildProfileMode(childProfile || managedChild).catch(() => {});
+  }, [childProfile, managedChild]);
+
+  useEffect(() => {
+    const checkShieldOpenFocus = () => {
+      if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;
+      try {
+        if (BloomBlocking.consumeOpenFocusRequest()) router.push('/focus');
+      } catch {
+        // Ignore when native module is unavailable.
+      }
+    };
+    checkShieldOpenFocus();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
+      if (state === 'active') {
+        void refresh();
+        checkShieldOpenFocus();
+      }
     });
     return () => subscription.remove();
   }, [refresh]);

@@ -35,7 +35,7 @@ class BloomBlockingWebModule extends NativeModule {
   async saveWebsites(_addresses: string[]) {}
   async setManagedTargets(_packageIds: string[], _addresses: string[], _accountId: string) {}
   async setWebsiteConsent(_enabled: boolean) {}
-  async setSafariWebsiteRules(_alwaysDomains: string[], _focusDomains: string[], _accountId: string) { return { alwaysApplied: false, authorizationRequired: false, alwaysDomainCount: 0 }; }
+  async setSafariWebsiteRules(_alwaysDomains: string[], _focusDomains: string[], _accountId: string) { return { alwaysApplied: false, focusApplied: false, authorizationRequired: false, alwaysDomainCount: 0, effectiveManagedDomainCount: 0, overflowCount: 0 }; }
   async startBlocking() { throw new Error('Blocking is unavailable in a web browser.'); }
   async stopBlocking() {}
   getCreditClock() { return { elapsedMillis: 0, boot: -1 }; }
@@ -47,6 +47,12 @@ class BloomBlockingWebModule extends NativeModule {
   async startCreditAccessForAccount(_accountId: string, _durationMillis: number, _requestElapsedMillis: number, _requestBoot: number) { throw new Error('Credit access is unavailable in a web browser.'); }
   async startCreditAccess(_durationMillis: number, _requestElapsedMillis: number, _requestBoot: number) { throw new Error('Credit access is unavailable in a web browser.'); }
   async endCreditAccess() {}
+  getBreakSettings() { return { enabled: false, durationMinutes: 5, active: false, remainingMillis: 0 }; }
+  async setBreakSettings(_enabled: boolean, _durationMinutes: number) {}
+  async setChildProfileMode(_isChild: boolean) {}
+  async startBreak(_durationMinutes: number) {}
+  async endBreak() {}
+  consumeOpenFocusRequest() { return false; }
 }
 
 export default registerWebModule(BloomBlockingWebModule, 'BloomBlocking');

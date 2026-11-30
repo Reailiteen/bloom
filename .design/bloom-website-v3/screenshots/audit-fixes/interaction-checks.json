@@ -1,0 +1,57 @@
+{
+  "links": {
+    "getBloomHeader": "/download",
+    "downloads": "/download",
+    "updatesHeader": "/waitlist#join",
+    "heroGetBloom": "/download",
+    "closingGetBloom": "/download",
+    "closingUpdates": "/waitlist#join",
+    "joinAnchor": true,
+    "pillarFaqLinks": [
+      "/faq#exercise",
+      "/faq#study",
+      "/faq#read",
+      "/faq#tasks"
+    ],
+    "faqIds": [
+      "what-is-bloom",
+      "earned-time",
+      "personal-use",
+      "device-availability"
+    ],
+    "footerLinks": [
+      "/",
+      "/#pillars",
+      "/#how-it-works",
+      "/#families",
+      "/download",
+      "/faq",
+      "/support",
+      "/contact",
+      "/delete-account",
+      "/privacy",
+      "/terms",
+      "/cookies",
+      "/waitlist#join",
+      "https://creativecommons.org/licenses/by/3.0/"
+    ]
+  },
+  "mobileMenuOpen": {
+    "expanded": "true",
+    "visible": true
+  },
+  "mobileMenuEscape": {
+    "expanded": "false",
+    "visible": false,
+    "focusReturned": true
+  },
+  "faqKeyboard": {
+    "firstOpen": true,
+    "answerVisible": true
+  },
+  "reducedMotion": {
+    "scrollBehavior": "auto",
+    "transitionDuration": "1e-05s"
+  },
+  "undersizedVisibleTouchTargets": []
+}

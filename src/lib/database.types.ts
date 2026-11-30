@@ -1604,14 +1604,17 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          onboarding_completed_at: string | null
         }
         Insert: {
           created_at?: string
           id?: string
+          onboarding_completed_at?: string | null
         }
         Update: {
           created_at?: string
           id?: string
+          onboarding_completed_at?: string | null
         }
         Relationships: []
       }
@@ -3240,6 +3243,7 @@ export type Database = {
         Returns: string
       }
       bloom_credit_balance: { Args: never; Returns: number }
+      bloom_complete_onboarding: { Args: { p_expected_profile_id: string }; Returns: string }
       bloom_current_profile: { Args: never; Returns: Json }
       bloom_decide_coach_proposal: {
         Args: { p_approve: boolean; p_proposal_id: string }
