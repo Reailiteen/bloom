@@ -492,3 +492,8 @@ verify_jwt = false
 
 [functions.bloom-tap]
 verify_jwt = false
+
+[functions.bloom-study-material-worker]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/bloom-study-material-worker/index.ts"

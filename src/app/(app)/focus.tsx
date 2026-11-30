@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Body, Button, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
+import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
 import BloomBlocking from '../../../modules/bloom-blocking/src/BloomBlockingModule';
 import type { AppCandidate, BlockingStatus, SafariContentBlockerState, UsageAccess } from '../../../modules/bloom-blocking/src/BloomBlocking.types';
 import { useBloom } from '../../lib/bloom-context';
@@ -37,19 +37,20 @@ export default function FocusScreen() {
   const { profileId, childProfile, managedChild } = useAuth();
   const userId = profileId;
   const isChildManaged = childProfile || managedChild;
-  const { creditsEnabled, creditSettings, creditBalance, refresh, blockingRules, blockingRulesSyncError, blockingRulesSyncedAt } = useBloom();
+  const { creditsEnabled, creditSettings, creditBalance, refresh, blockingRules, blockingRulesSyncError, blockingRulesSyncedAt, walletError } = useBloom();
   const [status, setStatus] = useState(emptyStatus);
   const [apps, setApps] = useState<AppCandidate[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [savedSelected, setSavedSelected] = useState<string[]>([]);
   const [websites, setWebsites] = useState<string[]>([]);
   const [websiteConsent, setWebsiteConsent] = useState(false);
+  const [sharedWebsiteInput, setSharedWebsiteInput] = useState('');
   const [websiteInput, setWebsiteInput] = useState('');
   const [websiteRuleScope, setWebsiteRuleScope] = useState<WebsiteRuleScope>('focus');
   const section: FocusSettingsSection = isFocusSection(params.section) ? params.section : 'focus';
   const [websiteRules, setWebsiteRules] = useState<WebsiteRule[]>([]);
   const [safariBlocker, setSafariBlocker] = useState<SafariContentBlockerState | null>(null);
-  const [managedRulesState, setManagedRulesState] = useState<{ userId: string; rules: ChildRule[] } | null>(null);
+  const [managedRulesState, setManagedRulesState] = useState<{ userId: string; rules: Omit<ChildRule, 'device_id'>[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +72,10 @@ export default function FocusScreen() {
 
   const load = useCallback(async () => {
     if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
+      if (userId) {
+        try { setWebsiteRules(await loadWebsiteRules(userId)); }
+        catch { setError('Could not load shared website rules. Check your connection and try again.'); }
+      }
       setStatus(emptyStatus);
       setLoading(false);
       return;
@@ -90,6 +95,9 @@ export default function FocusScreen() {
           loadError = 'Could not load saved website rules. Check your connection and try again.';
         }
         setSafariBlocker(blockerResult.status === 'fulfilled' ? blockerResult.value : null);
+      } else if (Platform.OS === 'android' && userId) {
+        try { setWebsiteRules(await loadWebsiteRules(userId)); }
+        catch { loadError = 'Could not load shared website rules. Check your connection and try again.'; }
       } else if (Platform.OS === 'ios') {
         setWebsiteRules([]);
         setSafariBlocker(await BloomBlocking.getSafariContentBlockerState());
@@ -350,28 +358,45 @@ export default function FocusScreen() {
     } finally { setBusy(false); }
   }
 
+  async function changeSharedWebsiteRule(rule?: WebsiteRule) {
+    if (!userId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (rule) await deleteWebsiteRule(userId, rule.id);
+      else {
+        await addWebsiteRule(userId, 'always', sharedWebsiteInput);
+        setSharedWebsiteInput('');
+      }
+      setWebsiteRules(await loadWebsiteRules(userId));
+      const platform = isMacDesktop() ? 'macos' : Platform.OS === 'android' ? 'android' : null;
+      if (platform) {
+        const sync = await syncBlockingRules(userId, platform);
+        if (!sync?.confirmed) setError('Website rules were saved. Check protection on this device to apply them.');
+        if (platform === 'android') setStatus(await BloomBlocking.getStatus());
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update shared website rules.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveSafariWebsiteRule() {
     if (!userId) { setError('Sign in to save website rules.'); return; }
     setBusy(true); setError(null);
     try {
-      if (!status.authorized) {
-        const authorized = await BloomBlocking.requestAuthorization();
-        if (!authorized) {
-          setError('Allow Screen Time access to block websites across Safari, Chrome, and Brave.');
-          return;
-        }
-        setStatus(await BloomBlocking.getStatus());
-      }
       await addWebsiteRule(userId, websiteRuleScope, websiteInput);
       const nextRules = await loadWebsiteRules(userId);
       setWebsiteRules(nextRules);
+      setWebsiteInput('');
       const synced = await syncBlockingRules(userId, 'ios');
-      if (!synced) throw new Error('Could not apply the latest website rules to this iPhone.');
-      if (synced.nativeStatus === 'websiteRulesAuthorizationRequired') {
-        setError('The website rule was saved, but Screen Time access is needed to apply website blocking on this iPhone.');
+      if (synced?.nativeStatus === 'websiteRulesAuthorizationRequired') {
+        setError('Website rule saved. Allow Screen Time access to apply it on this device.');
+      } else if (!synced?.confirmed) {
+        setError('Website rule saved. Check website protection on this device to apply it.');
       }
       setSafariBlocker(await BloomBlocking.getSafariContentBlockerState());
-      setWebsiteInput('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save this website rule.');
     } finally { setBusy(false); }
@@ -487,6 +512,7 @@ export default function FocusScreen() {
 
   const earnedAccessContent = creditsEnabled && creditSettings ? <Panel>
     <Eyebrow>Shared balance</Eyebrow>
+    {walletError && <ErrorText>{walletError}</ErrorText>}
     {creditSettings.credit_mode === 'easy' ? <>
       <Label>{usage ? `${Math.ceil(usage.remainingMillis / 60000)} minutes left in this screen-time session` : `${Math.round(creditBalance * 100) / 100} minutes available`}</Label>
       {usage && usage.userId !== profileId ? <Body>Another account has a session on this device. Sign in to that account to finish it.</Body> : usage ? <>
@@ -505,10 +531,25 @@ export default function FocusScreen() {
     </>}
   </Panel> : <Body>Screen-time credits are not enabled for this account.</Body>;
 
-  if (isMacDesktop()) return <MacosFocus initialSection={section} openEarned={params.section === 'earned'} />;
+  const sharedWebsites = websiteRules.filter((rule) => rule.scope === 'always');
+  const sharedWebsiteControls = userId && <View style={sharedStyles.column}>
+    <Label>Always block across devices</Label>
+    <Body>These websites sync to supported devices with website protection enabled. Earned screen time cannot open them.</Body>
+    {sharedWebsites.map((rule) => <View key={rule.id} style={sharedStyles.row}>
+      <Body>{rule.domain}{rule.created_by !== userId ? ' · Family rule' : ''}</Body>
+      {rule.created_by === userId && <Button label="Remove" accessibilityLabel={`Remove ${rule.domain}`} variant="tertiary" disabled={busy} onPress={() => void changeSharedWebsiteRule(rule)} />}
+    </View>)}
+    <Field label="Website to always block" value={sharedWebsiteInput} onChangeText={setSharedWebsiteInput} autoCapitalize="none" autoCorrect={false} placeholder="example.com" />
+    <Button label="Add shared website" variant="secondary" busy={busy} disabled={!sharedWebsiteInput.trim()} onPress={() => void changeSharedWebsiteRule()} />
+  </View>;
+
+  if (isMacDesktop()) return <MacosFocus initialSection={section} openEarned={params.section === 'earned'} sharedWebsiteControls={sharedWebsiteControls} sharedWebsiteError={error} />;
   if (Platform.OS === 'android') {
     const managedApps = managedRules.filter((rule) => rule.platform === 'android' && rule.target_type === 'app').map((rule) => rule.target_identifier);
-    const managedWebsites = managedRules.filter((rule) => rule.platform === 'android' && rule.target_type === 'website').map((rule) => rule.target_identifier);
+    const managedWebsites = [...new Set([
+      ...managedRules.filter((rule) => rule.platform === 'android' && rule.target_type === 'website').map((rule) => rule.target_identifier),
+      ...sharedWebsites.map((rule) => rule.domain),
+    ])];
     return <AndroidFocusSettings
       key={section}
       status={status}
@@ -520,6 +561,7 @@ export default function FocusScreen() {
       selected={selected}
       managedApps={managedApps}
       managedWebsites={managedWebsites}
+      sharedWebsiteControls={sharedWebsiteControls}
       websiteConsent={websiteConsent}
       websites={websites}
       websiteInput={websiteInput}
@@ -586,6 +628,8 @@ export default function FocusScreen() {
       <Eyebrow>Focus</Eyebrow>
       <Heading>Blocking settings</Heading>
       <Body>Native blocking controls are unavailable in this browser. Open Bloom on iPhone, Android, or Mac to manage on-device protection.</Body>
+      {error && <ErrorText>{error}</ErrorText>}
+      {sharedWebsiteControls && <Panel>{sharedWebsiteControls}</Panel>}
       <Button label="Back to settings" variant="tertiary" onPress={() => router.replace('/settings')} />
     </View>
   </Screen>;

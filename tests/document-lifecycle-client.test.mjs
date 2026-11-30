@@ -62,9 +62,10 @@ test('runDocumentUpload recovers after interrupted upload or confirm on retry us
 test('runDocumentDelete and reconcileIncompleteDocuments finish interrupted deletes and abandoned uploads', async () => {
   const storage = new Set(['p/read/deleting.pdf', 'p/read/pending-uploaded.pdf']);
   const docs = new Map([
-    ['d1', { id: 'd1', storagePath: 'p/read/deleting.pdf', status: 'deleting' }],
-    ['d2', { id: 'd2', storagePath: 'p/read/pending-uploaded.pdf', status: 'pending' }],
-    ['d3', { id: 'd3', storagePath: 'p/read/pending-abandoned.pdf', status: 'pending' }],
+    ['d1', { id: 'd1', storagePath: 'p/read/deleting.pdf', status: 'deleting', createdAt: new Date(Date.now() - 86_400_000).toISOString() }],
+    ['d2', { id: 'd2', storagePath: 'p/read/pending-uploaded.pdf', status: 'pending', createdAt: new Date(Date.now() - 86_400_000).toISOString() }],
+    ['d3', { id: 'd3', storagePath: 'p/read/pending-abandoned.pdf', status: 'pending', createdAt: new Date(Date.now() - 86_400_000).toISOString() }],
+    ['d4', { id: 'd4', storagePath: 'p/read/pending-new.pdf', status: 'pending', createdAt: new Date().toISOString() }],
   ]);
 
   // Simulate delete interrupted after beginDelete:
@@ -92,8 +93,8 @@ test('runDocumentDelete and reconcileIncompleteDocuments finish interrupted dele
     },
   });
 
-  assert.deepEqual(result, { confirmed: 1, deleted: 2 });
-  assert.equal(docs.size, 0);
+  assert.deepEqual(result, { confirmed: 1, deleted: 2, failed: 0 });
+  assert.equal(docs.size, 1, 'a new pending upload must be left alone during its upload window');
   assert.equal(storage.has('p/read/deleting.pdf'), false);
   assert.equal(storage.has('p/read/pending-uploaded.pdf'), true);
 });

@@ -44,7 +44,7 @@ export function HomeDashboard({
   devicesError,
   onRefresh,
 }: HomeDashboardProps) {
-  const { activeWorkout, creditsEnabled, creditBalance, creditSettings, dataConfirmedAt, loading, error, refresh, workoutAnalytics } = useBloom();
+  const { activeWorkout, creditsEnabled, creditBalance, creditSettings, loading, walletError, refresh, workoutAnalytics } = useBloom();
   const { childProfile, assignedModules } = useAuth();
   const { visibleModules } = useModuleVisibility();
   const { theme } = useBloomTheme();
@@ -53,7 +53,6 @@ export function HomeDashboard({
   const desktopColumns = desktop && width >= 1100;
   const pillars = moduleManifest.filter((module) => module.available && visibleModules.includes(module.id)
     && (!childProfile || assignedModules.includes(module.id)));
-  const walletError = error && !dataConfirmedAt ? error : null;
   const todayPillars = summarizeTodayPillars(weeklySummary?.goals ?? [], growthActivity ?? [],
     workoutAnalytics?.history.map((session) => session.completed_at) ?? [], new Date(), creditSettings?.credit_timezone ?? 'UTC')
     .filter((entry) => pillars.some((pillar) => pillar.id === entry.module_id));

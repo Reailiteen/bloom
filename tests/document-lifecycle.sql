@@ -49,7 +49,7 @@ begin
 
   -- Pending document cannot be used for reader position.
   begin
-    perform public.bloom_upsert_reader_position(v_doc_id, 'Pos', '{"page":1}');
+    perform public.bloom_upsert_reader_position_v2(v_doc_id, 'Pos', '{"page":1}', clock_timestamp());
     raise exception using errcode = 'P0002', message = 'Pending document accepted reader position';
   exception when insufficient_privilege then null; end;
 
@@ -59,7 +59,7 @@ begin
   if v_confirmed->>'status' <> 'ready' then
     raise exception 'Document did not transition to ready';
   end if;
-  perform public.bloom_upsert_reader_position(v_doc_id, 'Pos', '{"page":1}');
+  perform public.bloom_upsert_reader_position_v2(v_doc_id, 'Pos', '{"page":1}', clock_timestamp());
 
   -- Begin delete marks status = deleting and blocks confirm/position.
   v_deleting := public.bloom_begin_delete_growth_document(v_doc_id);

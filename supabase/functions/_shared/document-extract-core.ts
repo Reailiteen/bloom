@@ -1,4 +1,4 @@
-export type ExtractedSection = { reference: string; text: string };
+export type ExtractedSection = { reference: string; text: string; heading?: string };
 export type ExtractOptions = {
   maxMs?: number;
   maxBytes?: number;
@@ -31,7 +31,7 @@ function safeCodePoint(code: number): string {
   return Number.isInteger(code) && code >= 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : '';
 }
 
-function xmlText(value: string) {
+export function decodeXmlText(value: string) {
   return value.replace(/<w:tab\s*\/?\s*>/g, ' ')
     .replace(/<w:(?:br|cr)\s*\/?\s*>/g, ' ')
     .replace(/<[^>]+>/g, '')
@@ -77,12 +77,12 @@ export function parseDocxXmlSections(
   for (const paragraphMatch of xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)) {
     checkTimeBudget(startedAt, maxMs, now);
     const paragraph = paragraphMatch[0];
-    const text = xmlText(paragraph);
+    const text = decodeXmlText(paragraph);
     if (!text) continue;
     const heading = /<w:pStyle\b[^>]*\bw:val="(?:Heading|heading)(\d+)"/i.exec(paragraph)?.[1];
     if (heading || sections.length === 0) {
       sectionNumber += 1;
-      sections.push({ reference: heading ? `Section ${sectionNumber} · heading` : `Section ${sectionNumber}`, text: '' });
+      sections.push({ reference: heading ? `Section ${sectionNumber} · heading` : `Section ${sectionNumber}`, text: '', ...(heading ? { heading: text.slice(0, 120) } : {}) });
     }
     const current = sections[sections.length - 1];
     current.text = `${current.text}${current.text ? '\n' : ''}${text}`;

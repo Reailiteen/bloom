@@ -19,15 +19,14 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [finePointer, setFinePointer] = useState(true);
+  const [userControlled, setUserControlled] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const rotating = visible && finePointer && !reducedMotion && !hovered && !focused;
+  const rotating = visible && !reducedMotion && !hovered && !focused && !userControlled;
 
   useEffect(() => {
     const element = carousel.current;
     if (!element || !("IntersectionObserver" in window)) return;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const pointerPreference = window.matchMedia("(hover: hover) and (pointer: fine)");
     let inView = false;
 
     function syncVisibility() {
@@ -38,10 +37,6 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
       setReducedMotion(preference.matches);
     }
 
-    function syncPointerPreference() {
-      setFinePointer(pointerPreference.matches);
-    }
-
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.intersectionRatio >= 0.2;
       syncVisibility();
@@ -49,14 +44,11 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
 
     observer.observe(element);
     syncPreference();
-    syncPointerPreference();
     preference.addEventListener("change", syncPreference);
-    pointerPreference.addEventListener("change", syncPointerPreference);
     document.addEventListener("visibilitychange", syncVisibility);
     return () => {
       observer.disconnect();
       preference.removeEventListener("change", syncPreference);
-      pointerPreference.removeEventListener("change", syncPointerPreference);
       document.removeEventListener("visibilitychange", syncVisibility);
     };
   }, []);
@@ -72,12 +64,14 @@ export function PillarCarousel({ slides }: { slides: readonly Slide[] }) {
 
   function move(direction: -1 | 1) {
     const index = (position.index + direction + slides.length) % slides.length;
+    setUserControlled(true);
     setPosition({ index, direction });
     setAnnouncement(`${slides[index].title}, ${index + 1} of ${slides.length}`);
   }
 
   function select(index: number) {
     if (index === position.index) return;
+    setUserControlled(true);
     setPosition({ index, direction: index > position.index ? 1 : -1 });
     setAnnouncement(`${slides[index].title}, ${index + 1} of ${slides.length}`);
   }

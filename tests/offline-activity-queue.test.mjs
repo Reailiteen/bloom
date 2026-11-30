@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   canSpendScreenTimeFromPendingQueue,
+  copyOfflineQueueToDevice,
   enqueueOfflineActivity,
   loadOfflineQueue,
+  removeOfflineQueue,
+  removeOfflineConflicts,
   syncOfflineQueue,
 } from '../src/lib/offline-activity-queue.ts';
 
@@ -16,6 +19,9 @@ function memoryStorage() {
     },
     async setItem(key, value) {
       map.set(key, value);
+    },
+    async removeItem(key) {
+      map.delete(key);
     },
   };
 }
@@ -61,6 +67,7 @@ test('offline queue persists all 4 pillars, survives restart, reuses activityId,
     itemId: 'task-1',
     itemTitle: 'Submit lab',
     completedAt: '2026-11-27T12:15:00Z',
+    expectedRevision: 1,
   });
 
   assert.equal(canSpendScreenTimeFromPendingQueue(4), false);
@@ -92,11 +99,28 @@ test('offline queue persists all 4 pillars, survives restart, reuses activityId,
   assert.deepEqual(seenIds, ['act-ex', 'act-study', 'act-read', 'act-read', 'act-task']);
 });
 
+test('installation ID rotation preserves pending activities and their original source device', async () => {
+  const storage = memoryStorage();
+  const oldScope = { profileId: 'profile-rotation', deviceId: 'device-old' };
+  const newScope = { profileId: 'profile-rotation', deviceId: 'device-new' };
+  await enqueueOfflineActivity(storage, oldScope, 'activity-1', {
+    kind: 'study_session', moduleId: 'study', itemId: 'item-1', itemTitle: 'Biology',
+    sourceDeviceId: 'device-old', sourceDeviceName: 'Mac', startedAt: '2026-11-29T10:00:00Z',
+    completedAt: '2026-11-29T10:15:00Z', durationSeconds: 900,
+  });
+  await copyOfflineQueueToDevice(storage, oldScope.profileId, oldScope.deviceId, newScope.deviceId);
+  assert.equal((await loadOfflineQueue(storage, newScope))[0].deviceId, newScope.deviceId);
+  assert.equal((await loadOfflineQueue(storage, newScope))[0].payload.sourceDeviceId, oldScope.deviceId);
+  await removeOfflineQueue(storage, oldScope);
+  assert.equal((await loadOfflineQueue(storage, oldScope)).length, 0);
+  assert.equal((await loadOfflineQueue(storage, newScope)).length, 1);
+});
+
 test('enqueue during an in-flight flush is saved immediately and kept after sync', async () => {
   const storage = memoryStorage();
   const scope = { profileId: 'profile-race', deviceId: 'device-race' };
   const payload = (itemId) => ({
-    kind: 'task_completion', itemId, itemTitle: itemId, completedAt: '2026-11-28T12:00:00Z',
+    kind: 'task_completion', itemId, itemTitle: itemId, completedAt: '2026-11-28T12:00:00Z', expectedRevision: 1,
   });
   await enqueueOfflineActivity(storage, scope, 'first', payload('first'));
 
@@ -126,7 +150,7 @@ test('concurrent enqueues preserve distinct activities and deduplicate a repeate
   const storage = memoryStorage();
   const scope = { profileId: 'profile-concurrent', deviceId: 'device-concurrent' };
   const payload = (itemId) => ({
-    kind: 'task_completion', itemId, itemTitle: itemId, completedAt: '2026-11-28T12:00:00Z',
+    kind: 'task_completion', itemId, itemTitle: itemId, completedAt: '2026-11-28T12:00:00Z', expectedRevision: 1,
   });
 
   await Promise.all([
@@ -136,4 +160,26 @@ test('concurrent enqueues preserve distinct activities and deduplicate a repeate
   ]);
 
   assert.deepEqual((await loadOfflineQueue(storage, scope)).map((entry) => entry.activityId), ['same', 'other']);
+});
+
+test('stale operations remain visible as conflicts and are never replayed until dismissed', async () => {
+  const storage = memoryStorage();
+  const scope = { profileId: 'profile-conflict', deviceId: 'device-conflict' };
+  await enqueueOfflineActivity(storage, scope, 'stale-task-completion', {
+    kind: 'task_completion', itemId: 'task-1', itemTitle: 'Task',
+    completedAt: '2026-11-28T12:00:00Z', expectedRevision: 2,
+  });
+  const first = await syncOfflineQueue(storage, scope, async () => ({
+    status: 'conflict', message: 'The task changed on another device.',
+  }));
+  assert.equal(first.conflicts, 1);
+  assert.equal(first.remaining[0].status, 'conflict');
+  assert.equal(first.remaining[0].lastError, 'The task changed on another device.');
+
+  let replayed = false;
+  const retry = await syncOfflineQueue(storage, scope, async () => { replayed = true; return 'accepted'; });
+  assert.equal(replayed, false);
+  assert.equal(retry.conflicts, 1);
+  await removeOfflineConflicts(storage, scope);
+  assert.equal((await loadOfflineQueue(storage, scope)).length, 0);
 });

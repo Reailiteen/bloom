@@ -18,6 +18,12 @@ declare
   v_artwork text;
   v_completed timestamptz;
   v_session_count integer;
+  v_revision bigint;
+  v_atomic_task uuid;
+  v_atomic_task_retry uuid;
+  v_atomic_reading uuid;
+  v_atomic_reading_retry uuid;
+  v_stale_revision bigint;
 begin
   v_subject := public.bloom_create_growth_item('study', 'subject', 'Biology', 'Cell structure', null, 240,
     '90000000-0000-0000-0000-000000000181');
@@ -49,6 +55,33 @@ begin
     '90000000-0000-0000-0000-000000000182');
   v_task := public.bloom_create_growth_item('tasks', 'task', 'Prepare notes', '', current_date + 1, null,
     '90000000-0000-0000-0000-000000000183');
+  v_atomic_task := public.bloom_create_growth_task_v2('Atomic task', '', current_date + 2, 'high',
+    '90000000-0000-0000-0000-000000000187');
+  v_atomic_task_retry := public.bloom_create_growth_task_v2('Atomic task', '', current_date + 2, 'high',
+    '90000000-0000-0000-0000-000000000187');
+  if v_atomic_task <> v_atomic_task_retry or not exists (
+    select 1 from public.bloom_growth_items where id = v_atomic_task and priority = 'high' and due_date = current_date + 2
+  ) then raise exception 'Task creation was not atomic and idempotent'; end if;
+  select revision into v_stale_revision from public.bloom_growth_items where id = v_atomic_task;
+  perform public.bloom_patch_task_metadata(v_atomic_task, v_stale_revision, 'urgent', current_date + 3);
+  begin
+    perform public.bloom_patch_task_metadata(v_atomic_task, v_stale_revision, 'low', null);
+    raise exception 'A stale task metadata write was accepted';
+  exception when sqlstate '40001' then null;
+  end;
+  v_atomic_reading := public.bloom_create_reading_item_v2('Atomic reading', '', 'Author', 'History', 200, 71,
+    'currently_reading', 'article', '90000000-0000-0000-0000-000000000188');
+  v_atomic_reading_retry := public.bloom_create_reading_item_v2('Atomic reading', '', 'Author', 'History', 200, 71,
+    'currently_reading', 'article', '90000000-0000-0000-0000-000000000188');
+  if v_atomic_reading <> v_atomic_reading_retry or not exists (
+    select 1 from public.bloom_growth_items where id = v_atomic_reading and author = 'Author'
+      and genre = 'History' and page_count = 200 and current_page = 71
+      and reading_status = 'currently_reading' and reading_kind = 'article' and progress_percent = 35.5
+  ) then raise exception 'Reading creation was not atomic and idempotent'; end if;
+  perform public.bloom_patch_growth_item(v_atomic_task,
+    (select revision from public.bloom_growth_items where id = v_atomic_task), '{"state":"archived"}'::jsonb);
+  perform public.bloom_patch_growth_item(v_atomic_reading,
+    (select revision from public.bloom_growth_items where id = v_atomic_reading), '{"state":"archived"}'::jsonb);
 
   v_session := public.bloom_start_growth_session('study', v_subject, v_source_device, 'Test iPhone · 000201', '90000000-0000-0000-0000-000000000184');
   v_session_retry := public.bloom_start_growth_session('study', v_subject, v_source_device, 'Test iPhone · 000201', '90000000-0000-0000-0000-000000000184');
@@ -73,8 +106,20 @@ begin
 
   perform set_config('bloom.expired_session', public.bloom_start_growth_session('study', v_subject, v_source_device, 'Test iPhone · 000201', '90000000-0000-0000-0000-000000000186')::text, true);
 
-  perform public.bloom_update_growth_item(v_reading, 'The Secret Garden', '', null, 'active', 35.5);
-  perform public.bloom_update_growth_item(v_task, 'Prepare notes', '', current_date + 1, 'completed', 100);
+  select revision into v_revision from public.bloom_growth_items where id = v_reading;
+  perform public.bloom_patch_growth_item(v_reading, v_revision,
+    '{"page_count":200,"current_page":71,"reading_status":"currently_reading"}'::jsonb);
+  select revision into v_revision from public.bloom_growth_items where id = v_task;
+  perform public.bloom_patch_growth_item(v_task, v_revision, '{"state":"completed","progress_percent":100}'::jsonb);
+  begin
+    perform public.bloom_patch_growth_item(v_task, v_revision, '{"title":"Stale overwrite"}'::jsonb);
+    raise exception using errcode = 'P0002', message = 'A stale item edit was accepted';
+  exception when sqlstate '40001' then
+    if sqlerrm <> 'This item changed on another device. Refresh it and try again.' then raise; end if;
+  end;
+  if (select title from public.bloom_growth_items where id = v_task) <> 'Prepare notes' then
+    raise exception 'A stale item edit overwrote a newer task completion';
+  end if;
   if not exists (select 1 from public.bloom_growth_items where id = v_reading and progress_percent = 35.5)
     or not exists (select 1 from public.bloom_growth_items where id = v_task and state = 'completed') then
     raise exception 'Reading progress or task completion was not saved';
@@ -87,6 +132,13 @@ begin
   if has_function_privilege('anon', 'public.bloom_set_study_subject_artwork(uuid,text,boolean)', 'EXECUTE')
     or not has_function_privilege('authenticated', 'public.bloom_set_study_subject_artwork(uuid,text,boolean)', 'EXECUTE') then
     raise exception 'Study subject artwork RPC privileges are not profile-scoped';
+  end if;
+  if has_function_privilege('authenticated', 'public.bloom_update_growth_item(uuid,text,text,date,text,numeric)', 'EXECUTE') then
+    raise exception 'The unversioned growth item update RPC is still executable';
+  end if;
+  if has_function_privilege('authenticated', 'public.bloom_update_reading_details_v2(uuid,text,text,integer,integer,text,text)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.bloom_update_task_metadata(uuid,text,date)', 'EXECUTE') then
+    raise exception 'An unversioned reading or task metadata writer is still executable';
   end if;
   if (select count(*) from public.bloom_growth_sessions where profile_id = bloom_private.current_profile_id()) <> 2 then
     raise exception 'Idempotent Study session produced duplicate rows';
@@ -158,7 +210,9 @@ begin
     '90000000-0000-0000-0000-000000000187');
   v_reading := public.bloom_create_growth_item('read', 'reading', 'Child book', '', null, null,
     '90000000-0000-0000-0000-000000000188');
-  perform public.bloom_update_reading_details(v_reading, 'Author', 'History', 120, 30, 'currently_reading');
+  perform public.bloom_patch_growth_item(v_reading,
+    (select revision from public.bloom_growth_items where id = v_reading),
+    '{"author":"Author","genre":"History","page_count":120,"current_page":30,"reading_status":"currently_reading","reading_kind":"book"}'::jsonb);
   v_session := public.bloom_start_growth_session('study', v_subject, '90000000-0000-0000-0000-000000000201',
     'Child study device', '90000000-0000-0000-0000-000000000189');
   perform public.bloom_finish_growth_session(v_session);

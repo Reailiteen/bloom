@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { cancelWorkout, completeWorkout, loadWorkout, setWorkoutTimer, type ExerciseResult, type SessionExercise, type WorkoutSession } from '../../lib/bloom';
 import { useBloom } from '../../lib/bloom-context';
 import { flushOfflineActivitiesForProfile, queueOfflineActivityForProfile } from '../../lib/offline-sync-service';
+import { isTransientNetworkError } from '../../lib/offline-activity-queue';
 import { useBloomTheme } from '../../lib/theme-context';
 
 type Entry = { sets: string; value: string; extra: string; timerStartedAt: number | null; timerElapsed: number };
@@ -154,8 +155,8 @@ export default function WorkoutSessionScreen() {
       await clearDraft();
       setSession(completed);
       await refresh();
-    } catch {
-      if (profileId) {
+    } catch (cause) {
+      if (profileId && isTransientNetworkError(cause)) {
         try {
           const activeSeconds = Number(session.active_duration_seconds ?? 0)
             + (session.timer_started_at ? Math.max(0, Math.floor((Date.now() - Date.parse(session.timer_started_at)) / 1000)) : 0);

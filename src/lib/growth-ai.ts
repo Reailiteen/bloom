@@ -8,7 +8,7 @@ export type GrowthAiPreferences = {
 };
 export type TaskBreakdownDraft = { requestId: string; reply: string; steps: string[] };
 export type StudyTutorMessage = {
-  id: string; profile_id: string; item_id: string; request_id: string; role: 'user' | 'assistant';
+  id: string; profile_id: string; item_id: string | null; request_id: string; role: 'user' | 'assistant';
   content: string; answer_scope: 'general' | null; uncertainty: string | null; created_at: string;
 };
 export type ReadReflectionPrompt = { prompt: string; uncertainty: string };
@@ -69,9 +69,9 @@ export async function approveTaskBreakdown(taskId: string, steps: string[], requ
   return (data ?? []) as string[];
 }
 
-export async function requestStudyTutor(requestId: string, itemId: string, prompt: string) {
+export async function requestStudyTutor(requestId: string, itemId: string, prompt: string, mode?: 'plan' | 'practice' | 'exam') {
   const { data, error } = await client().functions.invoke('bloom-study-tutor', {
-    body: { request_id: requestId, item_id: itemId, prompt },
+    body: { request_id: requestId, item_id: itemId, prompt, ...(mode ? { mode } : {}) },
   });
   if (!error && data?.status === 'cleared') {
     return { status: 'cleared' as const };
@@ -94,12 +94,14 @@ export async function requestReadingReflection(requestId: string, itemId: string
   return { prompt: data.prompt, uncertainty: data.uncertainty };
 }
 
-export async function loadStudyTutorMessages(profileId: string): Promise<StudyTutorMessage[]> {
-  const { data, error } = await client().from('bloom_study_tutor_messages')
+export async function loadStudyTutorMessages(profileId: string, conversationId?: string): Promise<StudyTutorMessage[]> {
+  let query = client().from('bloom_study_tutor_messages')
     .select('id,profile_id,item_id,request_id,role,content,answer_scope,uncertainty,created_at')
-    .eq('profile_id', profileId).order('created_at', { ascending: true }).limit(100);
+    .eq('profile_id', profileId);
+  if (conversationId) query = query.eq('conversation_id', conversationId);
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(100);
   if (error) throw error;
-  return (data ?? []) as StudyTutorMessage[];
+  return ((data ?? []) as StudyTutorMessage[]).reverse();
 }
 
 export async function clearStudyTutorConversation() {

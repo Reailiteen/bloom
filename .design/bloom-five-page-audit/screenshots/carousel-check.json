@@ -1,0 +1,13 @@
+{
+  "initial": null,
+  "later": null,
+  "markup": "<div class=\"home-pillar-carousel\" style=\"--pillar-rotation-time:4200ms\" role=\"group\" aria-roledescription=\"carousel\" aria-label=\"Bloom dimensions\" data-rotating=\"true\"><div class=\"home-pillar-track\" data-direction=\"forward\"><div class=\"home",
+  "buttons": [
+    "Previous dimension",
+    "Show Exercise dimension",
+    "Show Study dimension",
+    "Show Read dimension",
+    "Show Tasks dimension",
+    "Next dimension"
+  ]
+}

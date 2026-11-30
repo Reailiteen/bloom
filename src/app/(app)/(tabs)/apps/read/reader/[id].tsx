@@ -1,4 +1,5 @@
 import { randomUUID } from 'expo-crypto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as WebBrowser from 'expo-web-browser';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
@@ -7,18 +8,25 @@ import { isTauri } from '@tauri-apps/api/core';
 import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from '../../../../../../components/bloom-ui';
 import { useAuth } from '../../../../../../lib/auth';
 import { createGrowthDocumentUrl, deleteGrowthRecord, finishGrowthSession, loadDocumentReaderRecords, loadGrowthDocumentById,
-  loadGrowthItemById, loadGrowthModule, saveGrowthRecord, startGrowthSession, cancelGrowthSession, upsertReaderPosition,
+  loadGrowthItemById, loadGrowthModule, loadReaderPosition, saveGrowthRecord, startGrowthSession, cancelGrowthSession, upsertReaderPosition,
   type GrowthDocument, type GrowthItem, type GrowthRecord, type GrowthSession } from '../../../../../../lib/growth-modules';
 import { getCurrentDeviceIdentity } from '../../../../../../lib/devices';
 import { useBloomTheme } from '../../../../../../lib/theme-context';
 import { isMacTauriWebView, isReaderFormatSupported, resolveBloomPlatform } from '../../../../../../lib/platform-capabilities';
 import { moduleManifest } from '../../../../../../lib/module-manifest';
+import { queueOfflineActivityForProfile } from '../../../../../../lib/offline-sync-service';
+import { isTransientNetworkError } from '../../../../../../lib/offline-activity-queue';
 
 const LazyReadingDocumentView = lazy(() =>
   import('../../../../../../components/reading-document-view').then((mod) => ({ default: mod.ReadingDocumentView })),
 );
 
 type Location = { cfi: string | null; page: number; pageCount: number; percent: number };
+type CachedReaderPosition = { location: Location; positionAt: number };
+function readerPositionCacheKey(profileId: string, documentId: string) {
+  return `bloom:reader-position:v1:${profileId}:${documentId}`;
+}
+
 function parseLocation(record?: GrowthRecord | null): Location | null {
   if (!record) return null;
   try {
@@ -52,6 +60,8 @@ export default function IntegratedReaderScreen() {
   const savedPosition = useRef<GrowthRecord | null>(null);
   const currentPosition = useRef(position);
   const positionWrite = useRef<Promise<void>>(Promise.resolve());
+  const localPositionWrite = useRef<Promise<void>>(Promise.resolve());
+  const positionAt = useRef(0);
   const pendingPosition = useRef<{ signature: string; requestId: string } | null>(null);
   const pendingBookmark = useRef<{ signature: string; requestId: string } | null>(null);
 
@@ -60,15 +70,16 @@ export default function IntegratedReaderScreen() {
     setLoading(true); setError(null);
     try {
       const found = await loadGrowthDocumentById(profileId, 'read', id);
-      const [foundItem, docRecords, module] = found
+      const [foundItem, docRecords, module, serverPosition] = found
         ? await Promise.all([
             loadGrowthItemById(profileId, 'read', found.item_id),
             loadDocumentReaderRecords(profileId, found.id),
             loadGrowthModule(profileId, 'read'),
+            loadReaderPosition(profileId, found.id),
           ])
-        : [null, [], null];
+        : [null, [], null, null];
       if (!found || !foundItem || !module) throw new Error('This private reading file is not available to this profile.');
-      if (found.format === 'docx') throw new Error('DOCX documents are available in Study, not the Read library.');
+      if (found.format !== 'pdf' && found.format !== 'epub') throw new Error('The Read library opens PDF and EPUB documents.');
       const macTauriApp = Platform.OS === 'web' && typeof navigator !== 'undefined'
         && isTauri() && isMacTauriWebView(navigator.platform, navigator.userAgent);
       const bloomPlatform = resolveBloomPlatform(Platform.OS, macTauriApp);
@@ -79,10 +90,22 @@ export default function IntegratedReaderScreen() {
       const signed = await createGrowthDocumentUrl(found.storage_path);
       setDocument(found as GrowthDocument & { format: 'pdf' | 'epub' }); setItem(foundItem); setRecords(docRecords); setUrl(signed);
       setSession(module.sessions.find((entry) => entry.status === 'in_progress') ?? null);
-      const record = docRecords.filter((entry) => entry.kind === 'reader_position' && entry.metadata.document_id === found.id)
-        .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0] ?? null;
+      const record = serverPosition;
       savedPosition.current = record;
-      const location = parseLocation(record);
+      let local: CachedReaderPosition | null = null;
+      try {
+        const raw = await AsyncStorage.getItem(readerPositionCacheKey(profileId, found.id));
+        if (raw) {
+          const parsed = JSON.parse(raw) as CachedReaderPosition;
+          if (typeof parsed.positionAt === 'number' && Number.isFinite(parsed.positionAt)
+            && typeof parsed.location?.page === 'number' && typeof parsed.location?.pageCount === 'number'
+            && typeof parsed.location?.percent === 'number') local = parsed;
+        }
+      } catch { local = null; }
+      const serverPositionAt = Date.parse(String(record?.metadata.position_at ?? record?.updated_at ?? '')) || 0;
+      const useLocal = Boolean(local && local.positionAt > serverPositionAt);
+      const location = useLocal ? local!.location : parseLocation(record);
+      positionAt.current = useLocal ? local!.positionAt : serverPositionAt;
       if (location) {
         currentPosition.current = location; setPosition(location);
         setPageText(String(location.page)); setCountText(String(location.pageCount || ''));
@@ -104,42 +127,53 @@ export default function IntegratedReaderScreen() {
 
   const setCurrentPosition = useCallback((next: Location) => {
     currentPosition.current = next;
+    positionAt.current = Date.now();
     setPosition(next);
-  }, []);
+    if (profileId && id) {
+      const cached: CachedReaderPosition = { location: next, positionAt: positionAt.current };
+      localPositionWrite.current = localPositionWrite.current.catch(() => undefined).then(() =>
+        AsyncStorage.setItem(readerPositionCacheKey(profileId, id), JSON.stringify(cached)));
+    }
+  }, [id, profileId]);
 
   const onReaderLocation = useCallback((location: { cfi: string; percent: number }) => {
     setCurrentPosition({ ...currentPosition.current, cfi: location.cfi, percent: location.percent });
   }, [setCurrentPosition]);
 
-  useEffect(() => {
-    if (!document || !item || (position.percent <= 0 && !position.cfi && position.page <= 1)) return;
-    const timer = setTimeout(() => { void persistPosition(); }, 700);
-    return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [document?.id, item?.id, position.cfi, position.page, position.pageCount, position.percent]);
-
-  async function persistPosition(snapshot = currentPosition.current) {
+  const persistPosition = useCallback(async (snapshot = currentPosition.current) => {
     if (!document || !item || !profileId) return;
     const positionToSave = { ...snapshot };
+    const savedAt = positionAt.current || Date.now();
     const signature = JSON.stringify(positionToSave);
     positionWrite.current = positionWrite.current.catch(() => undefined).then(async () => {
       if (JSON.stringify(currentPosition.current) !== signature) return;
       try {
         const title = 'Reading position · ' + document.title;
         const body = JSON.stringify(positionToSave);
-        const metadata = { document_id: document.id };
-        const recordId = await upsertReaderPosition(document.id, title, body);
+        const metadata = { document_id: document.id, position_at: new Date(savedAt).toISOString() };
+        const recordId = await upsertReaderPosition(document.id, title, body, metadata.position_at);
         const now = new Date().toISOString();
         savedPosition.current = { id: recordId, module_id: 'read', item_id: item.id,
           kind: 'reader_position', title, body, metadata, scheduled_at: null, score: null,
           created_at: savedPosition.current?.created_at ?? now, updated_at: now };
         pendingPosition.current = null;
+        if (positionAt.current === savedAt) {
+          await AsyncStorage.removeItem(readerPositionCacheKey(profileId, document.id)).catch(() => undefined);
+        }
         // Keep progress scoped to this document; the item update RPC rewrites every item field.
         setNotice(null);
       } catch { setNotice('The current position is shown, but Bloom could not save it yet. Retry from this page.'); }
     });
     await positionWrite.current;
-  }
+  }, [document, item, profileId]);
+
+  useEffect(() => {
+    if (!document || !item || (position.percent <= 0 && !position.cfi && position.page <= 1)) return;
+    const timer = setTimeout(() => { void persistPosition(); }, 700);
+    return () => clearTimeout(timer);
+  }, [document, item, persistPosition, position.cfi, position.page, position.pageCount, position.percent]);
+
+  useFocusEffect(useCallback(() => () => { void persistPosition(); }, [persistPosition]));
 
   async function syncModuleState() {
     if (!profileId || !document) return;
@@ -167,7 +201,23 @@ export default function IntegratedReaderScreen() {
       if (cancel) { await cancelGrowthSession(session.id); setNotice('Reading session cancelled.'); }
       else { const result = await finishGrowthSession(session.id); setNotice('Reading session saved · ' + Math.floor(result.durationSeconds / 60) + ' min.'); }
       setSession(null);
-    } catch { setError('Could not save the reading session. Retry while connected.'); }
+    } catch (cause) {
+      if (!cancel && profileId && isTransientNetworkError(cause)) {
+        try {
+          const device = await getCurrentDeviceIdentity(profileId);
+          const durationSeconds = Math.max(1, Math.min(43200, Math.floor((Date.now() - Date.parse(session.started_at)) / 1000)));
+          await queueOfflineActivityForProfile(profileId, {
+            kind: 'read_session', moduleId: 'read', itemId: session.item_id,
+            itemTitle: item?.title ?? 'Reading session', sourceDeviceId: device.deviceId,
+            sourceDeviceName: device.displayName, startedAt: session.started_at,
+            completedAt: new Date().toISOString(), durationSeconds,
+          }, session.id);
+          setNotice('Reading session saved offline as Pending. It will sync as self-reported history when connected without automatic time-based credit.');
+          return;
+        } catch { /* Keep the session visible when local queue persistence fails. */ }
+      }
+      setError('Could not save the reading session. Retry while connected.');
+    }
     finally { setBusy(false); }
   }
   async function addBookmark() {

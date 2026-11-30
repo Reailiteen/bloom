@@ -69,11 +69,12 @@ export default function SubscriptionScreen() {
   const { profileId, childProfile } = useAuth();
   const { locale, language } = useLocale();
   const { summary, error: summaryError, stale: summaryStale, refresh } = useBilling();
-  const { attempt, tap_id: tapId, session_id: sessionId, subscription_id: dodoSubId } = useLocalSearchParams<{
+  const { attempt, tap_id: tapId, session_id: sessionId, subscription_id: dodoSubId, provider: returnProvider } = useLocalSearchParams<{
     attempt?: string;
     tap_id?: string;
     session_id?: string;
     subscription_id?: string;
+    provider?: string;
   }>();
   const [catalog, setCatalog] = useState<BillingCatalog | null>(null);
   const activeWebProvider = catalog?.active_web_provider ?? getActiveWebBillingProvider();
@@ -139,13 +140,33 @@ export default function SubscriptionScreen() {
     let timer: ReturnType<typeof setTimeout>;
     async function check(tries: number) {
       try {
-        if (activeWebProvider === 'tap' && attempt) {
+        if ((returnProvider === 'dodo' || activeWebProvider === 'dodo') && typeof dodoSubId === 'string' && dodoSubId) {
+          setStatus('pending');
+          await webBilling('sync_subscription_return', { subscription_id: dodoSubId, provider: 'dodo' });
+          if (cancelled) return;
+          const verified = await refresh();
+          await load();
+          if (verified?.can_access && verified.plan?.provider === 'dodo') {
+            setStatus('captured');
+            return;
+          }
+          if (tries < 20) timer = setTimeout(() => void check(tries + 1), 2500);
+          else setStatus('access_pending');
+        } else if (activeWebProvider === 'tap' && attempt) {
           const result = await tapBilling<Pick<Checkout, 'state'>>('checkout_status', { id: attempt, tap_id: tapId });
           if (cancelled) return;
           setStatus(result.state);
           if (result.state === 'captured' || result.state === 'declined') {
-            await refresh();
+            const verified = await refresh();
             await load();
+            if (result.state === 'declined') return;
+            if (verified?.can_access && verified.plan?.provider === activeWebProvider) return;
+            if (tries < 20) {
+              setStatus('pending');
+              timer = setTimeout(() => void check(tries + 1), 2500);
+            } else {
+              setStatus('access_pending');
+            }
             return;
           }
         } else if (checkoutRef) {
@@ -153,8 +174,17 @@ export default function SubscriptionScreen() {
           if (cancelled) return;
           setStatus(result.state);
           if (result.state === 'captured' || result.state === 'declined') {
-            await refresh();
+            const verified = await refresh();
             await load();
+            if (result.state === 'captured' && !(verified?.can_access && verified.plan?.provider === activeWebProvider)) {
+              if (tries < 20) {
+                setStatus('pending');
+                timer = setTimeout(() => void check(tries + 1), 2500);
+              } else {
+                setStatus('access_pending');
+              }
+              return;
+            }
             return;
           }
         } else {
@@ -164,12 +194,13 @@ export default function SubscriptionScreen() {
         }
         if (tries < 8) timer = setTimeout(() => void check(tries + 1), 2500);
       } catch {
-        if (!cancelled && tries < 8) timer = setTimeout(() => void check(tries + 1), 3000);
+        if (!cancelled && tries < 20) timer = setTimeout(() => void check(tries + 1), 3000);
+        else if (!cancelled) setStatus('access_pending');
       }
     }
     void check(0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [activeWebProvider, attempt, browser, childProfile, dodoSubId, load, refresh, sessionId, tapId]);
+  }, [activeWebProvider, attempt, browser, childProfile, dodoSubId, load, refresh, returnProvider, sessionId, tapId]);
 
   async function run(operation: () => Promise<void>) {
     if (operationInFlightRef.current) return;
@@ -215,10 +246,14 @@ export default function SubscriptionScreen() {
       await purchaseStorePlan(profileId, selected.store_product, offer?.id, winBack);
       setStatus('pending');
       await syncStoreBilling();
-      await refresh();
-      setStatus('');
+      const verified = await refresh();
       void trackEvent('purchase_completed', { product_id: selected.store_product });
-      void trackEvent('entitlement_activated', { product_id: selected.store_product });
+      if (verified?.can_access && verified.plan?.provider === provider) {
+        setStatus('');
+        void trackEvent('entitlement_activated', { product_id: selected.store_product });
+      } else {
+        setStatus('access_pending');
+      }
     } else if (activeWebProvider === 'tap') {
       if (!webQuote) return;
       const result = await tapBilling<Checkout>('checkout', {
@@ -297,7 +332,8 @@ export default function SubscriptionScreen() {
       })} />
     </Panel>
     {cancelledNotice && <Panel><Body>{local('Purchase cancelled. No charge was made.', 'تم إلغاء الشراء. لم يتم خصم أي مبلغ.')}</Body></Panel>}
-    {status && <Panel><Body>{status === 'captured' ? local('Payment confirmed.', 'تم تأكيد الدفعة.')
+    {status && <Panel><Body>{status === 'captured' ? local('Payment confirmed and account access is active.', 'تم تأكيد الدفعة وتفعيل الوصول إلى الحساب.')
+      : status === 'access_pending' ? local('Payment was received. Bloom is still syncing account access; refresh shortly to check again.', 'تم استلام الدفعة. لا يزال Bloom يزامن الوصول إلى الحساب؛ حدّث الصفحة بعد قليل للتحقق.')
       : status === 'declined' ? local('The payment was not completed.', 'لم تكتمل عملية الدفع.')
       : local('Payment verification in progress.', 'جارٍ التحقق من الدفعة.')}</Body></Panel>}
     {error && <ErrorText>{error}</ErrorText>}

@@ -32,7 +32,7 @@ export default function CompetitionInviteScreen() {
     } catch { setError('Could not accept the invitation. It may have expired or the event may be full.'); }
     finally { setBusy(false); }
   }
-  return <Screen>
+  return <Screen branded>
     <View style={sharedStyles.column}><Eyebrow>Competition invitation</Eyebrow><Heading>Move together</Heading><Body>Results use display names and self-reported workouts.</Body></View>
     {(loading || profileLoading) && <ActivityIndicator color={theme.colors.action} />}
     {profileError && <ErrorText>{profileError}</ErrorText>}{error && <ErrorText>{error}</ErrorText>}

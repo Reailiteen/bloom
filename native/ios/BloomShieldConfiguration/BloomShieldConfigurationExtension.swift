@@ -82,6 +82,11 @@ final class BloomShieldConfigurationExtension: ShieldConfigurationDataSource {
 
   private func makeShieldEmblem(size: CGFloat) -> UIImage {
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+    if let logo = UIImage(named: "BloomMark", in: Bundle(for: Self.self), compatibleWith: nil) {
+      return renderer.image { _ in
+        logo.draw(in: CGRect(x: 0, y: 0, width: size, height: size))
+      }.withRenderingMode(.alwaysOriginal)
+    }
     return renderer.image { context in
       let rect = CGRect(x: 2, y: 2, width: size - 4, height: size - 4)
       let path = UIBezierPath(roundedRect: rect, cornerRadius: size * 0.28)

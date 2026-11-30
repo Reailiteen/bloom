@@ -12,6 +12,9 @@ import { moduleManifest } from '../lib/module-manifest';
 import { useBloomTheme } from '../lib/theme-context';
 import { useModuleVisibility } from '../lib/module-visibility';
 import { showNavigationItem } from '../lib/module-visibility-state';
+import { sectionHref, studyNavigationSection, studySections } from './study-workflow-config';
+import { dateKeyInTimeZone, formatDateOnly } from '../lib/date-utils';
+import { loadStudyReminders, studyWorkspaceEnabled, type StudyAssessment } from '../lib/study-workspace';
 import { bloomHomeImage } from '../assets/bloom-images';
 
 export function BloomDesktopNavigation() {
@@ -94,7 +97,7 @@ const desktopPillarTabs: Record<string, DesktopTab[]> = {
     { id: 'progress', label: 'Progress', href: { pathname: '/exercise', params: { section: 'progress' } } as Href },
     { id: 'more', label: 'More', href: { pathname: '/exercise', params: { section: 'more' } } as Href },
   ],
-  study: [
+  study: studyWorkspaceEnabled ? studySections.map(({ id, label }) => ({ id, label, href: sectionHref('study', id) })) : [
     { id: 'today', label: 'Today', href: '/study' as Href },
     { id: 'plan', label: 'Plan', href: { pathname: '/apps/study/[section]', params: { section: 'plan' } } as Href },
     { id: 'courses', label: 'Courses', href: { pathname: '/apps/study/[section]', params: { section: 'courses' } } as Href },
@@ -139,7 +142,8 @@ export function BloomDesktopSectionNavigation() {
   else if (moduleId === 'exercise') {
     if (pathname === '/library' || pathname.startsWith('/library/')) selected = 'library';
     else if (pathname === '/workouts' || pathname === '/new-plan' || pathname.startsWith('/exercise/')) selected = 'plans';
-  } else if (moduleId === 'read' && (pathname.includes('/reader/') || ['/apps/read/item', '/apps/read/add', '/apps/read/edit', '/apps/read/notes'].includes(pathname))) selected = 'library';
+  } else if (moduleId === 'study' && studyWorkspaceEnabled) selected = studyNavigationSection(selected);
+  else if (moduleId === 'read' && (pathname.includes('/reader/') || ['/apps/read/item', '/apps/read/add', '/apps/read/edit', '/apps/read/notes'].includes(pathname))) selected = 'library';
   if (!tabs.some((tab) => tab.id === selected)) selected = pathname === '/focus' ? 'focus' : 'today';
 
   return <View style={[styles.sectionBar, { borderBottomColor: theme.colors.border, backgroundColor: theme.colors.canvas }]}>
@@ -214,8 +218,8 @@ export function BloomBottomNavigation() {
 }
 
 export function BloomAppHeader() {
-  const { childProfile } = useAuth();
-  const { error: bloomError, loading, blockingRulesSyncError } = useBloom();
+  const { childProfile, profileId, assignedModules } = useAuth();
+  const { error: bloomError, loading, blockingRulesSyncError, creditSettings } = useBloom();
   const { theme } = useBloomTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -234,6 +238,20 @@ export function BloomAppHeader() {
   const familyRoute = isFamilySpaceRoute(pathname);
   const currentSpace = childProfile ? 'Child profile' : familyRoute ? 'Family Space' : 'My profile';
   const notice = blockingRulesSyncError ?? (!loading ? bloomError : null);
+  const [reminderSnapshot, setReminderSnapshot] = useState<{ profileId: string; entries: StudyAssessment[] } | null>(null);
+  const reminderTimeZone = creditSettings?.credit_timezone ?? 'UTC';
+  const canReadReminders = !childProfile || assignedModules.includes('study');
+  const reminders = canReadReminders && reminderSnapshot?.profileId === profileId ? reminderSnapshot?.entries ?? [] : [];
+  useEffect(() => {
+    if (!studyWorkspaceEnabled || !canReadReminders || !noticesOpen || !profileId) return;
+    let active = true;
+    const now = Date.now();
+    void loadStudyReminders(profileId, dateKeyInTimeZone(now, reminderTimeZone),
+      dateKeyInTimeZone(now + 7 * 86400000, reminderTimeZone)).then((entries) => {
+      if (active) setReminderSnapshot({ profileId, entries });
+    }).catch(() => { if (active) setReminderSnapshot(null); });
+    return () => { active = false; };
+  }, [canReadReminders, noticesOpen, profileId, reminderTimeZone]);
 
   function closeSpaceSelector(restoreFocus = true) {
     setOpen(false);
@@ -347,7 +365,7 @@ export function BloomAppHeader() {
           <View style={styles.sheetHeading}>
             <View style={styles.sheetTitle}>
               <Label>Notifications</Label>
-              <Body>{notice ? 'Bloom needs a quick check.' : 'You’re all caught up.'}</Body>
+              <Body>{notice ? 'Bloom needs a quick check.' : reminders.length ? 'Upcoming assessments' : 'You’re all caught up.'}</Body>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={() => setNoticesOpen(false)} style={styles.closeButton}>
               <MaterialIcons name="close" size={22} color={theme.colors.inkMuted} />
@@ -355,7 +373,12 @@ export function BloomAppHeader() {
           </View>
           {notice
             ? <SpaceOption title="Check your devices" message={notice} icon="devices" onPress={() => { setNoticesOpen(false); router.push('/devices' as Href); }} />
-            : <SpaceOption title="No new notices" message="Device and account updates will appear here." icon="notifications-none" onPress={() => setNoticesOpen(false)} />}
+            : reminders.length ? null : <SpaceOption title="No new notices" message="Device and account updates will appear here." icon="notifications-none" onPress={() => setNoticesOpen(false)} />}
+          {reminders.slice(0, 5).map((entry) => <SpaceOption key={entry.id} title={entry.title}
+            message={entry.date_end ? 'Date range · ' + formatDateOnly(entry.date_start!) + ' to ' + formatDateOnly(entry.date_end)
+              : formatDateOnly(entry.date_start!)} icon="event" onPress={() => {
+              setNoticesOpen(false); router.push(sectionHref('study', 'subjects', { itemId: entry.subject_id }));
+            }} />)}
           <SpaceOption title="Screen-time history" message="Review the balance confirmed for your profile." icon="schedule" onPress={() => { setNoticesOpen(false); router.push('/credit-history' as Href); }} />
         </View>
       </View>

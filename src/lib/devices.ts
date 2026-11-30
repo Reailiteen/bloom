@@ -1,9 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
+import BloomBlocking from '../../modules/bloom-blocking/src/BloomBlockingModule';
+import type { BlockingStatus } from '../../modules/bloom-blocking/src/BloomBlocking.types';
 import { supabase } from './supabase';
-import { defaultDeviceName, detectDevicePlatform, deviceInstallationStorageKey, loadOrCreateDeviceInstallationId } from './device-utils';
-import { isMacDesktop } from './macos-blocking';
+import { defaultDeviceName, detectDevicePlatform, deviceInstallationStorageKey, loadOrCreateDeviceInstallationId, sumKnownTargetCounts, verifiedTargetCount } from './device-utils';
+import { isMacDesktop, macosFilter } from './macos-blocking';
+import { copyOfflineQueueToDevice, removeOfflineQueue } from './offline-activity-queue';
 
 export type DevicePlatform = 'ios' | 'android' | 'macos' | 'windows' | 'web';
 export type DevicePermission = 'allowed' | 'needs_setup' | 'unavailable' | 'unknown';
@@ -22,7 +25,7 @@ export type BloomDevice = DeviceStatus & {
   display_name: string;
   first_seen_at: string;
   last_seen_at: string;
-  status_checked_at: string;
+  status_checked_at: string | null;
 };
 
 function client() {
@@ -30,8 +33,15 @@ function client() {
   return supabase;
 }
 
-export async function getInstallationId(profileId: string) {
-  return loadOrCreateDeviceInstallationId(profileId, AsyncStorage, randomUUID);
+const pendingInstallationIds = new Map<string, Promise<string>>();
+
+export function getInstallationId(profileId: string) {
+  const pending = pendingInstallationIds.get(profileId);
+  if (pending) return pending;
+  const request = loadOrCreateDeviceInstallationId(profileId, AsyncStorage, randomUUID)
+    .finally(() => pendingInstallationIds.delete(profileId));
+  pendingInstallationIds.set(profileId, request);
+  return request;
 }
 
 export async function getCurrentDeviceIdentity(profileId: string) {
@@ -40,9 +50,59 @@ export async function getCurrentDeviceIdentity(profileId: string) {
   return { deviceId, displayName: defaultDeviceName(platform, deviceId), platform };
 }
 
+export async function readCurrentDeviceStatus(): Promise<{ status: DeviceStatus; checked: boolean }> {
+  const platform = detectDevicePlatform(Platform.OS, isMacDesktop());
+  const unknown: DeviceStatus = { platform, focusSupported: null, permissionState: 'unknown', blockingState: 'unknown', selectedTargetCount: null };
+  if (isMacDesktop()) {
+    const [website, application] = await Promise.allSettled([macosFilter('status'), macosFilter('appStatus')]);
+    const checked = website.status === 'fulfilled' && application.status === 'fulfilled';
+    if (!checked) return { status: unknown, checked: false };
+    const anyOn = (website.status === 'fulfilled' && website.value.status === 'enabled')
+      || (application.status === 'fulfilled' && application.value.appEnabled === true);
+    const knownOff = (website.status === 'fulfilled' && website.value.status === 'disabled')
+      || (application.status === 'fulfilled' && application.value.appEnabled === false);
+    return { status: {
+      platform, focusSupported: true, permissionState: 'unknown',
+      blockingState: anyOn ? 'on' : knownOff ? 'off' : 'unknown',
+      selectedTargetCount: sumKnownTargetCounts(
+        website.status === 'fulfilled' ? website.value.domains?.length ?? null : null,
+        application.status === 'fulfilled' ? application.value.apps?.length ?? null : null,
+      ),
+    }, checked };
+  }
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
+    return { status: { platform, focusSupported: false, permissionState: 'unavailable', blockingState: 'unavailable', selectedTargetCount: null }, checked: true };
+  }
+  try {
+    const nativeStatus: BlockingStatus = await BloomBlocking.getStatus();
+    return { status: {
+      platform,
+      focusSupported: nativeStatus.supported,
+      permissionState: !nativeStatus.supported ? 'unavailable' : nativeStatus.authorized ? 'allowed' : 'needs_setup',
+      blockingState: !nativeStatus.supported ? 'unavailable'
+        : Platform.OS === 'android' && nativeStatus.active && nativeStatus.serviceConnected === false ? 'needs_attention'
+          : nativeStatus.active ? 'on' : 'off',
+      selectedTargetCount: verifiedTargetCount(nativeStatus.supported,
+        nativeStatus.appCount + nativeStatus.websiteCount + nativeStatus.categoryCount),
+    }, checked: true };
+  } catch {
+    return { status: unknown, checked: false };
+  }
+}
+
+export async function checkInCurrentDevice(profileId: string) {
+  const identity = await getCurrentDeviceIdentity(profileId);
+  const health = await readCurrentDeviceStatus();
+  const registered = await registerCurrentDevice(identity.deviceId, identity.displayName, health.status);
+  return { ...identity, registered, checked: health.checked };
+}
+
 export async function resetInstallationId(profileId: string) {
+  const previous = await getInstallationId(profileId);
   const generated = randomUUID();
+  await copyOfflineQueueToDevice(AsyncStorage, profileId, previous, generated);
   await AsyncStorage.setItem(deviceInstallationStorageKey(profileId), generated);
+  await removeOfflineQueue(AsyncStorage, { profileId, deviceId: previous });
   return generated;
 }
 
@@ -75,7 +135,7 @@ export async function loadDevices(): Promise<BloomDevice[]> {
       || typeof row.permission_state !== 'string' || !permissions.includes(row.permission_state as DevicePermission)
       || typeof row.blocking_state !== 'string' || !blocking.includes(row.blocking_state as DeviceBlocking)
       || typeof row.first_seen_at !== 'string' || typeof row.last_seen_at !== 'string'
-      || typeof row.status_checked_at !== 'string') throw new Error('Invalid device record.');
+      || (row.status_checked_at !== null && typeof row.status_checked_at !== 'string')) throw new Error('Invalid device record.');
     if (row.focus_supported !== null && typeof row.focus_supported !== 'boolean') throw new Error('Invalid device status.');
     if (row.selected_target_count !== null && typeof row.selected_target_count !== 'number') throw new Error('Invalid device status.');
     return {

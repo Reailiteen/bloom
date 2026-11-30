@@ -8,22 +8,22 @@ import { useFocusEffect } from 'expo-router';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Field, Label, LocalizedText as Text, Panel, ProgressBar, sharedStyles, useIsDesktopColumns } from './bloom-ui';
 import {
-  changeStudyOccurrence, createGrowthChild, createGrowthItem, deleteGrowthRecord, finishTaskFocus, formatElapsed,
-  saveGrowthRecord, saveStudyPlan, saveStudyVerification, startTaskFocus, submitStudyReview, updateGrowthItem, updateGrowthReadingDetails, updateGrowthRecord, updateStudyVerification,
+  changeStudyOccurrence, createGrowthChild, createReadingItem, deleteGrowthRecord, finishTaskFocus, formatElapsed,
+  isGrowthRevisionConflict,
+  saveGrowthRecord, saveStudyPlan, saveStudyVerification, startTaskFocus, submitStudyReview, updateGrowthItem, updateGrowthRecord, updateStudyVerification,
   type GrowthDocument, type GrowthItem, type GrowthModuleId, type GrowthRecord, type GrowthRecordAttachment, type StudyPlanChange, type StudyPlanSlot,
-  type TaskFocusSession, type GrowthSession,
+  type TaskFocusSession,
 } from '../lib/growth-modules';
 import { approveTaskBreakdown, clearStudyTutorConversation, loadGrowthAiPreferences, loadStudyTutorMessages, requestReadingReflection, requestStudyTutor, requestTaskBreakdown, saveGrowthAiPreferences, type GrowthAiPreferences, type StudyTutorMessage, type TaskBreakdownDraft } from '../lib/growth-ai';
 import { useAuth } from '../lib/auth';
 import { suggestStudyPracticeDifficulty, type StudyPracticeDifficulty } from '../lib/study-practice';
 import { useBloomTheme } from '../lib/theme-context';
-import { dateKeyInTimeZone } from '../lib/date-utils';
 
 const studyDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export function StudyPlanPanel({ items, slots, changes, sessions, timeZone, today, todayDayOfWeek, readOnly, onSaved }: {
-  items: GrowthItem[]; slots: StudyPlanSlot[]; changes: StudyPlanChange[]; sessions: GrowthSession[]; timeZone: string;
-  today: string; todayDayOfWeek: number; readOnly: boolean; onSaved: () => void;
+export function StudyPlanPanel({ items, slots, changes, completedWeekMinutes, planRevision, today, todayDayOfWeek, readOnly, onSaved }: {
+  items: GrowthItem[]; slots: StudyPlanSlot[]; changes: StudyPlanChange[]; completedWeekMinutes: number;
+  planRevision: number; today: string; todayDayOfWeek: number; readOnly: boolean; onSaved: () => void;
 }) {
   const { theme } = useBloomTheme();
   const { profileId } = useAuth();
@@ -36,11 +36,7 @@ export function StudyPlanPanel({ items, slots, changes, sessions, timeZone, toda
   const [notice, setNotice] = useState<string | null>(null);
   const active = items.filter((item) => item.state === 'active' && ['subject', 'course'].includes(item.item_type));
   const initialPlanDraft = useRef({ values: initialPlanValues(items, slots), itemIds: active.map((item) => item.id) });
-  const weekStart = startOfWeekKey(today);
-  const completedMinutes = Math.floor(sessions.filter((session) => session.status === 'completed' && session.completed_at
-    && dateKeyInTimeZone(Date.parse(session.completed_at), timeZone) >= weekStart
-    && dateKeyInTimeZone(Date.parse(session.completed_at), timeZone) <= today)
-    .reduce((sum, session) => sum + (session.duration_seconds ?? 0), 0) / 60);
+  const completedMinutes = completedWeekMinutes;
   const plannedMinutes = active.reduce((sum, item) => sum + (values[item.id] ?? Array(7).fill('0'))
     .reduce((itemSum, minutes) => itemSum + (Number.isInteger(Number(minutes)) ? Number(minutes) : 0), 0), 0);
   const dayTotals = studyDays.map((_, day) => active.reduce((sum, item) => {
@@ -61,15 +57,20 @@ export function StudyPlanPanel({ items, slots, changes, sessions, timeZone, toda
           if (saved && typeof saved === 'object' && 'version' in saved && saved.version === 1
             && 'selectedDay' in saved && typeof saved.selectedDay === 'number' && Number.isInteger(saved.selectedDay) && saved.selectedDay >= 0 && saved.selectedDay <= 6
             && 'values' in saved && saved.values && typeof saved.values === 'object') {
-            const next = { ...initialPlanDraft.current.values };
-            for (const itemId of initialPlanDraft.current.itemIds) {
-              const candidate = (saved.values as Record<string, unknown>)[itemId];
-              if (Array.isArray(candidate) && candidate.length === 7 && candidate.every((value) => typeof value === 'string' && value.length <= 4)) {
-                next[itemId] = candidate;
+            if ('baseRevision' in saved && saved.baseRevision === planRevision) {
+              const next = { ...initialPlanDraft.current.values };
+              for (const itemId of initialPlanDraft.current.itemIds) {
+                const candidate = (saved.values as Record<string, unknown>)[itemId];
+                if (Array.isArray(candidate) && candidate.length === 7 && candidate.every((value) => typeof value === 'string' && value.length <= 4)) {
+                  next[itemId] = candidate;
+                }
               }
+              setValues(next);
+              setSelectedDay(saved.selectedDay);
+            } else {
+              void AsyncStorage.removeItem(planDraftKey).catch(() => undefined);
+              setNotice('Your saved Study schedule changed on another device. The latest schedule is loaded; review it before saving again.');
             }
-            setValues(next);
-            setSelectedDay(saved.selectedDay);
           }
         } catch { /* Ignore an unreadable local plan draft and start from the saved plan. */ }
       }
@@ -78,12 +79,12 @@ export function StudyPlanPanel({ items, slots, changes, sessions, timeZone, toda
       if (active) setLoadedPlanDraftKey(planDraftKey);
     });
     return () => { active = false; };
-  }, [planDraftKey]);
+  }, [planDraftKey, planRevision]);
 
   useEffect(() => {
     if (!planDraftKey || loadedPlanDraftKey !== planDraftKey) return;
-    void AsyncStorage.setItem(planDraftKey, JSON.stringify({ version: 1, selectedDay, values })).catch(() => undefined);
-  }, [loadedPlanDraftKey, planDraftKey, selectedDay, values]);
+    void AsyncStorage.setItem(planDraftKey, JSON.stringify({ version: 1, selectedDay, values, baseRevision: planRevision })).catch(() => undefined);
+  }, [loadedPlanDraftKey, planDraftKey, planRevision, selectedDay, values]);
 
   async function save() {
     setBusy(true); setError(null); setNotice(null);
@@ -95,11 +96,16 @@ export function StudyPlanPanel({ items, slots, changes, sessions, timeZone, toda
         }
         return parsed.flatMap((minutes, dayOfWeek) => minutes > 0 ? [{ itemId: item.id, dayOfWeek, targetMinutes: minutes }] : []);
       });
-      await saveStudyPlan(entries);
+      await saveStudyPlan(entries, planRevision);
       if (planDraftKey) await AsyncStorage.removeItem(planDraftKey).catch(() => undefined);
       setNotice('Weekly plan saved.');
       onSaved();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save the weekly plan.'); }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) {
+        setError('Your Study schedule changed on another device. Loading the latest version now.');
+        onSaved();
+      } else setError(cause instanceof Error ? cause.message : 'Could not save the weekly plan.');
+    }
     finally { setBusy(false); }
   }
 
@@ -483,7 +489,7 @@ export function StudyTutorPanel({ profileId, items, initialItemId, readOnly }: {
     <UsageButton feature="study_tutor" replay={retryTutor} label="Ask the Study tutor" onPress={() => askTutor()} busy={busy} disabled={busy || readOnly || !canAsk || !prompt.trim()} />
     {loading && <Body>Loading private tutor history…</Body>}
     {messages.map((message) => <View key={message.id} style={styles.record}>
-      <Label>{message.role === 'assistant' ? 'Bloom tutor · General explanation' : 'You'}{itemNames.has(message.item_id) ? ` · ${itemNames.get(message.item_id)}` : ''}</Label>
+      <Label>{message.role === 'assistant' ? 'Bloom tutor · General explanation' : 'You'}{message.item_id && itemNames.has(message.item_id) ? ` · ${itemNames.get(message.item_id)}` : ''}</Label>
       <Body>{message.content}</Body>
       {message.role === 'assistant' && message.uncertainty && <Body>Uncertainty: {message.uncertainty}</Body>}
     </View>)}
@@ -931,10 +937,10 @@ export function ReadingDiscoveryPanel({ profileId, items, records, readOnly, onS
   async function add(entry: typeof readingCatalog[number]) {
     setBusy(true); setError(null); setNotice(null);
     try {
-      const itemId = await createGrowthItem({ moduleId: 'read', title: entry.title,
+      await createReadingItem({ title: entry.title,
         notes: `Author: ${entry.author} · Source: Bloom starter catalog metadata · Availability: metadata only; choose an authorized edition.`,
-        requestId: randomUUID() });
-      await updateGrowthReadingDetails(itemId, { author: entry.author, genre: entry.tags[0] ?? '', pageCount: null, currentPage: null, status: 'want_to_read' });
+        author: entry.author, genre: entry.tags[0] ?? '', pageCount: null, currentPage: null,
+        status: 'want_to_read', readingKind: 'book', requestId: randomUUID() });
       setNotice(`${entry.title} added to your reading list.`); onSaved();
     } catch { setError('Could not add this title to your reading list.'); }
     finally { setBusy(false); }
@@ -1239,7 +1245,6 @@ function initialPlanValues(items: GrowthItem[], slots: StudyPlanSlot[]) {
 }
 
 function shiftDateKey(value: string, count: number) { const date = new Date(`${value}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10); }
-function startOfWeekKey(value: string) { const date = new Date(`${value}T12:00:00Z`); date.setUTCDate(date.getUTCDate() - date.getUTCDay()); return date.toISOString().slice(0, 10); }
 function addDays(value: string, count: number) { return shiftDateKey(value, count); }
 function formatPlanDate(value: string) { return new Date(`${value}T12:00:00Z`).toLocaleDateString(getAppLocale(), { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); }
 function formatMinutes(value: number) { const hours = Math.floor(value / 60); const minutes = value % 60; return hours ? `${hours}h${minutes ? ` ${minutes}m` : ''}` : `${value} min`; }

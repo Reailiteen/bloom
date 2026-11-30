@@ -264,7 +264,9 @@ import Foundation
     let iconView = NSImageView(frame: NSRect(x: (width - 64) / 2, y: height - 126, width: 64, height: 64))
     iconView.imageScaling = .scaleProportionallyUpOrDown
     iconView.contentTintColor = accentColor
-    iconView.image = resolvedIcon
+    let mark = Bundle.main.url(forResource: "BloomMark", withExtension: "png")
+      .flatMap { NSImage(contentsOf: $0) }
+    iconView.image = mark ?? resolvedIcon
     card.addSubview(iconView)
 
     let titleLabel = NSTextField(wrappingLabelWithString: titleText)

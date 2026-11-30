@@ -111,9 +111,10 @@ task_sql = f"""
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '{user_id}', true);
-select public.bloom_update_growth_item(
+select public.bloom_patch_growth_item(
   (select id from public.bloom_growth_items where profile_id = '{user_id}' and module_id = 'tasks' limit 1),
-  'Race Task Cap', '', null, 'completed', 100
+  (select revision from public.bloom_growth_items where profile_id = '{user_id}' and module_id = 'tasks' limit 1),
+  '{{"state":"completed","progress_percent":100}}'::jsonb
 );
 commit;
 """

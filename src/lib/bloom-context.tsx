@@ -33,11 +33,12 @@ type BloomState = {
   blockingRulesSyncedAt: number | null;
   blockingRulesSyncStatus: string | null;
   dataConfirmedAt: number | null;
+  walletError: string | null;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
   setCreditsEnabled: (enabled: boolean) => Promise<void>;
-  saveCreditRules: (settings: Omit<CreditSettings, 'credits_enabled'>) => Promise<void>;
+  saveCreditRules: (settings: Omit<CreditSettings, 'credits_enabled' | 'revision'>) => Promise<void>;
 };
 const BloomContext = createContext<BloomState | null>(null);
 const bloomCoordinator = createProfileQueryCoordinator();
@@ -56,6 +57,7 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastConfirmedAt, setLastConfirmedAt] = useState<{ userId: string; at: number } | null>(null);
+  const [walletError, setWalletError] = useState<string | null>(null);
   const refreshVersion = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -73,6 +75,10 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
         setCreditsEnabled(values.wallet.creditsEnabled);
         setCreditSettings(values.wallet.creditSettings);
         setCreditBalance(values.wallet.creditBalance);
+        setLastConfirmedAt({ userId, at: Date.now() });
+        setWalletError(null);
+      } else if (errors.wallet) {
+        setWalletError('Your shared balance could not refresh. The displayed amount may be out of date.');
       }
       if (values.workouts) {
         setPlans(values.workouts.plans);
@@ -80,14 +86,14 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
         setActiveWorkout(values.workouts.activeWorkout);
       }
       if (values.analytics) setWorkoutAnalytics(values.analytics);
-      if (values.wallet || values.workouts) {
-        setLastConfirmedAt({ userId, at: Date.now() });
-      }
       if (errors.wallet && errors.workouts) {
         setError('Could not load your Bloom data. Check your connection and try again.');
       }
     } catch {
-      if (version === refreshVersion.current) setError('Could not load your Bloom data. Check your connection and try again.');
+      if (version === refreshVersion.current) {
+        setWalletError('Your shared balance could not refresh. The displayed amount may be out of date.');
+        setError('Could not load your Bloom data. Check your connection and try again.');
+      }
     } finally {
       if (version === refreshVersion.current) setLoading(false);
     }
@@ -140,10 +146,15 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
         const result = await syncBlockingRules(userId, platform);
         if (!mounted || currentVersion !== version || !result) return;
         setBlockingRules({ userId, rules: result.rules });
-        setBlockingRulesSync({ userId, error: null, syncedAt: Date.now(), status: result.nativeStatus });
+        setBlockingRulesSync((current) => ({
+          userId,
+          error: result.confirmed ? null : `Rules are saved, but ${result.nativeStatus ?? 'this device'} has not confirmed full enforcement.`,
+          syncedAt: result.confirmed ? Date.now() : current.userId === userId ? current.syncedAt : null,
+          status: result.nativeStatus,
+        }));
       } catch {
         if (mounted && currentVersion === version) {
-          setBlockingRulesSync((current) => ({ userId, error: 'Could not confirm parent-set blocking rules. Check protection and try again.', syncedAt: current.userId === userId ? current.syncedAt : null, status: current.userId === userId ? current.status : null }));
+          setBlockingRulesSync((current) => ({ userId, error: 'Could not confirm synced blocking rules. Check protection and try again.', syncedAt: current.userId === userId ? current.syncedAt : null, status: current.userId === userId ? current.status : null }));
         }
       } finally {
         inFlight = false;
@@ -171,11 +182,12 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
     setCreditSettings((current) => current ? { ...current, credits_enabled: enabled } : current);
   }
 
-  async function saveCreditRules(settings: Omit<CreditSettings, 'credits_enabled'>) {
-    await updateCreditRules(userId, settings);
+  async function saveCreditRules(settings: Omit<CreditSettings, 'credits_enabled' | 'revision'>) {
+    if (!creditSettings) throw new Error('Earning rules are not loaded yet. Refresh and try again.');
+    const revision = await updateCreditRules(userId, settings, creditSettings.revision);
     bloomCoordinator.invalidate(userId, ['wallet']);
     refreshVersion.current += 1;
-    setCreditSettings((current) => current ? { ...current, ...settings } : current);
+    setCreditSettings((current) => current ? { ...current, ...settings, revision } : current);
   }
 
   return <BloomContext.Provider value={{ plans, completedSessions, activeWorkout, creditsEnabled, creditSettings, creditBalance, workoutAnalytics,
@@ -184,6 +196,7 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
     blockingRulesSyncedAt: blockingRulesSync.userId === userId ? blockingRulesSync.syncedAt : null,
     blockingRulesSyncStatus: blockingRulesSync.userId === userId ? blockingRulesSync.status : null,
     dataConfirmedAt: lastConfirmedAt?.userId === userId ? lastConfirmedAt.at : null,
+    walletError,
     loading, error, refresh, setCreditsEnabled: changeCredits, saveCreditRules }}>{children}</BloomContext.Provider>;
 }
 

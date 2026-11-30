@@ -7,12 +7,14 @@ import {
   type BillingWebhook,
 } from '../_shared/billing-webhooks.ts';
 import { getActiveMobileProvider, getActiveWebProvider, getWebProvider } from '../_shared/payments/registry.ts';
+import { reconcileWebhookSubscription } from '../_shared/payments/webhook-reconciliation.ts';
 import type { NormalizedSubscription } from '../_shared/payments/types.ts';
 import { reportEdgeException } from '../_shared/sentry.ts';
 
 const customerActions = new Set([
   'checkout',
   'checkout_status',
+  'sync_subscription_return',
   'portal',
   'cancel',
   'resume',
@@ -108,12 +110,10 @@ Deno.serve(async request => {
         return reply({ error: 'Unauthorized' }, 401);
       }
       await queueBillingWebhook(adapter.id, verified.eventId, verified.eventType, verified.reference);
-      if (verified.subscription) {
-        await applyNormalizedSubscription(verified.subscription, verified.eventId, verified.eventType);
-      } else if (verified.subscriptionId) {
-        const fresh = await adapter.fetchSubscription(verified.subscriptionId);
-        await applyNormalizedSubscription(fresh, verified.eventId, verified.eventType);
-      }
+      // Webhooks may arrive out of order. Apply the provider's current snapshot,
+      // not the possibly stale subscription body embedded in this event.
+      const current = await reconcileWebhookSubscription(verified, (id) => adapter.fetchSubscription(id));
+      if (current) await applyNormalizedSubscription(current, verified.eventId, verified.eventType);
       return reply({ received: true });
     }
 
@@ -145,6 +145,17 @@ Deno.serve(async request => {
     }
 
     const adapter = getActiveWebProvider();
+
+    if (action === 'sync_subscription_return') {
+      const subscriptionId = str(input.subscription_id).trim();
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(subscriptionId)) return reply({ error: 'Subscription unavailable' }, 400);
+      const returnProvider = input.provider === 'dodo' || input.provider === 'tap' ? str(input.provider) : adapter.id;
+      const returnAdapter = getWebProvider(returnProvider);
+      const fresh = await returnAdapter.fetchSubscription(subscriptionId);
+      if (fresh.provider !== returnAdapter.id || fresh.profileId !== profile) return reply({ error: 'Subscription unavailable' }, 404);
+      await applyNormalizedSubscription(fresh);
+      return reply({ synced: true });
+    }
 
     if (action === 'checkout') {
       const productId = str(input.product_id);

@@ -44,6 +44,7 @@
       "files": {
         "MacOS/libBloomFilterHost.dylib": "macos/build/libBloomFilterHost.dylib",
         "MacOS/BloomAppMonitor": "macos/build/BloomAppMonitor",
+        "Resources/BloomMark.png": "../assets/images/bloom-v3-assets/bloom-logo-trimmed.png",
         "MacOS/BloomPolicyBroker": "macos/build/BloomPolicyBroker",
         "MacOS/BloomBrowserBridge": "macos/build/BloomBrowserBridge",
         "Library/LaunchAgents/com.focusflow.focusFlowFlutter.monitor.plist": "macos/build/com.focusflow.focusFlowFlutter.monitor.plist",

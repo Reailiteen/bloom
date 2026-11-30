@@ -251,7 +251,7 @@ export default function HomePage() {
             <h2>One Bloom.<br />Across your devices.</h2>
             <p>Your activity and shared account balance stay in sync across supported devices. App selections and permissions stay device-specific where a platform requires it.</p>
           </div>
-          <figure className="home-device-art">
+          <figure className="home-device-art" data-bloom-reveal data-device-sync>
             <Image
               src="/images/bloom-v3/cross-device.svg"
               alt="Bloom shown on a laptop, tablet, and phone."

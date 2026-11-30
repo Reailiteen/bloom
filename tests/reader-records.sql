@@ -21,6 +21,8 @@ declare
   v_doc_id uuid;
   v_pos_id_1 uuid;
   v_pos_id_2 uuid;
+  v_pos_t1 timestamptz;
+  v_pos_t2 timestamptz;
   v_i integer;
 begin
   v_item := public.bloom_create_growth_item('read', 'reading', 'Archive Shelf', '', null, null,
@@ -66,8 +68,11 @@ begin
   end if;
 
   -- Canonical position: repeated saves from two devices update one single canonical row.
-  v_pos_id_1 := public.bloom_upsert_reader_position(v_first_doc, 'Reading position · Book #1', '{"page":10,"percent":25}');
-  v_pos_id_2 := public.bloom_upsert_reader_position(v_first_doc, 'Reading position · Book #1', '{"page":22,"percent":55}');
+  v_pos_t1 := clock_timestamp();
+  v_pos_id_1 := public.bloom_upsert_reader_position_v2(v_first_doc, 'Reading position · Book #1', '{"page":10,"percent":25}', v_pos_t1);
+  v_pos_t2 := v_pos_t1 + interval '1 second';
+  v_pos_id_2 := public.bloom_upsert_reader_position_v2(v_first_doc, 'Reading position · Book #1', '{"page":22,"percent":55}', v_pos_t2);
+  perform public.bloom_upsert_reader_position_v2(v_first_doc, 'Reading position · Book #1', '{"page":10,"percent":25}', v_pos_t1);
   if v_pos_id_1 is distinct from v_pos_id_2 then
     raise exception 'Canonical reader position created multiple rows (% vs %)', v_pos_id_1, v_pos_id_2;
   end if;
@@ -77,6 +82,9 @@ begin
         and metadata->>'document_id' = v_first_doc::text) <> 1 then
     raise exception 'Expected exactly one canonical reader_position row';
   end if;
+  if (select body from public.bloom_growth_records where id = v_pos_id_2) <> '{"page":22,"percent":55}' then
+    raise exception 'A delayed reader-position save overwrote a newer location';
+  end if;
 
   -- Deleted document is rejected.
   v_deleted_doc := (public.bloom_create_growth_document(
@@ -85,7 +93,7 @@ begin
   ))->>'id';
   perform public.bloom_delete_growth_document(v_deleted_doc);
   begin
-    perform public.bloom_upsert_reader_position(v_deleted_doc, 'Reading position · Deleted', '{"page":1,"percent":5}');
+    perform public.bloom_upsert_reader_position_v2(v_deleted_doc, 'Reading position · Deleted', '{"page":1,"percent":5}', clock_timestamp());
     raise exception using errcode = 'P0002', message = 'Deleted document accepted a reader position';
   exception when insufficient_privilege then null; end;
 
@@ -102,7 +110,7 @@ begin
     raise exception 'Foreign profile read private reading document';
   end if;
   begin
-    perform public.bloom_upsert_reader_position(v_foreign, 'Foreign', '{"page":1,"percent":5}');
+    perform public.bloom_upsert_reader_position_v2(v_foreign, 'Foreign', '{"page":1,"percent":5}', clock_timestamp());
     raise exception using errcode = 'P0002', message = 'Foreign profile saved position for another account document';
   exception when insufficient_privilege then null; end;
 end $$;

@@ -35,28 +35,30 @@ const BillingContext = createContext<{
   error: boolean;
   stale: boolean;
   loading: boolean;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<BillingSummary | null>;
 }>({
   summary: null,
   error: false,
   stale: false,
   loading: true,
-  refresh: async () => undefined,
+  refresh: async () => null,
 });
 
 export function BillingProvider({ children }: PropsWithChildren) {
   const { profileId } = useAuth();
   const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const [summaryProfileId, setSummaryProfileId] = useState<string | null>(null);
   const request = useRef(0);
   const [error, setError] = useState(false);
   const [stale, setStale] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<BillingSummary | null> => {
     const version = ++request.current;
     try {
       const value = await billingSummary();
-      if (version !== request.current) return;
+      if (version !== request.current) return null;
+      setSummaryProfileId(profileId);
       setSummary(value);
       setError(false);
       setStale(false);
@@ -65,8 +67,9 @@ export function BillingProvider({ children }: PropsWithChildren) {
         const record: CachedBillingRecord = { cachedAt: Date.now(), summary: value };
         await AsyncStorage.setItem(billingCacheKey(profileId), JSON.stringify(record)).catch(() => undefined);
       }
+      return value;
     } catch {
-      if (version !== request.current) return;
+      if (version !== request.current) return null;
       let usedCache = false;
       if (profileId) {
         try {
@@ -74,6 +77,7 @@ export function BillingProvider({ children }: PropsWithChildren) {
           if (raw) {
             const parsed = JSON.parse(raw) as CachedBillingRecord;
             if (isCachedBillingUsable(parsed)) {
+              setSummaryProfileId(profileId);
               setSummary(parsed.summary);
               setStale(true);
               usedCache = true;
@@ -85,9 +89,12 @@ export function BillingProvider({ children }: PropsWithChildren) {
       }
       if (!usedCache) {
         setStale(false);
+        setSummaryProfileId(profileId);
+        setSummary(null);
       }
       setError(true);
       setLoading(false);
+      return null;
     }
   }, [profileId]);
 
@@ -100,7 +107,7 @@ export function BillingProvider({ children }: PropsWithChildren) {
   }, [refresh]);
 
   return (
-    <BillingContext.Provider value={{ summary, error, stale, loading, refresh }}>
+    <BillingContext.Provider value={{ summary: summaryProfileId === profileId ? summary : null, error, stale, loading, refresh }}>
       {children}
     </BillingContext.Provider>
   );

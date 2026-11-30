@@ -25,12 +25,14 @@ export type PlanExercise = {
 export type WorkoutPlan = {
   id: string;
   title: string;
+  revision: number;
   created_at: string;
   scheduled_days: number[];
   bloom_plan_exercises: PlanExercise[];
 };
 export type DraftExercise = { exercise_id: string; sets: number; target: number; weight_kg?: number; distance_km?: number };
 export type CreditSettings = {
+  revision: number;
   credits_enabled: boolean;
   credit_mode: 'easy' | 'hard' | 'super_hard';
   credit_timezone: string;
@@ -245,7 +247,7 @@ export async function ensureBloomSettingsInitialized(userId: string): Promise<vo
 export async function loadWalletSection(userId: string) {
   const db = client();
   const [settings, balance] = await Promise.all([
-    db.from('bloom_settings').select('credits_enabled,credit_mode,credit_timezone,earning_strategy,reps_per_award,rep_award_minutes,exercise_minutes_per_award,time_award_minutes,super_daily_cap_minutes,weekly_workout_target,weekly_credit_target_minutes,weekly_earning_cap_minutes').eq('user_id', userId).single(),
+    db.from('bloom_settings').select('revision,credits_enabled,credit_mode,credit_timezone,earning_strategy,reps_per_award,rep_award_minutes,exercise_minutes_per_award,time_award_minutes,super_daily_cap_minutes,weekly_workout_target,weekly_credit_target_minutes,weekly_earning_cap_minutes').eq('user_id', userId).single(),
     db.rpc('bloom_credit_balance'),
   ]);
   if (settings.error) throw settings.error;
@@ -262,7 +264,7 @@ export async function loadWorkoutsSection(userId: string) {
   const db = client();
   const [plans, sessions, activeWorkout] = await Promise.all([
     db.from('bloom_workout_plans')
-      .select('id,title,created_at,scheduled_days,bloom_plan_exercises(position,sets,target_reps,target_seconds,target_weight_kg,target_distance_km,exercise:exercises(id,name,measurement_type,description,instructions,media_link))')
+      .select('id,title,revision,created_at,scheduled_days,bloom_plan_exercises(position,sets,target_reps,target_seconds,target_weight_kg,target_distance_km,exercise:exercises(id,name,measurement_type,description,instructions,media_link))')
       .eq('user_id', userId).order('created_at', { ascending: false }),
     db.from('bloom_workout_sessions').select('id', { count: 'exact', head: true })
       .eq('user_id', userId).not('completed_at', 'is', null),
@@ -329,7 +331,7 @@ export async function loadWorkout(id: string): Promise<WorkoutSession> {
 
 export async function loadWorkoutPlan(id: string): Promise<WorkoutPlan> {
   const { data, error } = await client().from('bloom_workout_plans')
-    .select('id,title,created_at,scheduled_days,bloom_plan_exercises(position,sets,target_reps,target_seconds,target_weight_kg,target_distance_km,exercise:exercises(id,name,measurement_type,description,instructions,media_link))')
+    .select('id,title,revision,created_at,scheduled_days,bloom_plan_exercises(position,sets,target_reps,target_seconds,target_weight_kg,target_distance_km,exercise:exercises(id,name,measurement_type,description,instructions,media_link))')
     .eq('id', id).single();
   if (error) throw error;
   return data as unknown as WorkoutPlan;
@@ -394,32 +396,35 @@ export async function findUsageSession(userId: string, requestId: string) {
   return data as { id: string; settled_at: string | null } | null;
 }
 
-export async function createPlan(title: string, exercises: DraftExercise[], scheduledDays: number[] = []) {
-  const { error } = await client().rpc('bloom_create_workout_plan_scheduled', {
+export async function createPlan(title: string, exercises: DraftExercise[], scheduledDays: number[], requestId: string) {
+  const { error } = await client().rpc('bloom_create_workout_plan_v2', {
+    p_request_id: requestId, p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
+  });
+  if (error) throw error;
+}
+
+export async function createPlanForUser(userId: string, title: string, exercises: DraftExercise[], scheduledDays: number[], requestId: string) {
+  const { error } = await client().rpc('bloom_create_plan_for_user_v2', {
+    p_user_id: userId, p_request_id: requestId, p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
+  });
+  if (error) throw error;
+}
+
+export async function updatePlan(planId: string, expectedRevision: number, title: string, exercises: DraftExercise[], scheduledDays: number[] = []) {
+  const { data, error } = await client().rpc('bloom_update_workout_plan_v2', {
+    p_plan_id: planId, p_expected_revision: expectedRevision, p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
+  });
+  if (error) throw error;
+  return Number(data ?? expectedRevision + 1);
+}
+
+export async function updatePlanForUser(userId: string, planId: string, expectedRevision: number, title: string, exercises: DraftExercise[], scheduledDays: number[] = []) {
+  const { data, error } = await client().rpc('bloom_update_plan_for_user_v2', {
+    p_user_id: userId, p_plan_id: planId, p_expected_revision: expectedRevision,
     p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
   });
   if (error) throw error;
-}
-
-export async function createPlanForUser(userId: string, title: string, exercises: DraftExercise[], scheduledDays: number[] = []) {
-  const { error } = await client().rpc('bloom_create_plan_for_user_scheduled', {
-    p_user_id: userId, p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
-  });
-  if (error) throw error;
-}
-
-export async function updatePlan(planId: string, title: string, exercises: DraftExercise[], scheduledDays: number[] = []) {
-  const { error } = await client().rpc('bloom_update_workout_plan_scheduled', {
-    p_plan_id: planId, p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
-  });
-  if (error) throw error;
-}
-
-export async function updatePlanForUser(userId: string, planId: string, title: string, exercises: DraftExercise[], scheduledDays: number[] = []) {
-  const { error } = await client().rpc('bloom_update_plan_for_user_scheduled', {
-    p_user_id: userId, p_plan_id: planId, p_title: title.trim(), p_exercises: exercises, p_scheduled_days: scheduledDays,
-  });
-  if (error) throw error;
+  return Number(data ?? expectedRevision + 1);
 }
 
 export async function deletePlan(id: string) {
@@ -435,11 +440,13 @@ export async function updateCredits(userId: string, enabled: boolean) {
   if (error) throw error;
 }
 
-export async function updateCreditRules(userId: string, settings: Omit<CreditSettings, 'credits_enabled'>) {
-  const { error } = await client().from('bloom_settings')
-    .update({ ...settings, updated_at: new Date().toISOString() })
-    .eq('user_id', userId).select('user_id').single();
+export async function updateCreditRules(userId: string, settings: Omit<CreditSettings, 'credits_enabled' | 'revision'>, expectedRevision: number) {
+  const { data, error } = await client().from('bloom_settings')
+    .update(settings)
+    .eq('user_id', userId).eq('revision', expectedRevision).select('revision').maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error('Earning rules changed on another device. Refresh them and try again.');
+  return Number(data.revision);
 }
 
 export async function saveWeeklyEarningCap(profileId: string, weeklyCapMinutes: number | null) {

@@ -2,6 +2,7 @@ import type { ComponentProps, PropsWithChildren } from 'react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'expo-router';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text as NativeText, TextInput as NativeTextInput, View, useWindowDimensions, type TextInputProps, type TextProps } from 'react-native';
+import { Image } from 'expo-image';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radii, spacing, typeScale, type ModuleKey } from '../theme';
@@ -22,14 +23,13 @@ export const BloomFloatingDockContext = createContext<BloomFloatingDockState>({ 
 
 export function BloomMark({ size = 32, monochrome = false }: { size?: number; monochrome?: boolean }) {
   const { theme } = useBloomTheme();
-  const petalSize = size * 0.43;
-  const gap = size * 0.055;
-  const petals = monochrome
-    ? [theme.colors.ink, theme.colors.ink, theme.colors.ink, theme.colors.ink]
-    : ['#9460F5', '#9460F5', '#9460F5', '#9460F5'];
-  return <View accessibilityRole="image" accessibilityLabel="Bloom" style={{ width: size, height: size, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', gap }}>
-    {petals.map((color, index) => <View key={index} style={{ width: petalSize, height: petalSize, borderRadius: size * 0.17, backgroundColor: color }} />)}
-  </View>;
+  return <Image
+    accessible
+    accessibilityLabel="Bloom"
+    source={require('../../assets/images/bloom-v3-assets/bloom-logo-trimmed.png')}
+    contentFit="contain"
+    style={{ width: size, height: size, tintColor: monochrome ? theme.colors.ink : undefined }}
+  />;
 }
 
 export function BloomWordmark({ size = 32 }: { size?: number }) {
@@ -40,15 +40,21 @@ export function BloomWordmark({ size = 32 }: { size?: number }) {
   </View>;
 }
 
-export function Screen({ children, safeAreaTop = true }: PropsWithChildren<{ safeAreaTop?: boolean }>) {
+export const BloomImmersiveBrandContext = createContext(false);
+
+export function Screen({ children, safeAreaTop = true, branded = false }: PropsWithChildren<{ safeAreaTop?: boolean; branded?: boolean }>) {
   const { theme } = useBloomTheme();
   const desktop = useIsDesktopLayout();
   const floatingDock = useContext(BloomFloatingDockContext);
+  const immersiveBrand = useContext(BloomImmersiveBrandContext);
   const insets = useSafeAreaInsets();
   const bottomPadding = floatingDock.visible ? Math.max(floatingDock.height + 24, 112 + insets.bottom) : undefined;
   return <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.canvas }]} edges={safeAreaTop ? ['top'] : []}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.outer, desktop && styles.desktopOuter, floatingDock.visible && { paddingBottom: bottomPadding }]}>
-      <View style={[styles.content, desktop && styles.desktopContent]}>{children}</View>
+      <View style={[styles.content, desktop && styles.desktopContent]}>
+        {(branded || immersiveBrand) && <BloomWordmark size={22} />}
+        {children}
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }

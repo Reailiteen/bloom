@@ -3,7 +3,7 @@ import { Platform, View } from 'react-native';
 import { BloomWordmark, Body, Button, DesktopContent, Eyebrow, Heading, Label, Panel, Screen, sharedStyles } from '../components/bloom-ui';
 
 export default function LegalScreen() {
-  return <Screen>
+  return <Screen branded>
     <DesktopContent maxWidth={780}>
       <View style={sharedStyles.column}>
         <BloomWordmark size={28} />

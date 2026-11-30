@@ -3,19 +3,19 @@ import { UsageButton } from './usage-action';
 import { randomUUID } from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
-import { File as ExpoFile } from 'expo-file-system';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, StyleSheet, Switch, View } from 'react-native';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Body, Button, ErrorText, Eyebrow, Field, Label, Panel, sharedStyles } from './bloom-ui';
 import { useAuth } from '../lib/auth';
 import {
-  confirmGrowthDocument, createGrowthDocument, deleteGrowthDocument, finalizeDeleteGrowthDocument,
+  confirmGrowthDocument, createGrowthDocumentUrl, deleteGrowthDocument, finalizeDeleteGrowthDocument,
   loadIncompleteGrowthDocuments, removeGrowthDocumentObject, storageObjectExists, type GrowthDocument,
-  type GrowthItem, type GrowthRecord, uploadGrowthDocumentContent,
+  type GrowthItem, type GrowthRecord,
 } from '../lib/growth-modules';
-import { checkFileByteSizeBeforeBuffer, reconcileIncompleteDocuments, runDocumentUpload } from '../lib/document-lifecycle';
+import { reconcileIncompleteDocuments } from '../lib/document-lifecycle';
+import { docxMime, epubMime, pptxMime, growthDocumentFormat, uploadPickedGrowthDocument } from '../lib/growth-document-upload';
 import {
   loadGrowthAiPreferences, saveGrowthAiPreferences,
   type GrowthAiPreferences,
@@ -24,16 +24,17 @@ import { loadStudyDocumentAnswers, requestStudyDocumentHelp, setStudyDocumentAiC
 import { useBloomTheme } from '../lib/theme-context';
 import { isMacTauriWebView, isReaderFormatSupported, resolveBloomPlatform } from '../lib/platform-capabilities';
 import { moduleManifest } from '../lib/module-manifest';
+import { retryStudyMaterial, studyWorkspaceEnabled } from '../lib/study-workspace';
 import { bloomWebReaderUrl } from '../lib/bloom-web-reader';
-
-const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const epubMime = 'application/epub+zip';
 
 function currentBloomPlatform() {
   const macTauriApp = Platform.OS === 'web' && typeof navigator !== 'undefined'
     && isTauri() && isMacTauriWebView(navigator.platform, navigator.userAgent);
   return resolveBloomPlatform(Platform.OS, macTauriApp);
 }
+
+const processingLabel = { uploaded: 'Uploaded', processing: 'Processing', ready: 'Ready',
+  partial: 'Partially processed', failed: 'Failed' } as const;
 
 const readModuleManifest = moduleManifest.find((module) => module.id === 'read');
 
@@ -71,7 +72,7 @@ export function GrowthDocumentLibraryPanel({ moduleId, items, records, documents
     : item.state === 'active' && ['subject', 'course', 'lesson', 'assignment'].includes(item.item_type)), [items, moduleId]);
   const selectedItemId = candidates.some((item) => item.id === itemId) ? itemId : candidates[0]?.id ?? '';
   const itemNames = new Map(items.map((item) => [item.id, item.title]));
-  const attached = documents.filter((document) => moduleId === 'read' ? document.format !== 'docx' : true);
+  const attached = documents.filter((document) => moduleId === 'read' ? (document.format === 'pdf' || document.format === 'epub') : true);
   const maxBytes = moduleId === 'study' ? 10 * 1024 * 1024 : 25 * 1024 * 1024;
 
   function documentProgress(documentId: string) {
@@ -85,26 +86,18 @@ export function GrowthDocumentLibraryPanel({ moduleId, items, records, documents
     } catch { return null; }
   }
 
-  function formatFor(asset: DocumentPicker.DocumentPickerAsset) {
-    const fileName = asset.name.toLocaleLowerCase();
-    if (fileName.endsWith('.pdf')) return { format: 'pdf' as const, mimeType: 'application/pdf' };
-    if (moduleId === 'study' && fileName.endsWith('.docx')) return { format: 'docx' as const, mimeType: docxMime };
-    if (moduleId === 'read' && fileName.endsWith('.epub')) return { format: 'epub' as const, mimeType: epubMime };
-    return null;
-  }
-
   async function chooseFile() {
     setError(null); setNotice(null); setPicked(null);
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: moduleId === 'study' ? ['application/pdf', docxMime] : ['application/pdf', epubMime],
+        type: moduleId === 'study' ? ['application/pdf', docxMime, pptxMime] : ['application/pdf', epubMime],
         copyToCacheDirectory: true,
         multiple: false,
       });
       if (result.canceled || !result.assets[0]) return;
       const asset = result.assets[0];
-      const supported = formatFor(asset);
-      if (!supported) throw new Error(moduleId === 'study' ? 'Choose a PDF or DOCX file.' : 'Choose a PDF or EPUB file.');
+      const supported = growthDocumentFormat(moduleId, asset.name);
+      if (!supported) throw new Error(moduleId === 'study' ? 'Choose a PDF, DOCX, or PPTX file.' : 'Choose a PDF or EPUB file.');
       if (typeof asset.size === 'number' && asset.size > maxBytes) {
         throw new Error(`Choose a file smaller than ${moduleId === 'study' ? '10 MB' : '25 MB'}.`);
       }
@@ -118,35 +111,12 @@ export function GrowthDocumentLibraryPanel({ moduleId, items, records, documents
 
   async function upload() {
     if (!picked || !selectedItemId || !title.trim()) { setError('Choose an item, a supported file, and a title.'); return; }
-    const supported = formatFor(picked);
-    if (!supported) { setError('This file format is not supported.'); return; }
     const signature = JSON.stringify([moduleId, selectedItemId, title.trim(), picked.name, picked.size, picked.uri]);
     if (pendingUpload.current?.signature !== signature) pendingUpload.current = { signature, requestId: randomUUID() };
     setBusy(true); setError(null); setNotice(null);
     const requestId = pendingUpload.current.requestId;
     try {
-      const checkedBytes = await checkFileByteSizeBeforeBuffer({
-        reportedSize: picked.file?.size ?? picked.size,
-        maxBytes,
-        inspectSize: () => {
-          const info = new ExpoFile(picked.uri).info();
-          return info.exists ? info.size : null;
-        },
-      });
-      const content = picked.file
-        ? await picked.file.arrayBuffer()
-        : await new ExpoFile(picked.uri).arrayBuffer();
-      if (!content.byteLength || content.byteLength > maxBytes || content.byteLength !== checkedBytes) {
-        throw new Error(`Choose a non-empty file smaller than ${moduleId === 'study' ? '10 MB' : '25 MB'}.`);
-      }
-      await runDocumentUpload({
-        prepare: () => createGrowthDocument({
-          moduleId, itemId: selectedItemId, title: title.trim(), fileName: picked.name, format: supported.format,
-          mimeType: supported.mimeType, byteSize: content.byteLength, requestId,
-        }),
-        uploadObject: (storagePath) => uploadGrowthDocumentContent(storagePath, content, supported.mimeType),
-        confirm: confirmGrowthDocument,
-      });
+      await uploadPickedGrowthDocument({ moduleId, itemId: selectedItemId, title: title.trim(), asset: picked, requestId });
       pendingUpload.current = null; setPicked(null); setTitle('');
       setNotice('Private document uploaded. It is available only in this profile.');
       onSaved();
@@ -178,7 +148,7 @@ export function GrowthDocumentLibraryPanel({ moduleId, items, records, documents
   return <Panel>
     <Eyebrow>{moduleId === 'study' ? 'Private source documents' : 'Your reading files'}</Eyebrow>
     <Body>{moduleId === 'study'
-      ? 'Add text-based PDFs or DOCX files up to 10 MB. Bloom keeps each file private. Scanned PDFs and image-only documents are not supported.'
+      ? 'Add PDFs, DOCX files, or PPTX slides up to 10 MB. Bloom can extract selectable text for Study tools.'
       : 'Add an authorized PDF or EPUB up to 25 MB. Bloom stores it privately for this profile.'}</Body>
     {candidates.length === 0 ? <Body>{moduleId === 'study' ? 'Add a Study subject or course first.' : 'Add a reading item before selecting a file.'}</Body> : <>
       <View style={styles.choiceRow}>{candidates.map((item) => <Button key={item.id} label={`${selectedItemId === item.id ? '✓ ' : ''}${item.title}`}
@@ -197,10 +167,26 @@ export function GrowthDocumentLibraryPanel({ moduleId, items, records, documents
       <Label>{document.title}</Label>
       <Body>{itemNames.get(document.item_id) ?? 'Study item'} · {document.format.toUpperCase()} · {(document.byte_size / 1024 / 1024).toFixed(1)} MB
         {moduleId === 'read' && documentProgress(document.id) !== null ? ` · ${Math.round(documentProgress(document.id)!)}% read` : ''}</Body>
-      <View style={sharedStyles.row}>
+      {moduleId === 'study' && studyWorkspaceEnabled && <>
+        <Body>{processingLabel[document.study_processing_status ?? 'uploaded']}</Body>
+        {document.study_processing_issue === 'no_text' && <Body>Try a text-based copy, or paste the relevant text into the tutor.</Body>}
+        {document.study_processing_issue === 'some_pages' && <Body>Some pages, slides, or sections could only be read in part.</Body>}
+      </>}
+      <View style={styles.choiceRow}>
+        {moduleId === 'study' && <Button label="Open private file" variant="secondary" disabled={busy} onPress={async () => {
+          try { await Linking.openURL(await createGrowthDocumentUrl(document.storage_path)); }
+          catch { setError('Could not open this private file.'); }
+        }} />}
+        {moduleId === 'study' && studyWorkspaceEnabled && document.study_processing_status === 'failed' && document.study_processing_issue !== 'no_text'
+          && <Button label="Retry processing" variant="tertiary" disabled={busy || readOnly} onPress={async () => {
+            setBusy(true);
+            try { await retryStudyMaterial(document.id); onSaved(); }
+            catch { setError('Could not retry document processing.'); }
+            finally { setBusy(false); }
+          }} />}
         {moduleId === 'study' && onDocumentHelp && <Button label="Ask about this document" variant="tertiary" disabled={busy}
           onPress={() => onDocumentHelp(document.id)} />}
-        {moduleId === 'read' && document.format !== 'docx'
+        {moduleId === 'read' && (document.format === 'pdf' || document.format === 'epub')
           && isReaderFormatSupported(readModuleManifest?.readerFormats ?? {}, currentBloomPlatform(), document.format)
           ? <Button label="Open reader" variant="secondary" disabled={readOnly || busy}
             onPress={() => router.push({ pathname: '/apps/read/reader/[id]', params: { id: document.id } } as unknown as Href)} />
@@ -341,6 +327,7 @@ export function StudyDocumentHelpPanel({ profileId, documents, initialDocumentId
   }
 
   return <Panel>
+    <Button label="AI Study Tutor" variant="tertiary" onPress={() => router.push('/apps/study/tutor')} />
     <Eyebrow>Ask about your Study documents</Eyebrow>
     <Body>Bloom sends only your question and relevant text excerpts to its approved AI provider. Answers include checked citations; scanned PDFs are not supported. You can delete each document and its answers.</Body>
     {!profileId && <Body>Your active profile is unavailable.</Body>}
@@ -374,6 +361,10 @@ export function StudyDocumentHelpPanel({ profileId, documents, initialDocumentId
       <Label>{answer.question}</Label><Body>{answer.answer}</Body><Body>Uncertainty: {answer.uncertainty}</Body>
       {answer.citations.map((citation, index) => <View key={`${answer.id}:${index}`} style={sharedStyles.column}>
         <Label>{citation.reference}</Label><Body>“{citation.quote}”</Body>
+        <Button label={'Open source · ' + citation.reference} variant="tertiary" onPress={async () => {
+          try { await Linking.openURL(await createGrowthDocumentUrl(selectedDocument.storage_path)); }
+          catch { setError('Could not open the private source.'); }
+        }} />
       </View>)}
     </View>)}
     {error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}

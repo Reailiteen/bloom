@@ -1,5 +1,7 @@
+import { useAuth } from '../../../lib/auth';
 import { PillarHomeScreen } from '../../../components/pillar-home-screen';
 
 export default function StudyRoute() {
-  return <PillarHomeScreen moduleId="study" />;
+  const { profileId } = useAuth();
+  return <PillarHomeScreen key={profileId} moduleId="study" />;
 }

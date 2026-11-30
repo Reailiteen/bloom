@@ -29,9 +29,26 @@ export type GrowthSection = {
   icon: ComponentProps<typeof MaterialIcons>['name'];
 };
 
-export function sectionHref(moduleId: GrowthModuleId, sectionId: string): Href {
-  if (moduleId === 'study' && sectionId === 'today') return '/study';
-  const params = { section: sectionId };
+export const studySections: GrowthSection[] = [
+  { id: 'today', label: 'Today', title: 'Today', description: 'Your next study activity.', icon: 'today' },
+  { id: 'subjects', label: 'Subjects', title: 'Subjects', description: 'Materials, topics, and assessments.', icon: 'account-tree' },
+  { id: 'practice', label: 'Practice & Review', title: 'Practice & Review', description: 'Practice questions and review due topics.', icon: 'quiz' },
+  { id: 'exams', label: 'Mock Exams', title: 'Mock Exams', description: 'Take an exam and review your results.', icon: 'assignment' },
+  { id: 'tutor', label: 'AI Study Tutor', title: 'AI Study Tutor', description: 'Ask for explanations and guided hints.', icon: 'forum' },
+];
+
+const studyParents: Record<string, string> = {
+  plan: 'today', progress: 'today', 'learning-check': 'today', 'active-session': 'today', 'session-complete': 'today',
+  courses: 'subjects', resources: 'subjects', 'document-help': 'tutor', more: 'today',
+};
+
+export function studyNavigationSection(id: string) {
+  return studyParents[id] ?? id;
+}
+
+export function sectionHref(moduleId: GrowthModuleId, sectionId: string, context?: { itemId?: string; documentId?: string }): Href {
+  if (moduleId === 'study' && sectionId === 'today') return context ? { pathname: '/study', params: context } : '/study';
+  const params = { section: sectionId, ...context };
   switch (moduleId) {
     case 'study': return { pathname: '/apps/study/[section]', params };
     case 'read': return { pathname: '/apps/read/[section]', params };
@@ -41,14 +58,11 @@ export function sectionHref(moduleId: GrowthModuleId, sectionId: string): Href {
 
 export const moduleSections: Record<GrowthModuleId, GrowthSection[]> = {
   study: [
-    { id: 'today', label: 'Today', title: 'Today', description: 'Focus. Learn. Grow.', icon: 'today' },
+    ...studySections,
     { id: 'plan', label: 'Plan', title: 'Weekly plan', description: 'Set a flexible weekly target.', icon: 'calendar-month' },
     { id: 'courses', label: 'Courses', title: 'Courses and lessons', description: 'Organize subjects, courses, and lessons.', icon: 'account-tree' },
     { id: 'more', label: 'More', title: 'Study tools', description: 'Practice, exams, tutor, and materials.', icon: 'apps' },
     { id: 'progress', label: 'Progress', title: 'Your study progress', description: 'Review sessions and learning activity.', icon: 'insights' },
-    { id: 'practice', label: 'Practice & review', title: 'Practice and review', description: 'Questions, flashcards, and due review.', icon: 'quiz' },
-    { id: 'exams', label: 'Mock exams', title: 'Mock exams', description: 'Take an exam and review results.', icon: 'assignment' },
-    { id: 'tutor', label: 'Study tutor', title: 'Study tutor', description: 'Get explanations and guided hints.', icon: 'forum' },
     { id: 'resources', label: 'Documents', title: 'Study documents', description: 'Your private course materials.', icon: 'folder-open' },
     { id: 'document-help', label: 'Document help', title: 'Document help', description: 'Ask about a source with citations.', icon: 'manage-search' },
     { id: 'learning-check', label: 'Learning check', title: 'Learning check', description: 'Save a short reflection after a session.', icon: 'fact-check' },

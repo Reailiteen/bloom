@@ -166,6 +166,8 @@ if (fs.existsSync(path.join(safariDir, 'SafariWebExtensionHandler.swift')) && fs
   for (const file of ['blocked.html', 'blocked.css', 'blocked.js', 'popup.html', 'popup.js']) {
     fs.copyFileSync(path.join(sharedExtensionDir, file), path.join(appexResources, file));
   }
+  fs.mkdirSync(path.join(appexResources, 'icons'), { recursive: true });
+  fs.copyFileSync(path.join(sharedExtensionDir, 'icons', 'bloom-logo.png'), path.join(appexResources, 'icons', 'bloom-logo.png'));
   fs.mkdirSync(path.join(appexResources, 'lib'), { recursive: true });
   for (const libFile of ['domain-policy.mjs', 'extension-rules.mjs']) {
     fs.copyFileSync(path.join(sharedExtensionDir, 'lib', libFile), path.join(appexResources, 'lib', libFile));

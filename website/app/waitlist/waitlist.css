@@ -49,7 +49,7 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 .waitlist-hero { position: relative; isolation: isolate; min-height: 602px; overflow: hidden; background: var(--waitlist-navy); color: #fff; }
 .waitlist-hero-photo { position: absolute; z-index: -2; inset: 0 0 0 auto; width: min(78%, 1140px); overflow: hidden; }
 .waitlist-hero-photo img { object-fit: cover; object-position: right center; }
-.waitlist-hero-shade { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #171e35 0%, #171e35 26%, #171e35ee 37%, #171e35b8 47%, #171e3544 58%, #171e3510 68%, transparent 79%), linear-gradient(0deg, #171e354c 0%, transparent 38%); pointer-events: none; }
+.waitlist-hero-shade { position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #171e35 0%, #171e35 20%, #171e35e4 33%, #171e359a 45%, #171e3538 56%, #171e350c 67%, transparent 78%), linear-gradient(0deg, #171e3542 0%, transparent 38%); pointer-events: none; }
 .waitlist-hero-shell { position: relative; z-index: 2; display: flex; min-height: 602px; align-items: center; padding-block: 74px 40px; }
 .waitlist-hero-copy { width: min(570px, 52%); padding-block: 18px; }
 .waitlist-hero-eyebrow { margin-bottom: 14px !important; color: #f0f1f5; }
@@ -71,11 +71,11 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 .waitlist-page .waitlist-hero-form .waitlist-submit { display: inline-flex; width: auto; min-width: 174px; min-height: 52px; flex: none; align-self: center; gap: 8px; border: 0; border-radius: 999px; padding-inline: 18px; background: #faf8f6; color: #171e34; font-size: 14px; transition: transform 100ms ease, background 180ms ease; }
 .waitlist-hero-form .waitlist-submit svg { width: 16px; height: 16px; transition: transform 180ms var(--waitlist-ease); }
 .waitlist-hero-form .waitlist-submit:active { transform: scale(.98); }
-.waitlist-hero-form > .consent-option { min-height: 38px; align-items: center; margin: 5px 0 0; padding: 3px 2px; }
+.waitlist-hero-form > .consent-option { min-height: 44px; align-items: center; margin: 5px 0 0; padding: 3px 2px; }
 .waitlist-hero-form > .consent-option > input { width: 16px; height: 16px; margin-top: 0; accent-color: #f7f3f2; }
 .waitlist-hero-form > .consent-option > span { color: #f0f1f5; font-size: 12px; }
 .waitlist-hero-form .waitlist-device-disclosure { margin: 0; border-block: 1px solid #ffffff43; }
-.waitlist-hero-form .waitlist-device-disclosure > summary { display: flex; min-height: 42px; align-items: center; gap: 8px; color: #f7f7fa; font-size: 12px; font-weight: 650; cursor: pointer; list-style: none; }
+.waitlist-hero-form .waitlist-device-disclosure > summary { display: flex; min-height: 44px; align-items: center; gap: 8px; color: #f7f7fa; font-size: 12px; font-weight: 650; cursor: pointer; list-style: none; }
 .waitlist-hero-form .waitlist-device-disclosure > summary::-webkit-details-marker { display: none; }
 .waitlist-hero-form .waitlist-device-disclosure > summary span { margin-left: auto; color: #d4d7e0; font-size: 11px; font-weight: 500; }
 .waitlist-hero-form .waitlist-device-disclosure > summary svg { width: 16px; height: 16px; transition: transform 200ms ease; }
@@ -124,13 +124,13 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 .waitlist-concept-card > svg { width: clamp(47px, 4.5vw, 62px); height: clamp(47px, 4.5vw, 62px); stroke-width: 1.65; }
 .waitlist-concept-card strong { font-weight: 760; }
 .waitlist-concept-brand { width: clamp(112px, 11.5vw, 160px); height: clamp(112px, 11.5vw, 160px); flex: 0 0 auto; border-radius: 36px; background: #fff; }
-.waitlist-concept-brand img { width: clamp(75px, 7.2vw, 100px); height: clamp(75px, 7.2vw, 100px); object-fit: contain; }
+.waitlist-concept-brand img { width: clamp(86px, 7.7vw, 108px); height: clamp(86px, 7.7vw, 108px); object-fit: contain; }
 .waitlist-concept-grow { background: #edf3e9; }
 .waitlist-concept-grow img { width: clamp(55px, 5.4vw, 72px); height: clamp(55px, 5.4vw, 72px); }
 .waitlist-concept-connector { display: grid; flex: 0 0 auto; place-items: center; color: #171e34; }
 .waitlist-concept-arrow { width: clamp(25px, 2.8vw, 40px); height: 20px; overflow: visible; }
 .waitlist-concept-arrow path { stroke-width: 1.8; }
-.waitlist-idea-foliage { position: absolute; z-index: 0; top: -4px; right: -4px; width: clamp(96px, 13vw, 180px); height: auto; opacity: .58; mask-image: linear-gradient(180deg, #000 0%, #000a 52%, transparent 100%); pointer-events: none; }
+.waitlist-idea-foliage { position: absolute; z-index: 0; top: -4px; right: -4px; width: clamp(96px, 13vw, 180px); height: auto; opacity: .58; mask-image: radial-gradient(ellipse at 72% 24%, #000 12%, #000a 42%, transparent 78%); pointer-events: none; }
 
 /* Four personal-growth pillars. */
 .waitlist-activities { position: relative; padding-block: 47px 50px; background: var(--waitlist-dark); color: #fff; }
@@ -159,9 +159,9 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 }
 
 /* Bigger-picture editorial split section. */
-.waitlist-bigger { display: grid; min-height: 425px; grid-template-columns: minmax(350px, 34%) minmax(0, 66%); background: var(--waitlist-paper); }
+.waitlist-bigger { display: grid; min-height: 425px; grid-template-columns: minmax(420px, 40%) minmax(0, 60%); background: var(--waitlist-paper); }
 .waitlist-bigger-photo { position: relative; min-height: 425px; overflow: hidden; background: #c8b39c; }
-.waitlist-bigger-photo img { object-fit: cover; object-position: 47% center; }
+.waitlist-bigger-photo img { object-fit: cover; object-position: 58% center; }
 .waitlist-bigger-content { align-self: center; padding: 43px clamp(38px, 5vw, 76px) 38px clamp(42px, 4vw, 62px); }
 .waitlist-bigger-intro { max-width: 780px; }
 .waitlist-bigger-intro .waitlist-eyebrow { margin-bottom: 10px !important; }
@@ -174,8 +174,6 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 .waitlist-benefit > svg { width: 39px; height: 39px; margin-bottom: 10px; color: #192039; stroke-width: 1.7; }
 .waitlist-benefit h3 { margin: 0 0 5px; color: var(--waitlist-ink); font-family: "Plus Jakarta Sans Variable", sans-serif; font-size: clamp(15px, 1.35vw, 18px); font-weight: 750; letter-spacing: -.035em; line-height: 1.3; }
 .waitlist-benefit p { color: #50566a; font-size: 13px; line-height: 1.5; }
-.waitlist-privacy-link { display: inline-flex; min-height: 42px; align-items: center; gap: 7px; margin-top: 13px; color: #293452; font-size: 12px; font-weight: 700; text-decoration: none; }
-.waitlist-privacy-link svg { width: 15px; height: 15px; }
 
 /* FAQ */
 .waitlist-faq { padding-block: 43px 50px; background: #f6f2f2; }
@@ -194,7 +192,6 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 .waitlist-page .faq-list details[open] summary .faq-chevron { transform: rotate(180deg); }
 .waitlist-page .faq-list details > p { max-height: 0; overflow: hidden; margin: 0; color: #4b5264; font-size: 14px; line-height: 1.58; opacity: 0; transition: max-height 250ms var(--waitlist-ease), margin 250ms ease, opacity 190ms ease; }
 .waitlist-page .faq-list details[open] > p { max-height: 210px; margin: 0 34px 15px 0; opacity: 1; }
-.waitlist-faq-foliage { position: absolute; z-index: 0; right: -77px; bottom: -20px; width: 162px; height: auto; opacity: .55; filter: blur(1px); mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent); pointer-events: none; }
 
 /* Page-specific shared footer. */
 .site-footer-waitlist { position: relative; isolation: isolate; min-height: 238px; overflow: hidden; padding: 42px clamp(32px, 5.5vw, 88px) 17px; background: #131b30; color: #fff; }
@@ -262,6 +259,11 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
 
 @media (min-width: 881px) and (max-width: 1100px) {
   .waitlist-activities-grid { width: calc(100% - 64px); }
+  .waitlist-bigger { grid-template-columns: 1fr; }
+  .waitlist-bigger-photo { width: 100%; min-height: 360px; height: clamp(360px, 37vw, 420px); }
+  .waitlist-bigger-photo img { object-position: 55% 58%; }
+  .waitlist-bigger-content { padding: 38px 48px 34px; }
+  .waitlist-benefit p { font-size: 13px; }
 }
 
 @media (max-width: 880px) {
@@ -277,7 +279,7 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
   .waitlist-hero-copy { width: min(560px, 61%); }
   .waitlist-hero h1 { font-size: clamp(58px, 7vw, 72px); }
   .waitlist-hero-photo { width: 83%; }
-  .waitlist-hero-shade { background: linear-gradient(90deg, #171e35 0%, #171e35f6 28%, #171e35d9 43%, #171e3578 58%, #171e3514 77%, transparent 90%), linear-gradient(0deg, #171e354c 0%, transparent 40%); }
+  .waitlist-hero-shade { background: linear-gradient(90deg, #171e35 0%, #171e35f3 24%, #171e35ca 40%, #171e3563 55%, #171e3510 74%, transparent 89%), linear-gradient(0deg, #171e3544 0%, transparent 40%); }
   .waitlist-idea-grid { grid-template-columns: 1fr; gap: 28px; }
   .waitlist-idea-copy { max-width: 600px; }
   .waitlist-concept { justify-content: center; gap: clamp(18px, 4vw, 38px); }
@@ -288,7 +290,9 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
   .waitlist-pillar { height: clamp(195px, 27vw, 240px); }
   .waitlist-pillar-label { padding-inline: 10px; }
   .waitlist-pillar-label h3 { font-size: clamp(16px, 2.3vw, 20px); }
-  .waitlist-bigger { grid-template-columns: minmax(280px, 34%) minmax(0, 66%); }
+  .waitlist-bigger { display: flex; flex-direction: column; }
+  .waitlist-bigger-photo { width: 100%; min-height: 0; height: clamp(340px, 48vw, 390px); }
+  .waitlist-bigger-photo img { object-position: 55% 56%; }
   .waitlist-bigger-content { padding: 36px 30px; }
   .waitlist-bigger-intro h2 { font-size: clamp(40px, 5.4vw, 50px); }
   .waitlist-benefit { padding-inline: 10px; }
@@ -302,7 +306,6 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
   .waitlist-benefit h3 { margin-bottom: 3px; font-size: 15px; }
   .waitlist-benefit p { font-size: 12px; }
   .waitlist-faq-grid { grid-template-columns: minmax(190px, .75fr) minmax(0, 1.65fr); gap: 34px; }
-  .waitlist-faq-foliage { display: none; }
   .site-footer-waitlist { padding-inline: 32px; }
   .waitlist-footer-main { grid-template-columns: 1.1fr .8fr .65fr .9fr 1px; gap: 20px; }
 }
@@ -360,7 +363,6 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
   .waitlist-benefit > svg { grid-row: span 2; width: 34px; height: 34px; margin: 1px 0 0; }
   .waitlist-benefit h3 { margin-bottom: 3px; font-size: 16px; }
   .waitlist-benefit p { font-size: 13px; }
-  .waitlist-privacy-link { margin-top: 8px; }
   .waitlist-faq { padding-block: 39px 44px; }
   .waitlist-faq-grid { grid-template-columns: 1fr; gap: 23px; min-height: 0; }
   .waitlist-faq-intro h2 { max-width: 10ch; font-size: 44px; }
@@ -371,13 +373,15 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
   .waitlist-page .faq-list details[open] > p { max-height: 300px; margin-right: 25px; }
   .site-footer-waitlist { min-height: 0; padding: 34px 20px 15px; }
   .site-footer-waitlist .waitlist-footer-wave { width: 230px; opacity: .78; }
-  .waitlist-footer-main { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 13px; padding-bottom: 24px; }
+  .waitlist-footer-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 18px; padding-bottom: 24px; }
   .waitlist-footer-brand { grid-column: 1 / -1; }
   .waitlist-footer-brand .wordmark { min-height: 40px; font-size: 26px; }
   .waitlist-footer-brand .bloom-mark { width: 35px; height: 35px; }
   .waitlist-footer-brand > p { margin-top: 5px; font-size: 13px; }
   .waitlist-footer-column h2 { font-size: 13px; }
-  .waitlist-footer-column a { font-size: 12px; }
+  .waitlist-footer-column a { display: flex; min-height: 44px; align-items: center; font-size: 12px; }
+  .waitlist-footer-resources { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 18px; }
+  .waitlist-footer-resources h2 { grid-column: 1 / -1; }
   .waitlist-footer-divider { display: none; }
   .waitlist-footer-bottom { align-items: flex-start; flex-direction: column; gap: 8px; padding-top: 10px; font-size: 10px; }
 }
@@ -390,6 +394,10 @@ body:has(.waitlist-page) > .site-footer:not(.site-footer-waitlist) { display: no
   .waitlist-concept-card { width: 25vw; }
   .waitlist-concept-brand { width: 20vw; height: 20vw; }
   .waitlist-concept-arrow { width: 16px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .waitlist-page[data-waitlist-motion-ready] .waitlist-concept-brand img { width: clamp(92px, 8vw, 112px); height: clamp(92px, 8vw, 112px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

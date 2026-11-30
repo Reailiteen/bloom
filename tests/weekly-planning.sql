@@ -15,6 +15,7 @@ declare
   v_plan uuid;
   v_session uuid;
   v_progress jsonb;
+  v_revision bigint;
 begin
   insert into public.bloom_settings(user_id, credit_timezone) values (auth.uid(), 'UTC');
   v_plan := public.bloom_create_workout_plan_scheduled('Scheduled plan', '[
@@ -43,7 +44,8 @@ begin
     raise exception 'Weekly plan progress is incorrect: %', v_progress;
   end if;
 
-  perform public.bloom_update_workout_plan_scheduled(v_plan, 'Updated schedule', '[
+  v_revision := public.bloom_update_workout_plan_v2(v_plan,
+    (select revision from public.bloom_workout_plans where id = v_plan), 'Updated schedule', '[
     {"exercise_id":"10000000-0000-0000-0000-000000000041","sets":3,"target":10}
   ]'::jsonb, array[v_next_day]);
   if not exists (select 1 from public.bloom_workout_plans where id = v_plan and scheduled_days = array[v_next_day] and title = 'Updated schedule')
@@ -58,7 +60,7 @@ begin
     raise exception 'Updated weekly plan progress is incorrect: %', v_progress;
   end if;
 
-  perform public.bloom_update_workout_plan_scheduled(v_plan, 'Earlier schedule', '[
+  v_revision := public.bloom_update_workout_plan_v2(v_plan, v_revision, 'Earlier schedule', '[
     {"exercise_id":"10000000-0000-0000-0000-000000000041","sets":3,"target":10}
   ]'::jsonb, array[v_previous_day]);
   v_progress := public.bloom_weekly_plan_progress();

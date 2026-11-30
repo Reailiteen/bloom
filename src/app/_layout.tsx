@@ -21,7 +21,7 @@ class BloomErrorBoundary extends Component<{ children: ReactNode }, { hasError: 
 
   render() {
     if (this.state.hasError) {
-      return <Screen>
+      return <Screen branded>
         <Panel>
           <Heading>Something went wrong</Heading>
           <Body>Bloom encountered an unexpected error. Your saved progress is safe.</Body>

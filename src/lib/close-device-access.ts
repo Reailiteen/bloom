@@ -9,6 +9,10 @@ import { clearStoreBilling } from './store-billing';
 export async function closeDeviceAccess(userId: string) {
   await clearStoreBilling().catch(() => undefined);
   if (isMacDesktop()) {
+    await finishBlockingRulesSync(userId, 'macos');
+    // Remove profile-managed policy before another account can use this Mac.
+    // Native sync preserves this Mac's separately selected personal rules.
+    await macosFilter('syncManagedRules', [], undefined, [], undefined, undefined, userId);
     if (await AsyncStorage.getItem(macUsageKey(userId))) {
       const usage = (await macosFilter('getUsageAccess')).usage;
       if (usage?.userId === userId) await macosFilter('closeUsageAccess', undefined, undefined, undefined, undefined, { userId });

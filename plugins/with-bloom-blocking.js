@@ -118,6 +118,10 @@ function withBloomBlocking(config) {
         fs.writeFileSync(path.join(extDestination, file), contents);
       }
       fs.appendFileSync(path.join(extDestination, swiftFile), `\n${sharedBreakBody}`);
+      if (folder === 'BloomShieldConfiguration') {
+        fs.copyFileSync(path.join(mod.modRequest.projectRoot, 'assets', 'images', 'bloom-v3-assets', 'bloom-logo-trimmed.png'),
+          path.join(extDestination, 'BloomMark.png'));
+      }
     }
     return mod;
   }]);
@@ -184,6 +188,9 @@ function withBloomBlocking(config) {
         project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', created.uuid);
         project.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', created.uuid);
         extTarget = [created.uuid, created.pbxNativeTarget];
+      }
+      if (extName === 'BloomShieldConfiguration') {
+        project.addResourceFile('BloomShieldConfiguration/BloomMark.png', { target: extTarget[0] });
       }
       const extConfigurationList = project.pbxXCConfigurationList()[extTarget[1].buildConfigurationList];
       for (const item of extConfigurationList.buildConfigurations) {

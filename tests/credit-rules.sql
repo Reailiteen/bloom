@@ -24,6 +24,8 @@ declare
   v_amount numeric;
   v_expiry timestamptz;
   v_local timestamp;
+  v_settings_revision bigint;
+  v_rows integer;
 begin
   if not bloom_private.has_module_access(bloom_private.current_profile_id(), 'exercise') then
     raise exception 'Personal profiles must retain Exercise access without a child assignment';
@@ -48,6 +50,15 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'Choose a valid time zone' then raise; end if;
   end;
+  select revision into v_settings_revision from public.bloom_settings where user_id = auth.uid();
+  update public.bloom_settings set credit_mode = 'hard', updated_at = '2000-01-01' where user_id = auth.uid();
+  if (select revision from public.bloom_settings where user_id = auth.uid()) <> v_settings_revision + 1
+    or (select updated_at from public.bloom_settings where user_id = auth.uid()) <= clock_timestamp() - interval '1 minute' then
+    raise exception 'Credit settings did not receive a server revision and timestamp';
+  end if;
+  update public.bloom_settings set credit_mode = 'easy' where user_id = auth.uid() and revision = v_settings_revision;
+  get diagnostics v_rows = row_count;
+  if v_rows <> 0 then raise exception 'A stale credit settings update was accepted'; end if;
 
   v_plan := public.bloom_create_workout_plan('Credit plan', '[
     {"exercise_id":"10000000-0000-0000-0000-000000000011","sets":3,"target":5},

@@ -1,0 +1,197 @@
+{
+  "faq": {
+    "home": {
+      "focused": true,
+      "open": true,
+      "height": 112,
+      "opacity": "1"
+    },
+    "how-it-works": {
+      "focused": true,
+      "open": true,
+      "height": 186,
+      "opacity": "1"
+    },
+    "downloads": {
+      "focused": true,
+      "open": true,
+      "height": 104,
+      "opacity": "1"
+    },
+    "features": {
+      "focused": true,
+      "open": true,
+      "height": 112,
+      "opacity": "1"
+    },
+    "waitlist": {
+      "focused": true,
+      "open": true,
+      "height": 82,
+      "opacity": "1"
+    }
+  },
+  "menu": {
+    "home": {
+      "expanded": true,
+      "first": "Home",
+      "inPanel": true,
+      "escape": true
+    },
+    "how-it-works": {
+      "expanded": true,
+      "first": "Home",
+      "inPanel": true,
+      "escape": true
+    },
+    "downloads": {
+      "expanded": true,
+      "first": "Home",
+      "inPanel": true,
+      "escape": true
+    },
+    "features": {
+      "expanded": true,
+      "first": "Home",
+      "inPanel": true,
+      "escape": true
+    },
+    "waitlist": {
+      "expanded": true,
+      "first": "Home",
+      "inPanel": true,
+      "escape": true
+    }
+  },
+  "home": {
+    "tasksHash": {
+      "id": "tasks",
+      "open": true
+    },
+    "1440-no-preference": {
+      "initial": {
+        "top": 224.171875,
+        "bottom": 768.375,
+        "visible": "visible",
+        "active": "Exercise, 1 of 4",
+        "rotating": "true",
+        "hover": false,
+        "focus": false,
+        "fine": true,
+        "reducedMotion": false
+      },
+      "later": {
+        "top": 224.171875,
+        "bottom": 768.375,
+        "visible": "visible",
+        "active": "Study, 2 of 4",
+        "rotating": "true",
+        "hover": false,
+        "focus": false,
+        "fine": true,
+        "reducedMotion": false
+      }
+    },
+    "375-no-preference": {
+      "before": {
+        "active": "Exercise, 1 of 4",
+        "rotating": null,
+        "fine": false,
+        "dots": "flex",
+        "arrows": [
+          [
+            68,
+            617,
+            44,
+            44
+          ],
+          [
+            264,
+            617,
+            44,
+            44
+          ]
+        ]
+      },
+      "after": {
+        "active": "Exercise, 1 of 4",
+        "rotating": null,
+        "fine": false,
+        "dots": "flex",
+        "arrows": [
+          [
+            68,
+            617,
+            44,
+            44
+          ],
+          [
+            264,
+            617,
+            44,
+            44
+          ]
+        ]
+      }
+    },
+    "1440-reduce": {
+      "before": {
+        "active": "Exercise, 1 of 4",
+        "rotating": null,
+        "fine": true,
+        "dots": "none",
+        "arrows": [
+          [
+            36,
+            474,
+            44,
+            44
+          ],
+          [
+            1360,
+            474,
+            44,
+            44
+          ]
+        ]
+      },
+      "after": {
+        "active": "Exercise, 1 of 4",
+        "rotating": null,
+        "fine": true,
+        "dots": "none",
+        "arrows": [
+          [
+            36,
+            474,
+            44,
+            44
+          ],
+          [
+            1360,
+            474,
+            44,
+            44
+          ]
+        ]
+      }
+    }
+  },
+  "forms": {
+    "downloads": {
+      "labelHeight": 44,
+      "emailFont": "12px",
+      "validation": "Choose at least one device for launch updates."
+    },
+    "features": {
+      "labelHeight": 24,
+      "emailFont": "13px",
+      "validation": "Choose at least one device for launch updates."
+    },
+    "waitlist": {
+      "labelHeight": 38,
+      "emailFont": "13px",
+      "validation": "Choose at least one device for launch updates."
+    }
+  }
+}

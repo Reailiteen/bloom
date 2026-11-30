@@ -73,7 +73,9 @@ declare
 begin
   perform public.bloom_finish_growth_session(current_setting('bloom.e2e_study_sess')::uuid);
   perform public.bloom_finish_growth_session(current_setting('bloom.e2e_read_sess')::uuid);
-  perform public.bloom_update_growth_item(current_setting('bloom.e2e_task')::uuid, 'E2E Task', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(current_setting('bloom.e2e_task')::uuid,
+    (select revision from public.bloom_growth_items where id = current_setting('bloom.e2e_task')::uuid),
+    '{"state":"completed","progress_percent":100}'::jsonb);
 
   if public.bloom_credit_balance() <= 0 or public.bloom_credit_balance() > 60 then
     raise exception 'Unexpected credit balance after 4 pillars: %', public.bloom_credit_balance();

@@ -27,13 +27,15 @@ import { useBloomTheme } from '../lib/theme-context';
 
 const usageStorage: ReservationStorage = AsyncStorage;
 
-export function MacosFocus({ initialSection, openEarned = false }: {
+export function MacosFocus({ initialSection, openEarned = false, sharedWebsiteControls, sharedWebsiteError }: {
+  sharedWebsiteControls?: ReactNode;
+  sharedWebsiteError?: string | null;
   initialSection: FocusSettingsSection;
   openEarned?: boolean;
 }) {
   const { session, profileId } = useAuth();
   const userId = profileId;
-  const { creditsEnabled, creditSettings, creditBalance, refresh, blockingRules, blockingRulesSyncError, blockingRulesSyncedAt, blockingRulesSyncStatus, loading, error: accountError } = useBloom();
+  const { creditsEnabled, creditSettings, creditBalance, refresh, blockingRules, blockingRulesSyncError, blockingRulesSyncedAt, blockingRulesSyncStatus, loading, error: accountError, walletError } = useBloom();
   const [sites, setSites] = useState<string[]>([]);
   const [input, setInput] = useState('');
   const [enabled, setEnabled] = useState(false);
@@ -704,7 +706,9 @@ export function MacosFocus({ initialSection, openEarned = false }: {
 
     <MacFocusDisclosure title="Websites to block" summary={`${sites.length + managedSites.length} saved · ${websiteSummary}`} expanded={showWebsiteSettings} onPress={() => setWebsiteSettingsOverride({ section: initialSection, expanded: !showWebsiteSettings })}>
       {showWebsiteSettings && <View style={focusStyles.disclosureBody}>
-        <Body>Add domains and start website protection. Website addresses are checked on this Mac.</Body>
+        {sharedWebsiteError && <ErrorText>{sharedWebsiteError}</ErrorText>}
+        {sharedWebsiteControls}
+        <Body>Add domains for this Mac and start website protection. Website addresses are checked on this Mac.</Body>
         <Label>{websiteCheck === 'checking' ? 'Checking website filter…' : websiteCheck === 'unavailable' ? 'Website filter status unavailable' : enabled ? websiteUsageAvailable && websiteProviderHealthy ? 'Filter active' : 'Filter active · needs attention' : activationStatus === 'active' ? 'Ready to start' : 'Setup needed'}</Label>
         {activationStatus === 'needsApproval' && <Body>Approve Bloom in System Settings → Privacy & Security, then return here.</Body>}
         {(brokerNeedsApproval || activationStatus === 'needsBrokerApproval') && <>
@@ -735,10 +739,10 @@ export function MacosFocus({ initialSection, openEarned = false }: {
           </View>
         )}
         {sites.map((site) => {
-          const parentRule = managedSites.includes(site);
+          const syncedRule = managedSites.includes(site);
           return <View key={site} style={sharedStyles.row}>
-            <View style={sharedStyles.grow}><Body>{site}{parentRule ? ' · Family' : ''}</Body></View>
-            <Button label="Remove" accessibilityLabel={`Remove ${site}`} variant="secondary" disabled={busy || parentRule} onPress={() => setSites((current) => current.filter((item) => item !== site))} />
+            <View style={sharedStyles.grow}><Body>{site}{syncedRule ? ' · Synced' : ''}</Body></View>
+            <Button label="Remove" accessibilityLabel={`Remove ${site}`} variant="secondary" disabled={busy || syncedRule} onPress={() => setSites((current) => current.filter((item) => item !== site))} />
           </View>;
         })}
         <Button label="Save and start website blocking" onPress={() => void run('start')} disabled={sites.length === 0 || busy} busy={busy} />
@@ -795,7 +799,7 @@ export function MacosFocus({ initialSection, openEarned = false }: {
             {hostsRecovery === 'unavailable' && <Body>Bloom cannot check hosts recovery. Enable the background service and try again.</Body>}
             {hostsRecovery === 'clear' && <Body>No interrupted Bloom hosts update needs review.</Body>}
             {(visibleHostsPolicy === 'notConfigured' || visibleHostsPolicy === 'needsEnrollment' || visibleHostsPolicy === 'enrolled' || visibleHostsPolicy === 'enrolledEmpty') && <>
-              <Body>{visibleHostsPolicy === 'enrolled' || visibleHostsPolicy === 'enrolledEmpty' ? 'Update fallback rules from saved and family-managed websites.' : 'Add saved and family-managed websites to Bloom’s hosts rules.'}</Body>
+              <Body>{visibleHostsPolicy === 'enrolled' || visibleHostsPolicy === 'enrolledEmpty' ? 'Update fallback rules from saved and synced websites.' : 'Add saved and synced websites to Bloom’s hosts rules.'}</Body>
               <Button label={visibleHostsPolicy === 'enrolled' || visibleHostsPolicy === 'enrolledEmpty' ? 'Update fallback rules' : 'Enable hosts fallback'} variant="secondary" onPress={() => void enrollHosts()} disabled={!profileId || !session?.access_token || !enabled || sites.length === 0 || remaining > 0 || (!!usage && !usage.closed) || !!pending || !!usageRequest} busy={busy} />
             </>}
             <Button label="Check hosts recovery" variant="secondary" onPress={() => void refreshHostsRecovery()} />
@@ -808,6 +812,7 @@ export function MacosFocus({ initialSection, openEarned = false }: {
     <MacFocusDisclosure title="Earned screen time" summary={creditSettings ? `${Math.round(creditBalance * 100) / 100} minutes in your shared balance` : 'Optional'} expanded={showEarnedAccess} onPress={() => setEarnedOverride(!showEarnedAccess)}>
       {showEarnedAccess && <View style={focusStyles.disclosureBody}>
         {creditsEnabled && creditSettings ? <>
+          {walletError && <ErrorText>{walletError}</ErrorText>}
           {creditRecoveryStatus === 'checking' && <Body>Checking the existing access session. Apps stay blocked until Bloom confirms it is yours and still active.</Body>}
           {creditRecoveryStatus === 'blocked' && <Body>Bloom could not validate the previous countdown. Access remains blocked. Reconnect and reopen Bloom to retry.</Body>}
           {creditRecoveryStatus === 'expired' && <Body>The previous countdown expired. Request a new session to use any remaining balance.</Body>}

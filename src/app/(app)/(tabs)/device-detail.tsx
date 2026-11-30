@@ -90,6 +90,7 @@ export default function DeviceDetailScreen() {
   }
 
   const stale = device ? isDeviceStale(device.last_seen_at) : false;
+  const statusStale = device ? !device.status_checked_at || isDeviceStale(device.status_checked_at) : false;
   const current = Boolean(device && currentDeviceId === device.device_id);
 
   return <Screen safeAreaTop={false}>
@@ -113,8 +114,9 @@ export default function DeviceDetailScreen() {
           <View style={sharedStyles.row}><Body>Permission</Body><Label>{device.permissionState === 'allowed' ? 'Allowed' : device.permissionState === 'needs_setup' ? 'Needs setup' : device.permissionState === 'unavailable' ? 'Unavailable' : 'Unknown'}</Label></View>
           <View style={sharedStyles.row}><Body>Blocking</Body><Label>{device.blockingState === 'on' ? 'On' : device.blockingState === 'off' ? 'Off' : device.blockingState === 'needs_attention' ? 'Needs attention' : device.blockingState === 'unavailable' ? 'Unavailable' : 'Unknown'}</Label></View>
           <View style={sharedStyles.row}><Body>Selected targets</Body><Label>{device.selectedTargetCount === null ? 'Unknown' : device.selectedTargetCount.toLocaleString(getAppLocale())}</Label></View>
-          <Body>Status last checked {new Date(device.status_checked_at).toLocaleString(getAppLocale())}.</Body>
-          {stale && <Body>This device has not checked in for over 24 hours. Its reported permission and blocking state may be out of date.</Body>}
+          <Body>{device.status_checked_at ? `Protection last checked ${new Date(device.status_checked_at).toLocaleString(getAppLocale())}.` : 'Protection status has not been checked on this device yet.'}</Body>
+          {stale && <Body>This device has not checked in for over 24 hours.</Body>}
+          {statusStale && <Body>Its reported permission and blocking state may be out of date.</Body>}
         </Panel>
         <Panel>
           <Eyebrow>Troubleshooting</Eyebrow>

@@ -47,5 +47,7 @@ test('recommendedFirstAction prioritizes chosen pillar or focus', () => {
   assert.equal(recommendedFirstAction(['exercise']).pillar, 'exercise');
   assert.equal(recommendedFirstAction(['read']).pillar, 'read');
   assert.equal(recommendedFirstAction(['tasks']).pillar, 'tasks');
+  assert.equal(recommendedFirstAction(['screen_time']).route, '/focus');
+  assert.equal(recommendedFirstAction(['routines']).route, '/focus?section=rules');
   assert.equal(recommendedFirstAction([]).route, '/focus');
 });

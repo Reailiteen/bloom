@@ -2,10 +2,7 @@ package expo.modules.bloomblocking
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +12,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -54,7 +52,12 @@ internal class BloomBlockedOverlay(private val service: AccessibilityService) {
       elevation = dp(12).toFloat()
     }
 
-    card.addView(createShieldBadge(), LinearLayout.LayoutParams(dp(64), dp(64)).apply {
+    val logo = ImageView(service).apply {
+      setImageResource(R.drawable.bloom_mark)
+      scaleType = ImageView.ScaleType.FIT_CENTER
+      importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    card.addView(logo, LinearLayout.LayoutParams(dp(64), dp(64)).apply {
       bottomMargin = dp(16)
     })
 
@@ -180,63 +183,6 @@ internal class BloomBlockedOverlay(private val service: AccessibilityService) {
     val view = rootView ?: return
     rootView = null
     runCatching { windowManager.removeViewImmediate(view) }
-  }
-
-  private fun createShieldBadge(): View {
-    return object : View(service) {
-      private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(34, 44, 73)
-        style = Paint.Style.FILL
-      }
-      private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(52, 65, 95)
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1).toFloat()
-      }
-      private val shieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(36, 123, 255)
-        style = Paint.Style.FILL
-      }
-      private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(141, 179, 255)
-        style = Paint.Style.FILL
-      }
-
-      override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val w = width.toFloat()
-        val h = height.toFloat()
-        val radius = w * 0.28f
-        canvas.drawRoundRect(1f, 1f, w - 1f, h - 1f, radius, radius, bgPaint)
-        canvas.drawRoundRect(1f, 1f, w - 1f, h - 1f, radius, radius, strokePaint)
-
-        val cx = w / 2f
-        val top = h * 0.22f
-        val midY = h * 0.52f
-        val bottom = h * 0.79f
-        val halfW = w * 0.23f
-
-        val fullShield = Path().apply {
-          moveTo(cx, top)
-          lineTo(cx + halfW, top + h * 0.08f)
-          lineTo(cx + halfW, midY)
-          quadTo(cx + halfW * 0.85f, h * 0.70f, cx, bottom)
-          quadTo(cx - halfW * 0.85f, h * 0.70f, cx - halfW, midY)
-          lineTo(cx - halfW, top + h * 0.08f)
-          close()
-        }
-        canvas.drawPath(fullShield, shieldPaint)
-
-        val rightHalf = Path().apply {
-          moveTo(cx, top)
-          lineTo(cx + halfW, top + h * 0.08f)
-          lineTo(cx + halfW, midY)
-          quadTo(cx + halfW * 0.85f, h * 0.70f, cx, bottom)
-          close()
-        }
-        canvas.drawPath(rightHalf, highlightPaint)
-      }
-    }
   }
 
   private fun pillButton(

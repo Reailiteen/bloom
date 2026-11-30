@@ -1,3 +1,5 @@
+import { strToU8, zipSync } from 'npm:fflate@0.8.2';
+import { extractPptxBatch } from './document-extract.ts';
 import {
   checkByteSize,
   parseDocxXmlSections,
@@ -61,4 +63,19 @@ Deno.test('parseDocxXmlSections ignores out-of-range numeric XML entities withou
   </w:body></w:document>`;
   const sections = parseDocxXmlSections(xml);
   assert(sections.length === 1 && sections[0].text === 'Valid A and invalid text', `Unexpected text: ${sections[0]?.text}`);
+});
+
+Deno.test('PPTX batches follow presentation order and preserve readable slides beside a gap', () => {
+  const bytes = zipSync({
+    'ppt/presentation.xml': strToU8('<p:presentation><p:sldIdLst><p:sldId id="2" r:id="rIdTwo"/><p:sldId id="1" r:id="rIdOne"/></p:sldIdLst></p:presentation>'),
+    'ppt/_rels/presentation.xml.rels': strToU8('<Relationships><Relationship Id="rIdOne" Target="slides/slide1.xml"/><Relationship Id="rIdTwo" Target="slides/slide2.xml"/></Relationships>'),
+    'ppt/slides/slide1.xml': strToU8('<p:sld/>'),
+    'ppt/slides/slide2.xml': strToU8('<p:sld><a:t>Growth &amp; learning</a:t></p:sld>'),
+  });
+  const first = extractPptxBatch(bytes, 0, 1);
+  if (first.finished || first.cursor !== 1 || first.sections[0]?.reference !== 'Slide 1' || first.sections[0]?.text !== 'Growth & learning') {
+    throw new Error('Unexpected first presentation page');
+  }
+  const next = extractPptxBatch(bytes, first.cursor, 1);
+  if (!next.finished || next.gaps !== 1 || next.sections.length !== 0) throw new Error('Unreadable slide was not recorded');
 });

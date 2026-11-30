@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Switch, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Field, Label, Panel, sharedStyles } from './bloom-ui';
-import { loadGrowthRewards, reviewGrowthReward, saveGrowthRewardRule, type GrowthModuleId, type GrowthRewardEvent, type GrowthRewardRule } from '../lib/growth-modules';
+import { loadGrowthRewards, loadPendingGrowthRewards, reviewGrowthReward, saveGrowthRewardRule, type GrowthModuleId, type GrowthRewardCursor, type GrowthRewardEvent, type GrowthRewardRule } from '../lib/growth-modules';
 import { useBloomTheme } from '../lib/theme-context';
 
 const moduleLabels: Record<GrowthModuleId, string> = { study: 'Study', read: 'Read', tasks: 'Tasks' };
@@ -40,7 +40,11 @@ export function GrowthRewardControls({
   const [savedRules, setSavedRules] = useState<GrowthRewardRule[]>([]);
   const [drafts, setDrafts] = useState<Record<string, GrowthRewardRule>>({});
   const [textDrafts, setTextDrafts] = useState<Record<string, { reward: string; daily: string; weekly: string; minimum: string }>>({});
-  const [events, setEvents] = useState<GrowthRewardEvent[]>([]);
+  const [pendingEvents, setPendingEvents] = useState<GrowthRewardEvent[]>([]);
+  const [recentEvents, setRecentEvents] = useState<GrowthRewardEvent[]>([]);
+  const [pendingCursor, setPendingCursor] = useState<GrowthRewardCursor | null>(null);
+  const [hasMorePending, setHasMorePending] = useState(false);
+  const [loadingMorePending, setLoadingMorePending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingModule, setSavingModule] = useState<GrowthModuleId | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -50,7 +54,10 @@ export function GrowthRewardControls({
 
   const refresh = useCallback(async () => {
     try {
-      const data = await loadGrowthRewards(profileId);
+      const [data, pendingPage] = await Promise.all([
+        loadGrowthRewards(profileId),
+        loadPendingGrowthRewards(profileId, modules),
+      ]);
       const nextDrafts = Object.fromEntries(modules.map((moduleId) => {
         const rule = data.rules.find((entry) => entry.module_id === moduleId)
           ?? initialRule(profileId, moduleId, approvalByDefault);
@@ -67,7 +74,10 @@ export function GrowthRewardControls({
           minimum: String(rule.minimum_session_minutes),
         }];
       })));
-      setEvents(data.events);
+      setPendingEvents(pendingPage.events);
+      setPendingCursor(pendingPage.nextCursor);
+      setHasMorePending(pendingPage.hasMore);
+      setRecentEvents(data.events.filter((event) => event.status !== 'pending'));
       setError(null);
     } catch {
       setError('Could not load these growth reward rules.');
@@ -77,6 +87,24 @@ export function GrowthRewardControls({
   }, [approvalByDefault, modules, profileId]);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  async function loadMorePending() {
+    if (loadingMorePending || !hasMorePending || !pendingCursor) return;
+    setLoadingMorePending(true);
+    try {
+      const page = await loadPendingGrowthRewards(profileId, modules, pendingCursor);
+      setPendingEvents((current) => {
+        const seen = new Set(current.map((event) => event.id));
+        return [...current, ...page.events.filter((event) => !seen.has(event.id))];
+      });
+      setPendingCursor(page.nextCursor);
+      setHasMorePending(page.hasMore);
+    } catch {
+      setError('Could not load more pending reward reviews. Try again.');
+    } finally {
+      setLoadingMorePending(false);
+    }
+  }
 
   function update(moduleId: GrowthModuleId, changes: Partial<GrowthRewardRule>) {
     setDrafts((current) => ({ ...current, [moduleId]: { ...current[moduleId], ...changes } }));
@@ -174,9 +202,9 @@ export function GrowthRewardControls({
           variant={dirty(moduleId) ? 'primary' : 'secondary'} onPress={() => void save(moduleId)} />}
       </View>;
     })}
-    {events.some((event) => modules.includes(event.module_id)) && <View style={[sharedStyles.column, { borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 14 }]}>
-      <Eyebrow>Recent eligible completions</Eyebrow>
-      {events.filter((event) => modules.includes(event.module_id)).map((event) => <View key={event.id} style={sharedStyles.column}>
+    {pendingEvents.some((event) => modules.includes(event.module_id)) && <View style={[sharedStyles.column, { borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 14 }]}>
+      <Eyebrow>Pending reward reviews</Eyebrow>
+      {pendingEvents.filter((event) => modules.includes(event.module_id)).map((event) => <View key={event.id} style={sharedStyles.column}>
         <Body>{moduleLabels[event.module_id]} · {event.source_type === 'session' ? 'completed session' : 'completed task'} · {event.status === 'awarded'
           ? `+${event.awarded_minutes} min` : event.status.replaceAll('_', ' ')}</Body>
         <Body>{new Date(event.created_at).toLocaleString(getAppLocale())}</Body>
@@ -184,6 +212,16 @@ export function GrowthRewardControls({
           <Button label="Approve" disabled={reviewing !== null} busy={reviewing === event.id} onPress={() => void review(event, true)} />
           <Button label="Decline" variant="secondary" disabled={reviewing !== null} onPress={() => void review(event, false)} />
         </View>}
+      </View>)}
+      {hasMorePending && <Button label="Load more pending rewards" variant="secondary" busy={loadingMorePending}
+        disabled={reviewing !== null || loadingMorePending} onPress={() => void loadMorePending()} />}
+    </View>}
+    {recentEvents.some((event) => modules.includes(event.module_id)) && <View style={[sharedStyles.column, { borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 14 }]}>
+      <Eyebrow>Recent eligible completions</Eyebrow>
+      {recentEvents.filter((event) => modules.includes(event.module_id)).map((event) => <View key={event.id} style={sharedStyles.column}>
+        <Body>{moduleLabels[event.module_id]} · {event.source_type === 'session' ? 'completed session' : 'completed task'} · {event.status === 'awarded'
+          ? `+${event.awarded_minutes} min` : event.status.replaceAll('_', ' ')}</Body>
+        <Body>{new Date(event.created_at).toLocaleString(getAppLocale())}</Body>
       </View>)}
     </View>}
   </Panel>;

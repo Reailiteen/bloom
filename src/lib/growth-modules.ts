@@ -20,7 +20,9 @@ export type GrowthItem = {
   completed_at: string | null;
   due_date: string | null;
   target_minutes: number | null;
+  study_deleted_at?: string | null;
   progress_percent: number;
+  revision: number;
   priority: TaskPriority;
   postponed_until: string | null;
   reading_status: ReadingStatus | null;
@@ -34,6 +36,13 @@ export type GrowthItem = {
   updated_at: string;
 };
 
+export function isGrowthRevisionConflict(cause: unknown) {
+  const message = cause instanceof Error ? cause.message
+    : typeof cause === 'object' && cause !== null && 'message' in cause
+      ? String((cause as { message?: unknown }).message ?? '') : '';
+  return /changed on another device/i.test(message);
+}
+
 export function getReadingStatus(item: Pick<GrowthItem, 'reading_status' | 'state' | 'progress_percent'>): ReadingStatus {
   if (item.reading_status) return item.reading_status;
   if (item.state === 'completed') return 'finished';
@@ -43,7 +52,8 @@ export function getReadingStatus(item: Pick<GrowthItem, 'reading_status' | 'stat
 export type GrowthSession = {
   id: string;
   module_id: 'study' | 'read';
-  item_id: string;
+  item_id: string | null;
+  study_activity_kind?: 'independent' | 'practice' | 'exam' | 'tutor' | null;
   source_device_id: string;
   source_device_name: string;
   request_id: string;
@@ -62,8 +72,10 @@ export type GrowthRecord = {
 };
 export type GrowthDocument = {
   id: string; profile_id: string; module_id: 'study' | 'read'; item_id: string; title: string;
-  file_name: string; format: 'pdf' | 'docx' | 'epub'; mime_type: string; byte_size: number;
+  file_name: string; format: 'pdf' | 'docx' | 'pptx' | 'epub'; mime_type: string; byte_size: number;
   storage_path: string; status?: DocumentLifecycleStatus; created_at: string;
+  study_processing_status?: 'uploaded' | 'processing' | 'ready' | 'partial' | 'failed' | null;
+  study_processing_issue?: 'no_text' | 'some_pages' | 'unreadable' | null;
 };
 export type GrowthRecordAttachment = { record_id: string; document_id: string };
 export type StudyPlanSlot = { id: string; item_id: string; day_of_week: number; target_minutes: number };
@@ -79,6 +91,55 @@ export type GrowthRewardEvent = {
   requested_minutes: number; status: 'pending' | 'awarded' | 'capped' | 'rejected'; awarded_minutes: number;
   created_at: string;
 };
+export type StudyProgressSummary = {
+  today_key: string;
+  week_start_key: string;
+  time_zone: string;
+  today_seconds: number;
+  today_sessions: number;
+  today_subject_count: number;
+  today_activities: StudyProgressActivity[];
+  week_seconds: number;
+  week_sessions: number;
+  week_subject_count: number;
+  week_rewarded_minutes: number;
+  week_pending_rewards: number;
+  all_time_sessions: number;
+};
+export type StudyProgressActivity = {
+  id: string;
+  item_id: string | null;
+  duration_seconds: number;
+  completed_at: string;
+};
+export type GrowthRewardCursor = { created_at: string; id: string };
+function parseStudyProgressSummary(value: unknown): StudyProgressSummary | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const summary = value as Record<string, unknown>;
+  const numberFields = ['today_seconds', 'today_sessions', 'today_subject_count', 'week_seconds', 'week_sessions',
+    'week_subject_count', 'week_rewarded_minutes', 'week_pending_rewards', 'all_time_sessions'] as const;
+  if (typeof summary.today_key !== 'string' || typeof summary.week_start_key !== 'string' || typeof summary.time_zone !== 'string') return null;
+  const parsed = Object.fromEntries(numberFields.map((field) => [field, Number(summary[field])])) as Pick<StudyProgressSummary, typeof numberFields[number]>;
+  if (numberFields.some((field) => !Number.isFinite(parsed[field]) || parsed[field] < 0)) return null;
+  if (!Array.isArray(summary.today_activities)) return null;
+  const todayActivities: StudyProgressActivity[] = [];
+  for (const value of summary.today_activities) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const activity = value as Record<string, unknown>;
+    const durationSeconds = Number(activity.duration_seconds);
+    if (typeof activity.id !== 'string' || (activity.item_id !== null && typeof activity.item_id !== 'string')
+      || !Number.isFinite(durationSeconds) || durationSeconds < 0 || typeof activity.completed_at !== 'string') return null;
+    todayActivities.push({ id: activity.id, item_id: activity.item_id as string | null,
+      duration_seconds: durationSeconds, completed_at: activity.completed_at });
+  }
+  return {
+    today_key: summary.today_key,
+    week_start_key: summary.week_start_key,
+    time_zone: summary.time_zone,
+    ...parsed,
+    today_activities: todayActivities,
+  };
+}
 export type WeeklyPillarGoal = { profile_id: string; module_id: ModuleKey; target_count: number; unit: 'workouts' | 'minutes' | 'sessions' | 'tasks'; active_days: number[]; updated_at: string };
 export type WeeklyPillarActual = { module_id: ModuleKey; actual_value: number };
 export function formatGoalDays(activeDays: number[]) {
@@ -86,8 +147,8 @@ export function formatGoalDays(activeDays: number[]) {
   return [...activeDays].sort((left, right) => left - right).map((day) => labels[day]).join(', ');
 }
 export type GrowthModuleData = { items: GrowthItem[]; sessions: GrowthSession[]; records: GrowthRecord[];
-  studyPlan: StudyPlanSlot[]; studyPlanChanges: StudyPlanChange[]; taskFocusSessions: TaskFocusSession[];
-  recordAttachments: GrowthRecordAttachment[] };
+  studyPlan: StudyPlanSlot[]; studyPlanChanges: StudyPlanChange[]; studyPlanRevision: number; taskFocusSessions: TaskFocusSession[];
+  recordAttachments: GrowthRecordAttachment[]; studyProgressSummary: StudyProgressSummary | null };
 export type GrowthOverview = {
   module_id: GrowthModuleId;
   active_items: number;
@@ -124,42 +185,83 @@ function growthQuery<T extends { error: { code?: string } | null }>(resource: st
   }, () => { throw new GrowthDataQueryError(resource); });
 }
 
+type GrowthPageResult<T> = { data: T[] | null; error: { code?: string } | null };
+async function loadGrowthPages<T>(
+  resource: string,
+  request: (from: number, to: number) => PromiseLike<GrowthPageResult<T>>,
+  pageSize = 100,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let offset = 0; offset < 10_000; offset += pageSize) {
+    const { data } = await growthQuery(resource, request(offset, offset + pageSize - 1));
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+  throw new GrowthDataQueryError(`${resource} pagination`, 'PAGE_LIMIT');
+}
+
+async function loadRecentStudySessions(profileId: string, limit = 100): Promise<GrowthSession[]> {
+  const fields = 'id,module_id,item_id,source_device_id,source_device_name,request_id,status,started_at,completed_at,duration_seconds,study_activity_kind';
+  const [recent, active] = await Promise.all([
+    growthQuery('recent Study sessions', client().from('bloom_growth_sessions').select(fields)
+      .eq('profile_id', profileId).eq('module_id', 'study').order('started_at', { ascending: false }).limit(limit)),
+    growthQuery('active Study sessions', client().from('bloom_growth_sessions').select(fields)
+      .eq('profile_id', profileId).eq('module_id', 'study').eq('status', 'in_progress')),
+  ]);
+  const sessions = new Map<string, GrowthSession>();
+  for (const session of [...(recent.data ?? []), ...(active.data ?? [])]) sessions.set(session.id, session as GrowthSession);
+  return [...sessions.values()].sort((left, right) => Date.parse(right.started_at) - Date.parse(left.started_at));
+}
+
 export async function loadGrowthModule(profileId: string, moduleId: GrowthModuleId): Promise<GrowthModuleData> {
   const db = client();
-  const [items, sessions, records, studyPlan, studyPlanChanges, taskFocusSessions, recordAttachments] = await Promise.all([
-    growthQuery('bloom_growth_items', db.from('bloom_growth_items')
-      .select('id,parent_id,module_id,item_type,title,notes,state,due_date,target_minutes,progress_percent,priority,postponed_until,reading_status,reading_kind,author,genre,page_count,current_page,artwork_id,completed_at,created_at,updated_at')
-      .eq('profile_id', profileId).eq('module_id', moduleId).order('updated_at', { ascending: false })),
+  const [items, sessions, records, studyPlan, studyPlanChanges, studyPlanRevision, taskFocusSessions, recordAttachments, studyProgressSummary] = await Promise.all([
+    loadGrowthPages('bloom_growth_items', (from, to) => db.from('bloom_growth_items')
+      .select('id,parent_id,module_id,item_type,title,notes,state,due_date,target_minutes,study_deleted_at,progress_percent,revision,priority,postponed_until,reading_status,reading_kind,author,genre,page_count,current_page,artwork_id,completed_at,created_at,updated_at')
+      .eq('profile_id', profileId).eq('module_id', moduleId).order('updated_at', { ascending: false }).range(from, to)),
     moduleId === 'tasks'
       ? Promise.resolve({ data: [], error: null })
-      : growthQuery('bloom_growth_sessions', db.from('bloom_growth_sessions')
-        .select('id,module_id,item_id,source_device_id,source_device_name,request_id,status,started_at,completed_at,duration_seconds')
-        .eq('profile_id', profileId).eq('module_id', moduleId).order('started_at', { ascending: false }).limit(50)),
-    growthQuery('bloom_growth_records', db.from('bloom_growth_records')
+      : moduleId === 'study' ? loadRecentStudySessions(profileId)
+      : loadGrowthPages('bloom_growth_sessions', (from, to) => db.from('bloom_growth_sessions')
+        .select('id,module_id,item_id,source_device_id,source_device_name,request_id,status,started_at,completed_at,duration_seconds,study_activity_kind')
+        .eq('profile_id', profileId).eq('module_id', moduleId).order('started_at', { ascending: false }).range(from, to)),
+    loadGrowthPages('bloom_growth_records', (from, to) => db.from('bloom_growth_records')
       .select('id,module_id,item_id,kind,title,body,metadata,scheduled_at,score,created_at,updated_at')
-      .eq('profile_id', profileId).eq('module_id', moduleId).order('created_at', { ascending: false }).limit(100)),
+      .eq('profile_id', profileId).eq('module_id', moduleId).order('created_at', { ascending: false }).range(from, to)),
     moduleId === 'study'
       ? growthQuery('bloom_study_plan_slots', db.from('bloom_study_plan_slots').select('id,item_id,day_of_week,target_minutes').eq('profile_id', profileId).order('day_of_week'))
       : Promise.resolve({ data: [], error: null }),
     moduleId === 'study'
       ? growthQuery('bloom_study_plan_changes', db.from('bloom_study_plan_changes').select('item_id,original_date,action,moved_to_date').eq('profile_id', profileId).order('original_date'))
       : Promise.resolve({ data: [], error: null }),
+    moduleId === 'study' ? growthQuery('study schedule revision', db.rpc('bloom_get_study_plan_revision'))
+      : Promise.resolve({ data: 1, error: null }),
     moduleId === 'tasks'
-      ? growthQuery('bloom_task_focus_sessions', db.from('bloom_task_focus_sessions').select('id,task_id,request_id,status,started_at,completed_at,duration_seconds').eq('profile_id', profileId).order('started_at', { ascending: false }).limit(30))
+      ? loadGrowthPages('bloom_task_focus_sessions', (from, to) => db.from('bloom_task_focus_sessions')
+        .select('id,task_id,request_id,status,started_at,completed_at,duration_seconds')
+        .eq('profile_id', profileId).order('started_at', { ascending: false }).range(from, to))
       : Promise.resolve({ data: [], error: null }),
     moduleId === 'study'
-      ? growthQuery('bloom_growth_record_attachments', db.from('bloom_growth_record_attachments').select('record_id,document_id').eq('profile_id', profileId))
+      ? loadGrowthPages('bloom_growth_record_attachments', (from, to) => db.from('bloom_growth_record_attachments')
+        .select('record_id,document_id').eq('profile_id', profileId).range(from, to))
       : Promise.resolve({ data: [], error: null }),
+    moduleId === 'study'
+      ? growthQuery('Study progress summary', db.rpc('bloom_study_progress_summary'))
+        .then(({ data }) => parseStudyProgressSummary(data)).catch(() => null)
+      : Promise.resolve(null),
   ]);
   return {
-    items: (items.data ?? []).map((item) => ({ ...item, progress_percent: Number(item.progress_percent) })) as GrowthItem[],
-    sessions: (sessions.data ?? []) as GrowthSession[],
-    records: (records.data ?? []) as GrowthRecord[],
+    items: (items as unknown[]).map((item) => ({ ...(item as object), revision: Number((item as { revision: unknown }).revision), progress_percent: Number((item as { progress_percent: unknown }).progress_percent) })) as GrowthItem[],
+    sessions: sessions as GrowthSession[],
+    records: records as GrowthRecord[],
     studyPlan: (studyPlan.data ?? []).map((slot) => ({ ...slot, day_of_week: Number(slot.day_of_week), target_minutes: Number(slot.target_minutes) })) as StudyPlanSlot[],
     studyPlanChanges: (studyPlanChanges.data ?? []) as StudyPlanChange[],
-    taskFocusSessions: (taskFocusSessions.data ?? []).map((session) => ({ ...session,
+    studyPlanRevision: Number(studyPlanRevision.data ?? 1),
+    taskFocusSessions: (taskFocusSessions as { duration_seconds: number | null }[]).map((session) => ({ ...session,
       duration_seconds: session.duration_seconds == null ? null : Number(session.duration_seconds) })) as TaskFocusSession[],
-    recordAttachments: (recordAttachments.data ?? []) as GrowthRecordAttachment[],
+    recordAttachments: recordAttachments as GrowthRecordAttachment[],
+    studyProgressSummary,
   };
 }
 
@@ -168,26 +270,26 @@ export async function loadStudyPlanModule(profileId: string): Promise<GrowthModu
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
-    const [items, sessions, studyPlan, studyPlanChanges] = await Promise.all([
-      growthQuery('bloom_growth_items', db.from('bloom_growth_items')
-        .select('id,parent_id,module_id,item_type,title,notes,state,due_date,target_minutes,progress_percent,priority,postponed_until,reading_status,reading_kind,author,genre,page_count,current_page,artwork_id,completed_at,created_at,updated_at')
-        .eq('profile_id', profileId).eq('module_id', 'study').order('updated_at', { ascending: false }).abortSignal(controller.signal)),
-      growthQuery('bloom_growth_sessions', db.from('bloom_growth_sessions')
-        .select('id,module_id,item_id,source_device_id,source_device_name,request_id,status,started_at,completed_at,duration_seconds')
-        .eq('profile_id', profileId).eq('module_id', 'study').order('started_at', { ascending: false }).limit(50).abortSignal(controller.signal)),
+    const [items, studyPlan, studyPlanChanges, studyPlanRevision] = await Promise.all([
+      loadGrowthPages('bloom_growth_items', (from, to) => db.from('bloom_growth_items')
+        .select('id,parent_id,module_id,item_type,title,notes,state,due_date,target_minutes,study_deleted_at,progress_percent,revision,priority,postponed_until,reading_status,reading_kind,author,genre,page_count,current_page,artwork_id,completed_at,created_at,updated_at')
+        .eq('profile_id', profileId).eq('module_id', 'study').order('updated_at', { ascending: false }).range(from, to).abortSignal(controller.signal)),
       growthQuery('bloom_study_plan_slots', db.from('bloom_study_plan_slots')
         .select('id,item_id,day_of_week,target_minutes').eq('profile_id', profileId).order('day_of_week').abortSignal(controller.signal)),
       growthQuery('bloom_study_plan_changes', db.from('bloom_study_plan_changes')
         .select('item_id,original_date,action,moved_to_date').eq('profile_id', profileId).order('original_date').abortSignal(controller.signal)),
+      growthQuery('study schedule revision', db.rpc('bloom_get_study_plan_revision').abortSignal(controller.signal)),
     ]);
     return {
-      items: (items.data ?? []).map((item) => ({ ...item, progress_percent: Number(item.progress_percent) })) as GrowthItem[],
-      sessions: (sessions.data ?? []) as GrowthSession[],
+      items: (items as unknown[]).map((item) => ({ ...(item as object), revision: Number((item as { revision: unknown }).revision), progress_percent: Number((item as { progress_percent: unknown }).progress_percent) })) as GrowthItem[],
+      sessions: [],
       records: [],
       studyPlan: (studyPlan.data ?? []).map((slot) => ({ ...slot, day_of_week: Number(slot.day_of_week), target_minutes: Number(slot.target_minutes) })) as StudyPlanSlot[],
       studyPlanChanges: (studyPlanChanges.data ?? []) as StudyPlanChange[],
+      studyPlanRevision: Number(studyPlanRevision.data ?? 1),
       taskFocusSessions: [],
       recordAttachments: [],
+      studyProgressSummary: null,
     };
   } catch (cause) {
     if (controller.signal.aborted) throw new GrowthDataQueryError('Study plan', 'TIMEOUT');
@@ -198,29 +300,36 @@ export async function loadStudyPlanModule(profileId: string): Promise<GrowthModu
 }
 
 export async function loadReadSessionsSince(profileId: string, startedAfter: string): Promise<GrowthSession[]> {
-  const { data } = await growthQuery('bloom_growth_sessions', client().from('bloom_growth_sessions')
-    .select('id,module_id,item_id,source_device_id,source_device_name,request_id,status,started_at,completed_at,duration_seconds')
+  const data = await loadGrowthPages('bloom_growth_sessions', (from, to) => client().from('bloom_growth_sessions')
+    .select('id,module_id,item_id,source_device_id,source_device_name,request_id,status,started_at,completed_at,duration_seconds,study_activity_kind')
     .eq('profile_id', profileId).eq('module_id', 'read').gte('started_at', startedAfter)
-    .order('started_at', { ascending: false }).limit(1000));
-  return (data ?? []).map((session) => ({ ...session,
+    .order('started_at', { ascending: false }).range(from, to));
+  return data.map((session) => ({ ...session,
     duration_seconds: session.duration_seconds == null ? null : Number(session.duration_seconds) })) as GrowthSession[];
 }
 
 export async function loadGrowthDocuments(moduleId: 'study' | 'read'): Promise<GrowthDocument[]> {
-  const { data } = await growthQuery('bloom_growth_documents', client().from('bloom_growth_documents')
-    .select('id,profile_id,module_id,item_id,title,file_name,format,mime_type,byte_size,storage_path,status,created_at')
-    .eq('module_id', moduleId).eq('status', 'ready').order('created_at', { ascending: false }).limit(100));
-  return (data ?? []).map((document) => ({ ...document, byte_size: Number(document.byte_size) })) as GrowthDocument[];
+  const data = await loadGrowthPages('bloom_growth_documents', (from, to) => client().from('bloom_growth_documents')
+    .select('id,profile_id,module_id,item_id,title,file_name,format,mime_type,byte_size,storage_path,status,created_at,study_processing_status,study_processing_issue')
+    .eq('module_id', moduleId).eq('status', 'ready').order('created_at', { ascending: false }).range(from, to));
+  return data.map((document) => ({ ...document, byte_size: Number(document.byte_size) })) as GrowthDocument[];
 }
 
-export async function loadIncompleteGrowthDocuments(moduleId: 'study' | 'read'): Promise<{ id: string; storagePath: string; status: 'pending' | 'deleting' }[]> {
-  const { data } = await growthQuery('bloom_growth_documents', client().from('bloom_growth_documents')
-    .select('id,storage_path,status')
-    .eq('module_id', moduleId).in('status', ['pending', 'deleting']).order('created_at', { ascending: false }).limit(25));
-  return (data ?? []).map((row) => ({
-    id: String(row.id),
-    storagePath: String(row.storage_path),
-    status: row.status === 'deleting' ? 'deleting' : 'pending',
+export async function loadIncompleteGrowthDocuments(moduleId: 'study' | 'read'): Promise<{ id: string; storagePath: string; status: 'pending' | 'deleting'; createdAt: string }[]> {
+  const rows: { id: string; storage_path: string; status: string; created_at: string }[] = [];
+  const pageSize = 100;
+  for (let offset = 0; offset < 10_000; offset += pageSize) {
+    const { data } = await growthQuery('bloom_growth_documents', client().from('bloom_growth_documents')
+      .select('id,storage_path,status,created_at')
+      .eq('module_id', moduleId).in('status', ['pending', 'deleting'])
+      .order('created_at', { ascending: true }).range(offset, offset + pageSize - 1));
+    const page = (data ?? []) as typeof rows;
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows.map((row) => ({
+    id: String(row.id), storagePath: String(row.storage_path),
+    status: row.status === 'deleting' ? 'deleting' : 'pending', createdAt: String(row.created_at),
   }));
 }
 
@@ -231,7 +340,7 @@ export async function loadGrowthDocumentsPage(
   const limit = Math.max(1, Math.min(100, options.limit ?? 25));
   const offset = Math.max(0, options.offset ?? 0);
   const { data } = await growthQuery('bloom_growth_documents', client().from('bloom_growth_documents')
-    .select('id,profile_id,module_id,item_id,title,file_name,format,mime_type,byte_size,storage_path,status,created_at')
+    .select('id,profile_id,module_id,item_id,title,file_name,format,mime_type,byte_size,storage_path,status,created_at,study_processing_status,study_processing_issue')
     .eq('module_id', moduleId)
     .eq('status', 'ready')
     .order('created_at', { ascending: false })
@@ -249,7 +358,7 @@ export async function loadGrowthDocumentById(
   documentId: string,
 ): Promise<GrowthDocument | null> {
   const { data } = await growthQuery('bloom_growth_documents', client().from('bloom_growth_documents')
-    .select('id,profile_id,module_id,item_id,title,file_name,format,mime_type,byte_size,storage_path,status,created_at')
+    .select('id,profile_id,module_id,item_id,title,file_name,format,mime_type,byte_size,storage_path,status,created_at,study_processing_status,study_processing_issue')
     .eq('profile_id', profileId)
     .eq('module_id', moduleId)
     .eq('status', 'ready')
@@ -264,38 +373,47 @@ export async function loadGrowthItemById(
   itemId: string,
 ): Promise<GrowthItem | null> {
   const { data } = await growthQuery('bloom_growth_items', client().from('bloom_growth_items')
-    .select('id,parent_id,module_id,item_type,title,notes,state,due_date,target_minutes,progress_percent,priority,postponed_until,reading_status,reading_kind,author,genre,page_count,current_page,artwork_id,completed_at,created_at,updated_at')
+    .select('id,parent_id,module_id,item_type,title,notes,state,due_date,target_minutes,study_deleted_at,progress_percent,revision,priority,postponed_until,reading_status,reading_kind,author,genre,page_count,current_page,artwork_id,completed_at,created_at,updated_at')
     .eq('profile_id', profileId)
     .eq('module_id', moduleId)
     .eq('id', itemId)
     .maybeSingle());
-  return data ? ({ ...data, progress_percent: Number(data.progress_percent) } as GrowthItem) : null;
+  return data ? ({ ...data, revision: Number(data.revision), progress_percent: Number(data.progress_percent) } as GrowthItem) : null;
 }
 
 export async function loadDocumentReaderRecords(profileId: string, documentId: string): Promise<GrowthRecord[]> {
-  const { data } = await growthQuery('bloom_growth_records', client().from('bloom_growth_records')
+  const data = await loadGrowthPages('bloom_growth_records', (from, to) => client().from('bloom_growth_records')
     .select('id,module_id,item_id,kind,title,body,metadata,scheduled_at,score,created_at,updated_at')
     .eq('profile_id', profileId)
     .eq('module_id', 'read')
     .in('kind', ['reader_position', 'reader_bookmark'])
     .contains('metadata', { document_id: documentId })
-    .order('created_at', { ascending: false })
-    .limit(200));
-  return (data ?? []) as GrowthRecord[];
+    .order('created_at', { ascending: false }).range(from, to));
+  return data as GrowthRecord[];
 }
 
-export async function upsertReaderPosition(documentId: string, title: string, body: string): Promise<string> {
-  const { data, error } = await client().rpc('bloom_upsert_reader_position', {
+export async function loadReaderPosition(profileId: string, documentId: string): Promise<GrowthRecord | null> {
+  const { data, error } = await growthQuery('reader position', client().from('bloom_growth_records')
+    .select('id,module_id,item_id,kind,title,body,metadata,scheduled_at,score,created_at,updated_at')
+    .eq('profile_id', profileId).eq('module_id', 'read').eq('kind', 'reader_position')
+    .contains('metadata', { document_id: documentId }).maybeSingle());
+  if (error) throw error;
+  return data as GrowthRecord | null;
+}
+
+export async function upsertReaderPosition(documentId: string, title: string, body: string, positionAt: string): Promise<string> {
+  const { data, error } = await client().rpc('bloom_upsert_reader_position_v2', {
     p_document_id: documentId,
     p_title: title,
     p_body: body,
+    p_position_at: positionAt,
   });
   if (error || typeof data !== 'string') throw error ?? new Error('Could not save reading position.');
   return data;
 }
 
 export async function createGrowthDocument(args: {
-  moduleId: 'study' | 'read'; itemId: string; title: string; fileName: string; format: 'pdf' | 'docx' | 'epub';
+  moduleId: 'study' | 'read'; itemId: string; title: string; fileName: string; format: 'pdf' | 'docx' | 'pptx' | 'epub';
   mimeType: string; byteSize: number; requestId: string;
 }) {
   const { data, error } = await client().rpc('bloom_create_growth_document', {
@@ -492,6 +610,48 @@ export async function loadGrowthRewards(profileId: string) {
   };
 }
 
+export async function loadPendingGrowthRewards(
+  profileId: string,
+  moduleIds: GrowthModuleId[] = ['study', 'read', 'tasks'],
+  cursor: GrowthRewardCursor | null = null,
+  limit = 20,
+): Promise<{ events: GrowthRewardEvent[]; hasMore: boolean; nextCursor: GrowthRewardCursor | null }> {
+  const pageSize = Number.isFinite(limit) ? Math.max(1, Math.min(50, Math.floor(limit))) : 20;
+  const allowedModules = moduleIds.filter((moduleId) => ['study', 'read', 'tasks'].includes(moduleId));
+  if (allowedModules.length === 0) return { events: [], hasMore: false, nextCursor: null };
+  let query = client().from('bloom_growth_reward_events')
+    .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,created_at')
+    .eq('profile_id', profileId).eq('status', 'pending').in('module_id', allowedModules)
+    .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(pageSize + 1);
+  if (cursor) {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(cursor.created_at)
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cursor.id)) {
+      throw new Error('Invalid pending reward cursor');
+    }
+    query = query.or(`created_at.gt.${cursor.created_at},and(created_at.eq.${cursor.created_at},id.gt.${cursor.id})`);
+  }
+  const { data } = await growthQuery('pending growth rewards', query);
+  const rows = (data ?? []).map((event) => ({ ...event,
+    requested_minutes: Number(event.requested_minutes), awarded_minutes: Number(event.awarded_minutes),
+  })) as GrowthRewardEvent[];
+  const events = rows.slice(0, pageSize);
+  const last = events.at(-1);
+  return {
+    events,
+    hasMore: rows.length > pageSize,
+    nextCursor: last ? { created_at: last.created_at, id: last.id } : cursor,
+  };
+}
+
+export async function loadGrowthRewardEvent(profileId: string, moduleId: GrowthModuleId, sourceId: string) {
+  const { data, error } = await client().from('bloom_growth_reward_events')
+    .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,created_at')
+    .eq('profile_id', profileId).eq('module_id', moduleId).eq('source_type', 'session').eq('source_id', sourceId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? { ...data, requested_minutes: Number(data.requested_minutes), awarded_minutes: Number(data.awarded_minutes) } as GrowthRewardEvent : null;
+}
+
 export async function saveGrowthRewardRule(rule: Omit<GrowthRewardRule, 'profile_id' | 'updated_at'> & { profile_id: string }) {
   const { error } = await client().rpc('bloom_save_growth_reward_rules', {
     p_profile_id: rule.profile_id, p_module_id: rule.module_id, p_enabled: rule.enabled,
@@ -531,6 +691,32 @@ export async function createGrowthItem(args: {
   return data;
 }
 
+export async function createGrowthTask(args: {
+  title: string; notes: string; dueDate?: string | null; priority: TaskPriority; requestId: string;
+}) {
+  const { data, error } = await client().rpc('bloom_create_growth_task_v2', {
+    p_title: args.title, p_notes: args.notes, p_due_date: args.dueDate ?? null,
+    p_priority: args.priority, p_request_id: args.requestId,
+  });
+  if (error) throw error;
+  if (typeof data !== 'string') throw new Error('Bloom could not save this task.');
+  return data;
+}
+
+export async function createReadingItem(args: {
+  title: string; notes: string; author: string; genre: string; pageCount: number | null;
+  currentPage: number | null; status: ReadingStatus; readingKind: ReadingKind; requestId: string;
+}) {
+  const { data, error } = await client().rpc('bloom_create_reading_item_v2', {
+    p_title: args.title, p_notes: args.notes, p_author: args.author, p_genre: args.genre,
+    p_page_count: args.pageCount, p_current_page: args.currentPage,
+    p_reading_status: args.status, p_reading_kind: args.readingKind, p_request_id: args.requestId,
+  });
+  if (error) throw error;
+  if (typeof data !== 'string') throw new Error('Bloom could not save this reading item.');
+  return data;
+}
+
 export async function createGrowthChild(args: {
   parentId: string; itemType: Exclude<GrowthItemType, 'subject' | 'reading' | 'project' | 'task'> | 'project' | 'task';
   title: string; notes: string; dueDate?: string | null; requestId: string;
@@ -553,11 +739,14 @@ export async function createGrowthProject(args: { title: string; notes: string; 
   return data;
 }
 
-export async function saveStudyPlan(entries: { itemId: string; dayOfWeek: number; targetMinutes: number }[]) {
-  const { error } = await client().rpc('bloom_save_study_plan', { p_entries: entries.map((entry) => ({
+export async function saveStudyPlan(entries: { itemId: string; dayOfWeek: number; targetMinutes: number }[], expectedRevision: number) {
+  const { data, error } = await client().rpc('bloom_save_study_plan_v2', {
+    p_expected_revision: expectedRevision,
+    p_entries: entries.map((entry) => ({
     item_id: entry.itemId, day_of_week: entry.dayOfWeek, target_minutes: entry.targetMinutes,
   })) });
   if (error) throw error;
+  return Number(data ?? expectedRevision + 1);
 }
 
 export async function changeStudyOccurrence(itemId: string, originalDate: string, action: 'skip' | 'move', movedToDate?: string) {
@@ -646,37 +835,45 @@ export async function updateGrowthItem(item: GrowthItem, update: {
   state?: GrowthItemState;
   progressPercent?: number;
 }) {
-  const { error } = await client().rpc('bloom_update_growth_item', {
+  const changes: Record<string, string | number | null> = {};
+  if (update.title !== undefined) changes.title = update.title;
+  if (update.notes !== undefined) changes.notes = update.notes;
+  if (update.dueDate !== undefined) changes.due_date = update.dueDate;
+  if (update.state !== undefined) changes.state = update.state;
+  if (update.progressPercent !== undefined) changes.progress_percent = update.progressPercent;
+  const { error } = await client().rpc('bloom_patch_growth_item', {
     p_item_id: item.id,
-    p_title: update.title ?? item.title,
-    p_notes: update.notes ?? item.notes,
-    p_due_date: update.dueDate === undefined ? item.due_date : update.dueDate,
-    p_state: update.state ?? item.state,
-    p_progress_percent: update.progressPercent ?? item.progress_percent,
+    p_expected_revision: item.revision,
+    p_changes: changes,
   });
   if (error) throw error;
 }
 
-export async function updateGrowthTaskMetadata(itemId: string, priority: TaskPriority, postponedUntil: string | null) {
-  const { error } = await client().rpc('bloom_update_task_metadata', {
-    p_item_id: itemId,
+export async function updateGrowthTaskMetadata(item: GrowthItem, priority: TaskPriority, postponedUntil: string | null) {
+  const { error } = await client().rpc('bloom_patch_task_metadata', {
+    p_item_id: item.id,
+    p_expected_revision: item.revision,
     p_priority: priority,
     p_postponed_until: postponedUntil,
   });
   if (error) throw error;
 }
 
-export async function updateGrowthReadingDetails(itemId: string, details: {
-  author: string; genre: string; pageCount: number | null; currentPage: number | null; status: ReadingStatus; readingKind?: ReadingKind;
+export async function updateGrowthReadingDetails(item: GrowthItem, details: {
+  author: string; genre: string; pageCount: number | null; currentPage: number | null; status: ReadingStatus;
+  readingKind?: ReadingKind; title?: string; notes?: string;
 }) {
-  const { error } = await client().rpc('bloom_update_reading_details_v2', {
-    p_item_id: itemId,
-    p_author: details.author,
-    p_genre: details.genre,
-    p_page_count: details.pageCount,
-    p_current_page: details.currentPage,
-    p_reading_status: details.status,
-    p_reading_kind: details.readingKind ?? null,
+  const changes: Record<string, string | number | null> = {
+    author: details.author, genre: details.genre, page_count: details.pageCount,
+    current_page: details.currentPage, reading_status: details.status,
+    reading_kind: details.readingKind ?? item.reading_kind ?? 'book',
+  };
+  if (details.title !== undefined) changes.title = details.title;
+  if (details.notes !== undefined) changes.notes = details.notes;
+  const { error } = await client().rpc('bloom_patch_growth_item', {
+    p_item_id: item.id,
+    p_expected_revision: item.revision,
+    p_changes: changes,
   });
   if (error) throw error;
 }
@@ -737,11 +934,13 @@ export async function syncOfflineGrowthSession(args: {
   return data as { session_id: string; status: string; duplicate: boolean; credits_earned_minutes: number; duration_seconds: number };
 }
 
-export async function syncOfflineTaskCompletion(activityId: string, itemId: string) {
-  const { data, error } = await client().rpc('bloom_sync_offline_task_completion', {
+export async function syncOfflineTaskCompletion(activityId: string, itemId: string, expectedRevision: number, completedAt: string) {
+  const { data, error } = await client().rpc('bloom_sync_offline_task_completion_v2', {
     p_activity_id: activityId,
     p_item_id: itemId,
+    p_expected_revision: expectedRevision,
+    p_completed_at: completedAt,
   });
   if (error) throw error;
-  return data as { item_id: string; status: 'accepted' | 'archived'; duplicate: boolean };
+  return data as { item_id: string; status: 'accepted' | 'archived' | 'conflict'; duplicate: boolean };
 }

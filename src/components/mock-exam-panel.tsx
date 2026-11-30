@@ -3,15 +3,22 @@ import { UsageButton } from './usage-action';
 import { getAppLocale } from '../lib/locale-context';
 import { randomUUID } from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Switch, StyleSheet, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Field, Label, Panel, sharedStyles } from './bloom-ui';
 import { loadGrowthAiPreferences, saveGrowthAiPreferences } from '../lib/growth-ai';
-import { deleteGrowthRecord, requestMockExamAssessment, saveGrowthRecord, saveMockExamAttempt, updateGrowthRecord, type GrowthItem, type GrowthRecord } from '../lib/growth-modules';
+import { deleteGrowthRecord, requestMockExamAssessment, saveGrowthRecord, saveMockExamAttempt, updateGrowthRecord, type GrowthDocument, type GrowthItem, type GrowthRecord } from '../lib/growth-modules';
+import { StudyAiExamBuilder } from './study-ai-exam-builder';
+import { StudyExamAttemptPanel } from './study-exam-attempt';
+import { isChoiceQuestion, isWrittenQuestion, mergeExamAnswerKey, parseExamQuestionPaste, questionTypeLabel,
+  studyQuestionTypes, validateAuthoredQuestion, type ExamQuestion, type QuestionType } from '../lib/study-exam-model';
+import { createProtectedKeyValueStorage, isProtectedStorageSupported } from '../lib/protected-storage';
+import { readStudyMaterial, studyWorkspaceEnabled } from '../lib/study-workspace';
 import { useAuth } from '../lib/auth';
 
-type QuestionType = 'multiple_choice' | 'true_false' | 'short_answer';
-type ExamQuestion = { id: string; type: QuestionType; prompt: string; options: string[]; expected_answer: string; rubric: string; explanation: string };
+const builderDraftStorage = studyWorkspaceEnabled
+  ? isProtectedStorageSupported() ? createProtectedKeyValueStorage() : null : AsyncStorage;
+
 type ExamDefinition = { version: 1; time_limit_minutes: number; questions: ExamQuestion[] };
 type AttemptResult = { score: number; results: { question_id: string; answer: string; correct?: boolean; score?: number;
   expected_answer?: string; explanation: string; uncertainty?: string }[]; duration_seconds: number; uncertainty?: string };
@@ -21,7 +28,7 @@ function parseExam(record: GrowthRecord): ExamDefinition | null {
     const value = JSON.parse(record.body) as Partial<ExamDefinition>;
     if (value.version !== 1 || !Array.isArray(value.questions) || value.questions.length < 1 || value.questions.length > 50) return null;
     if (value.questions.some((question) => !question || typeof question.id !== 'string' || typeof question.prompt !== 'string'
-      || !['multiple_choice', 'true_false', 'short_answer'].includes(question.type))) return null;
+      || !studyQuestionTypes.includes(question.type))) return null;
     return { version: 1, time_limit_minutes: Number(value.time_limit_minutes) || 30, questions: value.questions as ExamQuestion[] };
   } catch { return null; }
 }
@@ -30,7 +37,7 @@ function isExamQuestion(value: unknown): value is ExamQuestion {
   if (!value || typeof value !== 'object') return false;
   const question = value as Partial<ExamQuestion>;
   return typeof question.id === 'string' && question.id.length <= 128
-    && (question.type === 'multiple_choice' || question.type === 'true_false' || question.type === 'short_answer')
+    && Boolean(question.type && studyQuestionTypes.includes(question.type))
     && typeof question.prompt === 'string' && question.prompt.length <= 1000
     && Array.isArray(question.options) && question.options.length <= 6
     && question.options.every((option) => typeof option === 'string' && option.length <= 500)
@@ -39,22 +46,31 @@ function isExamQuestion(value: unknown): value is ExamQuestion {
     && typeof question.explanation === 'string' && question.explanation.length <= 1500;
 }
 
-export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: {
-  profileId: string; items: GrowthItem[]; records: GrowthRecord[]; readOnly: boolean; onSaved: () => void;
+export function MockExamPanel({ profileId, items, records, documents = [], initialItemId, recoverActive, readOnly, onSaved }: {
+  profileId: string; items: GrowthItem[]; records: GrowthRecord[]; documents?: GrowthDocument[]; initialItemId?: string; recoverActive?: boolean; readOnly: boolean; onSaved: () => void;
 }) {
   const { childProfile } = useAuth();
   const studyItems = useMemo(() => items.filter((item) => item.module_id === 'study' && item.state !== 'archived'
     && ['subject', 'course', 'lesson', 'assignment'].includes(item.item_type)), [items]);
-  const [itemId, setItemId] = useState(studyItems[0]?.id ?? '');
+  const [itemId, setItemId] = useState(initialItemId ?? studyItems[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [sourceReference, setSourceReference] = useState('');
-  const [timeLimit, setTimeLimit] = useState('30');
+  const [timeLimit, setTimeLimit] = useState(studyWorkspaceEnabled ? '45' : '30');
+  const [aiBuilder, setAiBuilder] = useState(false);
+  const [serverActive, setServerActive] = useState(false);
+  const [requestedExam, setRequestedExam] = useState<{ id: string; operation: string } | null>(null);
   const [questionType, setQuestionType] = useState<QuestionType>('multiple_choice');
   const [prompt, setPrompt] = useState('');
   const [optionsText, setOptionsText] = useState('');
   const [expectedAnswer, setExpectedAnswer] = useState('');
   const [rubric, setRubric] = useState('');
   const [explanation, setExplanation] = useState('');
+  const [marks, setMarks] = useState('1');
+  const [questionTopic, setQuestionTopic] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
+  const [importType, setImportType] = useState<'questions' | 'answers' | null>(null);
+  const [pasted, setPasted] = useState('');
+  const [importPreview, setImportPreview] = useState<ExamQuestion[] | null>(null);
   const [draftQuestions, setDraftQuestions] = useState<ExamQuestion[]>([]);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(null);
   const [activeExamId, setActiveExamId] = useState<string | null>(null);
@@ -75,14 +91,17 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
   const [loadedDraftKey, setLoadedDraftKey] = useState<string | null>(null);
   const pendingRequest = useRef<{ signature: string; requestId: string } | null>(null);
   const pendingSave = useRef<{ signature: string; requestId: string } | null>(null);
-  const draftKey = profileId ? `bloom.mock-exam-builder-draft.v1:${profileId}` : null;
+  const draftKey = profileId && builderDraftStorage
+    ? (studyWorkspaceEnabled ? 'bloom.study.exam.builder.v2.' + profileId + '.' + (initialItemId ?? 'all') : 'bloom.mock-exam-builder-draft.v1:' + profileId)
+    : null;
+  const finishServerAttempt = useCallback(() => { setRequestedExam(null); onSaved(); }, [onSaved]);
 
-  const exams = useMemo(() => records.filter((record) => record.kind === 'exam').flatMap((record) => {
+  const exams = useMemo(() => records.filter((record) => record.kind === 'exam' && (!initialItemId || record.item_id === initialItemId || items.some((item) => item.id === record.item_id && item.parent_id === initialItemId))).flatMap((record) => {
     const definition = parseExam(record);
     return definition ? [{ record, definition }] : [];
-  }), [records]);
+  }), [initialItemId, items, records]);
   const attempts = useMemo(() => records.filter((record) => record.kind === 'exam_attempt'), [records]);
-  const active = exams.find((exam) => exam.record.id === activeExamId);
+  const active = studyWorkspaceEnabled ? undefined : exams.find((exam) => exam.record.id === activeExamId);
   const current = active?.definition.questions[activeQuestion];
   const hasShortAnswer = Boolean(active?.definition.questions.some((question) => question.type === 'short_answer'));
   const examsNeedAi = exams.some(({ definition }) => definition.questions.some((question) => question.type === 'short_answer'));
@@ -99,7 +118,7 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
   useEffect(() => {
     let activeRequest = true;
     if (readOnly || !draftKey) return () => { activeRequest = false; };
-    void AsyncStorage.getItem(draftKey).then((raw) => {
+    void builderDraftStorage!.getItem(draftKey).then((raw) => {
       if (!activeRequest) return;
       if (raw && raw.length <= 250_000) {
         try {
@@ -109,23 +128,25 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
             if (Array.isArray(value.draftQuestions) && value.draftQuestions.length <= 50 && value.draftQuestions.every(isExamQuestion)) {
               setDraftQuestions(value.draftQuestions);
             }
-            if (typeof value.itemId === 'string' && studyItems.some((item) => item.id === value.itemId)) setItemId(value.itemId);
+            if (!initialItemId && typeof value.itemId === 'string' && studyItems.some((item) => item.id === value.itemId)) setItemId(value.itemId);
             if (typeof value.title === 'string' && value.title.length <= 120) setTitle(value.title);
             if (typeof value.sourceReference === 'string' && value.sourceReference.length <= 300) setSourceReference(value.sourceReference);
             if (typeof value.timeLimit === 'string' && value.timeLimit.length <= 3) setTimeLimit(value.timeLimit);
-            if (value.questionType === 'multiple_choice' || value.questionType === 'true_false' || value.questionType === 'short_answer') setQuestionType(value.questionType);
+            if (typeof value.questionType === 'string' && studyQuestionTypes.includes(value.questionType as QuestionType)) setQuestionType(value.questionType as QuestionType);
             if (typeof value.prompt === 'string' && value.prompt.length <= 1000) setPrompt(value.prompt);
             if (typeof value.optionsText === 'string' && value.optionsText.length <= 1000) setOptionsText(value.optionsText);
             if (typeof value.expectedAnswer === 'string' && value.expectedAnswer.length <= 1000) setExpectedAnswer(value.expectedAnswer);
             if (typeof value.rubric === 'string' && value.rubric.length <= 2000) setRubric(value.rubric);
             if (typeof value.explanation === 'string' && value.explanation.length <= 1500) setExplanation(value.explanation);
+            if (typeof value.marks === 'string' && value.marks.length <= 3) setMarks(value.marks);
+            if (typeof value.questionTopic === 'string' && value.questionTopic.length <= 120) setQuestionTopic(value.questionTopic);
             if (typeof value.editingQuestionId === 'string' && Array.isArray(value.draftQuestions)
               && value.draftQuestions.some((question) => isExamQuestion(question) && question.id === value.editingQuestionId)) setEditingQuestionId(value.editingQuestionId);
             if (typeof value.editingExamId === 'string') {
               const savedExam = exams.find((exam) => exam.record.id === value.editingExamId);
               if (savedExam) setEditingExam(savedExam.record);
             }
-            const activeExam = typeof value.activeExamId === 'string' ? exams.find((exam) => exam.record.id === value.activeExamId) : null;
+            const activeExam = !studyWorkspaceEnabled && typeof value.activeExamId === 'string' ? exams.find((exam) => exam.record.id === value.activeExamId) : null;
             if (activeExam && typeof value.startTime === 'number' && Number.isFinite(value.startTime)
               && value.startTime > 0 && value.startTime <= Date.now() + 60_000) {
               setActiveExamId(activeExam.record.id);
@@ -147,22 +168,22 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
       setLoadedDraftKey(draftKey);
     }).catch(() => { if (activeRequest) setLoadedDraftKey(draftKey); });
     return () => { activeRequest = false; };
-  }, [draftKey, exams, readOnly, studyItems]);
+  }, [draftKey, exams, initialItemId, readOnly, studyItems]);
 
   useEffect(() => {
     if (readOnly || !draftKey || loadedDraftKey !== draftKey) return;
     const hasDraft = Boolean(title || sourceReference || prompt || optionsText || expectedAnswer || rubric || explanation
       || draftQuestions.length || editingExam || activeExamId || startTime);
     if (!hasDraft) {
-      void AsyncStorage.removeItem(draftKey).catch(() => undefined);
+      void builderDraftStorage!.removeItem(draftKey).catch(() => undefined);
       return;
     }
     const serialized = JSON.stringify({ version: 1, itemId, title, sourceReference, timeLimit, questionType, prompt, optionsText,
-      expectedAnswer, rubric, explanation, draftQuestions, editingQuestionId, editingExamId: editingExam?.id ?? null,
+      expectedAnswer, rubric, explanation, marks, questionTopic, draftQuestions, editingQuestionId, editingExamId: editingExam?.id ?? null,
       activeExamId, activeQuestion, answers, startTime });
-    if (serialized.length <= 250_000) void AsyncStorage.setItem(draftKey, serialized).catch(() => undefined);
+    if (serialized.length <= 250_000) void builderDraftStorage!.setItem(draftKey, serialized).catch(() => undefined);
   }, [draftKey, draftQuestions, editingExam, editingQuestionId, explanation, expectedAnswer, itemId, loadedDraftKey, optionsText,
-    activeExamId, activeQuestion, answers, prompt, questionType, readOnly, rubric, sourceReference, startTime, timeLimit, title]);
+    activeExamId, activeQuestion, answers, marks, questionTopic, prompt, questionType, readOnly, rubric, sourceReference, startTime, timeLimit, title]);
 
   useEffect(() => {
     let currentRequest = true;
@@ -187,38 +208,38 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
 
   function addQuestion() {
     const options = optionsText.split('\n').map((value) => value.trim()).filter(Boolean);
-    if (!prompt.trim()) { setError('Enter a question first.'); return; }
-    if (questionType === 'multiple_choice' && (options.length < 2 || options.length > 6 || !options.includes(expectedAnswer.trim()))) {
-      setError('Add 2–6 answer choices and enter the exact correct choice.'); return;
-    }
-    if (questionType === 'true_false' && !['true', 'false'].includes(expectedAnswer.trim().toLocaleLowerCase())) {
-      setError('Choose true or false as the correct answer.'); return;
-    }
-    if (questionType === 'short_answer' && !rubric.trim()) { setError('Add an expected answer or a short marking rubric.'); return; }
-    if (!explanation.trim()) { setError('Add a brief explanation for review.'); return; }
     if (!editingQuestionId && draftQuestions.length >= 50) { setError('An exam can have up to 50 questions.'); return; }
+    const key = questionType === 'multiple_selection' ? expectedAnswer.split('\n').map((value) => value.trim()).filter(Boolean).join('\n')
+      : questionType === 'true_false' ? expectedAnswer.trim().toLowerCase() : expectedAnswer.trim();
     const nextQuestion = {
-      id: editingQuestionId ?? randomUUID(), type: questionType, prompt: prompt.trim(), options: questionType === 'multiple_choice' ? options : [],
-      expected_answer: questionType === 'true_false' ? expectedAnswer.trim().toLocaleLowerCase() : expectedAnswer.trim(),
-      rubric: rubric.trim(), explanation: explanation.trim(),
+      id: editingQuestionId ?? randomUUID(), type: questionType, prompt: prompt.trim(), options: isChoiceQuestion(questionType) ? options : [],
+      expected_answer: key, rubric: rubric.trim(), explanation: explanation.trim(),
+      ...(studyWorkspaceEnabled ? { marks: Number(marks), topic: questionTopic.trim() } : {}),
     };
+    const problem = validateAuthoredQuestion(nextQuestion);
+    if (problem) { setError(problem); return; }
     setDraftQuestions((currentQuestions) => editingQuestionId
       ? currentQuestions.map((question) => question.id === editingQuestionId ? nextQuestion : question)
       : [...currentQuestions, nextQuestion]);
-    setEditingQuestionId(null); setPrompt(''); setOptionsText(''); setExpectedAnswer(''); setRubric(''); setExplanation(''); setError(null);
+    setEditingQuestionId(null); setPrompt(''); setOptionsText(''); setExpectedAnswer(''); setRubric(''); setExplanation(''); setMarks('1'); setQuestionTopic(''); setError(null);
   }
 
   function editQuestion(question: ExamQuestion) {
     setEditingQuestionId(question.id); setQuestionType(question.type); setPrompt(question.prompt);
     setOptionsText(question.options.join('\n')); setExpectedAnswer(question.expected_answer);
+    setMarks(String(question.marks ?? 1)); setQuestionTopic(question.topic ?? '');
     setRubric(question.rubric); setExplanation(question.explanation); setError(null);
   }
 
   async function saveExam() {
     const minutes = Number(timeLimit);
     if (!title.trim() || !sourceReference.trim() || !itemId || draftQuestions.length === 0
-      || !Number.isInteger(minutes) || minutes < 1 || minutes > 240) {
-      setError('Add a title, source or rubric reference, Study item, 1–50 questions, and a 1–240 minute time limit.'); return;
+      || !Number.isInteger(minutes) || minutes < (studyWorkspaceEnabled ? 30 : 1) || minutes > 240) {
+      setError('Add a title, source or rubric reference, Study item, 1–50 questions, and a ' + (studyWorkspaceEnabled ? '30' : '1') + '–240 minute time limit.'); return;
+    }
+    if (studyWorkspaceEnabled) {
+      const invalid = draftQuestions.findIndex((question) => Boolean(validateAuthoredQuestion(question)));
+      if (invalid >= 0) { setError('Review question ' + (invalid + 1) + ' before saving. ' + validateAuthoredQuestion(draftQuestions[invalid])); return; }
     }
     if (JSON.stringify({ version: 1, time_limit_minutes: minutes, questions: draftQuestions }).length > 9500) {
       setError('This exam is too large to save. Shorten the question text or create a second exam.'); return;
@@ -232,11 +253,19 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
       if (editingExam) await updateGrowthRecord(editingExam.id, title.trim(), body, metadata);
       else await saveGrowthRecord({ moduleId: 'study', itemId, kind: 'exam', title: title.trim(), body,
         metadata, requestId: pendingSave.current!.requestId });
-      if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
+      if (draftKey) await builderDraftStorage!.removeItem(draftKey).catch(() => undefined);
       pendingSave.current = null; setEditingExam(null); setTitle(''); setSourceReference(''); setDraftQuestions([]);
       setNotice(editingExam ? 'Mock exam updated.' : 'Mock exam saved. Its source or rubric reference stays with the review history.'); onSaved();
     } catch { setError('Could not save the mock exam. Your draft remains available to retry.'); }
     finally { setBusy(false); }
+  }
+
+  function moveQuestion(position: number, movement: number) {
+    setDraftQuestions((questions) => {
+      const next = [...questions];
+      [next[position], next[position + movement]] = [next[position + movement], next[position]];
+      return next;
+    });
   }
 
   function editExam(record: GrowthRecord, definition: ExamDefinition) {
@@ -267,6 +296,10 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
   }
 
   function start(examId: string) {
+    if (studyWorkspaceEnabled) {
+      setRequestedExam((current) => current?.id === examId ? { ...current } : { id: examId, operation: randomUUID() });
+      return;
+    }
     const startedAt = clockNow();
     setActiveExamId(examId); setActiveQuestion(0); setAnswers({}); setStartTime(startedAt); setTick(startedAt); pendingRequest.current = null;
     setError(null); setNotice(null);
@@ -291,9 +324,23 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
     } finally { setBusy(false); }
   }
 
-  return <Panel>
-    <Eyebrow>Mock exams and review</Eyebrow>
-    <Body>Create a focused, timed practice attempt using your own source-linked answer key or rubric. Objective questions are checked against your key. Short-answer scores are AI suggestions and may be uncertain; use their explanations when reviewing.</Body>
+  return <>
+    {(studyWorkspaceEnabled || recoverActive) && <StudyExamAttemptPanel profileId={profileId} requestedExam={requestedExam}
+      readOnly={readOnly} onActive={setServerActive} onSaved={finishServerAttempt} />}
+    {studyWorkspaceEnabled && !serverActive && <Panel>
+      <View style={styles.choiceRow}>
+        <Button label="Manual editor" variant={!aiBuilder ? 'primary' : 'secondary'} onPress={() => setAiBuilder(false)} />
+        <Button label="Create with AI" variant={aiBuilder ? 'primary' : 'secondary'} onPress={() => setAiBuilder(true)} />
+      </View>
+    </Panel>}
+    {studyWorkspaceEnabled && !serverActive && aiBuilder && <StudyAiExamBuilder profileId={profileId} itemId={itemId}
+      readOnly={readOnly} onDraft={(spec, questions) => {
+        setTitle(spec.title); setTimeLimit(String(spec.minutes)); setSourceReference('General AI knowledge · review before use');
+        setDraftQuestions(questions); setEditingExam(null); setAiBuilder(false); setNotice('AI draft loaded for review.');
+      }} />}
+    {!serverActive && !aiBuilder && <Panel>
+    <Eyebrow>{studyWorkspaceEnabled ? 'Create a manual mock exam' : 'Mock exams and review'}</Eyebrow>
+    <Body>Create a focused, timed practice attempt using your own source-linked answer key or rubric. Objective questions are checked against your key. {studyWorkspaceEnabled ? 'Written responses are saved for manual review.' : 'Short-answer scores are AI suggestions and may be uncertain.'}</Body>
     {studyItems.length > 0 && <View style={styles.choiceRow}>{studyItems.map((item) => <Button key={item.id}
       label={`${itemId === item.id ? '✓ ' : ''}${item.title}`} variant="tertiary" disabled={busy || readOnly}
       onPress={() => setItemId(item.id)} />)}</View>}
@@ -302,25 +349,85 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
       <Field label="Source or rubric reference" value={readOnly ? '' : sourceReference} onChangeText={setSourceReference} maxLength={300} editable={!busy && !readOnly}
         placeholder="Chapter 4 notes · page 18" helperText="Link the questions to a source you can revisit." />
       <Field label="Time limit in minutes" value={readOnly ? '' : timeLimit} onChangeText={setTimeLimit} keyboardType="number-pad" editable={!busy && !readOnly} />
-      <View style={styles.choiceRow}>{(['multiple_choice', 'true_false', 'short_answer'] as const).map((type) => <Button key={type}
-        label={`${questionType === type ? '✓ ' : ''}${type === 'multiple_choice' ? 'Multiple choice' : type === 'true_false' ? 'True or false' : 'Short answer'}`}
+      <View style={styles.choiceRow}>{(studyWorkspaceEnabled ? studyQuestionTypes : (['multiple_choice', 'true_false', 'short_answer'] as const)).map((type) => <Button key={type}
+        label={`${questionType === type ? '✓ ' : ''}${questionTypeLabel[type]}`}
         variant="tertiary" disabled={busy || readOnly} onPress={() => { setQuestionType(type); setError(null); }} />)}</View>
       <Field label="Question" value={readOnly ? '' : prompt} onChangeText={setPrompt} maxLength={1000} multiline editable={!busy && !readOnly} />
-      {questionType === 'multiple_choice' && <Field label="Answer choices (one per line)" value={readOnly ? '' : optionsText} onChangeText={setOptionsText} maxLength={1000} multiline editable={!busy && !readOnly} />}
-      <Field label={questionType === 'short_answer' ? 'Expected answer (optional)' : 'Correct answer'} value={readOnly ? '' : expectedAnswer} onChangeText={setExpectedAnswer} maxLength={1000} editable={!busy && !readOnly} />
-      {questionType === 'short_answer' && <Field label="Marking rubric" value={readOnly ? '' : rubric} onChangeText={setRubric} maxLength={2000} multiline editable={!busy && !readOnly} />}
+      {isChoiceQuestion(questionType) && <Field label="Answer choices (one per line)" value={readOnly ? '' : optionsText} onChangeText={setOptionsText} maxLength={1000} multiline editable={!busy && !readOnly} />}
+      <Field label={isWrittenQuestion(questionType) ? 'Expected answer (optional)' : questionType === 'multiple_selection'
+        ? 'Correct options (one per line)' : 'Correct answer'} value={readOnly ? '' : expectedAnswer} onChangeText={setExpectedAnswer}
+        multiline={questionType === 'multiple_selection' || isWrittenQuestion(questionType)} maxLength={1000} editable={!busy && !readOnly} />
+      {isWrittenQuestion(questionType) && <Field label="Marking rubric" value={readOnly ? '' : rubric} onChangeText={setRubric} maxLength={2000} multiline editable={!busy && !readOnly} />}
       <Field label="Explanation shown in review" value={readOnly ? '' : explanation} onChangeText={setExplanation} maxLength={1500} multiline editable={!busy && !readOnly} />
+      {studyWorkspaceEnabled && <>
+        <Field label="Marks" value={marks} onChangeText={setMarks} keyboardType="number-pad" maxLength={3} editable={!busy && !readOnly} />
+        <Field label="Topic (optional)" value={questionTopic} onChangeText={setQuestionTopic} maxLength={120} editable={!busy && !readOnly} />
+      </>}
       <Button label={editingQuestionId ? 'Save question changes' : 'Add question to draft'} variant="secondary" disabled={busy || readOnly} onPress={addQuestion} />
       {!readOnly && draftQuestions.length > 0 && <View style={sharedStyles.column}>
-        <Label>Draft questions · {draftQuestions.length}</Label>
-        {draftQuestions.map((question, index) => <View key={question.id} style={styles.row}>
-          <View style={sharedStyles.grow}><Label>{index + 1}. {question.prompt}</Label><Body>{question.type.replace('_', ' ')}</Body></View>
+        <Label>Draft questions · {draftQuestions.length}{studyWorkspaceEnabled ? ' · ' + draftQuestions.reduce((sum, question) => sum + (question.marks ?? 1), 0) + ' marks' : ''}</Label>
+        {draftQuestions.map((question, index) => <View key={question.id} style={styles.record}>
+          <View style={sharedStyles.grow}><Label>{index + 1}. {question.prompt}</Label><Body>{questionTypeLabel[question.type]}{studyWorkspaceEnabled ? ' · ' + (question.marks ?? 1) + ' marks' : ''}</Body></View>
+          {studyWorkspaceEnabled && <View style={styles.choiceRow}>
+            <Button label="Duplicate" variant="tertiary" disabled={busy || readOnly || draftQuestions.length >= 50} onPress={() =>
+              setDraftQuestions((questions) => [...questions.slice(0, index + 1), { ...question, id: randomUUID() }, ...questions.slice(index + 1)])} />
+            <Button label="Move up" variant="tertiary" disabled={busy || readOnly || index === 0} onPress={() => moveQuestion(index, -1)} />
+            <Button label="Move down" variant="tertiary" disabled={busy || readOnly || index === draftQuestions.length - 1} onPress={() => moveQuestion(index, 1)} />
+          </View>}
           <Button label="Edit" variant="tertiary" disabled={busy || readOnly} onPress={() => editQuestion(question)} />
           <Button label="Remove" variant="tertiary" disabled={busy || readOnly} onPress={() => {
             setDraftQuestions((currentQuestions) => currentQuestions.filter((entry) => entry.id !== question.id));
             if (editingQuestionId === question.id) setEditingQuestionId(null);
           }} />
         </View>)}
+      </View>}
+      {studyWorkspaceEnabled && <View style={sharedStyles.column}>
+        <View style={styles.choiceRow}>
+          <Button label="Paste questions" variant="tertiary" disabled={busy || readOnly} onPress={() => { setImportType('questions'); setPasted(''); setImportPreview(null); }} />
+          <Button label="Paste answer key" variant="tertiary" disabled={busy || readOnly || !draftQuestions.length} onPress={() => {
+            setImportType('answers'); setPasted(''); setImportPreview(null);
+          }} />
+          <Button label={showPreview ? 'Close preview' : 'Preview exam'} variant="tertiary" disabled={!draftQuestions.length}
+            onPress={() => setShowPreview(!showPreview)} />
+        </View>
+        {showPreview && draftQuestions.map((question, index) => <View key={question.id} style={styles.record}>
+          <Label>{index + 1}. {question.prompt}</Label>
+          {question.options.map((choice) => <Body key={choice}>{choice}</Body>)}
+        </View>)}
+        {importType && <View style={sharedStyles.column}>
+          <View style={styles.choiceRow}>
+            {documents.filter((document) => document.format === 'pdf' && ['ready','partial'].includes(document.study_processing_status ?? '')).map((document) =>
+              <Button key={document.id} label={'Load text from ' + document.title} variant="tertiary" disabled={busy || readOnly} onPress={async () => {
+                setBusy(true); setError(null);
+                try {
+                  const excerpts = await readStudyMaterial(document.id);
+                  if (!excerpts.length) throw new Error('No readable text is available.');
+                  const text = excerpts.map((entry) => entry.text).join('\n\n');
+                  setPasted(text.slice(0, 10000)); setImportPreview(null);
+                  setNotice('Review the extracted text. Separate questions with blank lines or put one key entry on each line.');
+                } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not open the processed PDF.'); }
+                finally { setBusy(false); }
+              }} />)}
+          </View>
+          <Field label={importType === 'questions' ? 'Questions separated by blank lines' : 'One answer per question, in order'}
+            value={pasted} onChangeText={(value) => { setPasted(value); setImportPreview(null); }} multiline maxLength={10000} editable={!busy && !readOnly} />
+          <Button label="Preview import" variant="secondary" disabled={busy || readOnly || !pasted.trim()} onPress={() => {
+            try {
+              const next = importType === 'questions' ? parseExamQuestionPaste(pasted, randomUUID) : mergeExamAnswerKey(draftQuestions, pasted);
+              if (importType === 'questions' && draftQuestions.length + next.length > 50) throw new Error('An exam can have up to 50 questions.');
+              setImportPreview(next); setError(null);
+            } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not read the pasted content.'); }
+          }} />
+          {importPreview && <>
+            <Body>Review the imported wording, answers, and explanations before saving the exam.</Body>
+            {importPreview.map((entry) => <View key={entry.id}><Label>{entry.prompt}</Label><Body>{entry.expected_answer || 'Answer needs review'}</Body></View>)}
+            <Button label="Apply import" disabled={busy || readOnly} onPress={() => {
+              setDraftQuestions(importType === 'questions' ? [...draftQuestions, ...importPreview] : importPreview);
+              setImportType(null); setImportPreview(null); setPasted('');
+            }} />
+          </>}
+          <Button label="Close import" variant="tertiary" onPress={() => setImportType(null)} />
+        </View>}
       </View>}
       <View style={styles.row}>
         <Button label={editingExam ? 'Save exam changes' : 'Save mock exam'} onPress={() => void saveExam()} busy={busy} disabled={busy || readOnly} />
@@ -353,17 +460,17 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
       </View>}
       <Button label="Leave this attempt" variant="tertiary" disabled={busy} onPress={() => {
         setActiveExamId(null); setStartTime(null); setActiveQuestion(0); setAnswers({}); pendingRequest.current = null;
-        if (draftKey && !title && !sourceReference && draftQuestions.length === 0) void AsyncStorage.removeItem(draftKey).catch(() => undefined);
+        if (draftKey && !title && !sourceReference && draftQuestions.length === 0) void builderDraftStorage!.removeItem(draftKey).catch(() => undefined);
       }} />
     </View>}
 
-    {examsNeedAi && <View style={sharedStyles.row}>
+    {!studyWorkspaceEnabled && examsNeedAi && <View style={sharedStyles.row}>
       <View style={sharedStyles.grow}><Label>{childProfile ? 'Consent to AI assessment of short answers' : 'I am an adult and consent to AI assessment of short answers'}</Label>
         <Body>The exam title, source reference, marking rubric, and short answers go to Bloom’s approved AI provider. Answers stay in your private Study history.</Body></View>
       <Switch accessibilityLabel="Consent to AI mock exam assessment" value={aiConsent} disabled={busy || readOnly}
         onValueChange={(enabled) => void saveAiConsent(enabled)} />
     </View>}
-    {childProfile && examsNeedAi && !consentReady && <Body>Short-answer assessment also needs parent eligibility and consent in Family Space. Objective questions remain available.</Body>}
+    {!studyWorkspaceEnabled && childProfile && examsNeedAi && !consentReady && <Body>Short-answer assessment also needs parent eligibility and consent in Family Space. Objective questions remain available.</Body>}
     {error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
     <Label>Saved exams</Label>
     {exams.length === 0 ? <Body>Add questions and save a mock exam to begin.</Body> : exams.map(({ record, definition }) => <View key={record.id} style={styles.record}>
@@ -388,7 +495,8 @@ export function MockExamPanel({ profileId, items, records, readOnly, onSaved }: 
         <Button label="Keep exam" variant="secondary" disabled={busy} onPress={() => setConfirmDeleteExam(null)} />
       </View>}
     </View>)}
-  </Panel>;
+  </Panel>}
+  </>;
 }
 
 function parseAttempt(record: GrowthRecord): AttemptResult | null {

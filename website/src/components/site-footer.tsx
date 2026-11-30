@@ -36,7 +36,6 @@ export function SiteFooter({ variant = "standard" }: { variant?: "standard" | "f
         </div>
         <div className="waitlist-footer-bottom">
           <span>© {new Date().getFullYear()} Bloom. All rights reserved.</span>
-          <Link href="/waitlist#join">Join the launch list <ArrowRight aria-hidden="true" /></Link>
         </div>
       </footer>
     );
@@ -71,7 +70,7 @@ export function SiteFooter({ variant = "standard" }: { variant?: "standard" | "f
           </div>
           <section className="features-footer-newsletter" aria-labelledby="features-footer-newsletter-title">
             <h2 id="features-footer-newsletter-title">Stay in the loop.</h2>
-            <p>Choose a device for launch updates. Newsletter email is optional.</p>
+            <p>Get launch notifications for the devices you choose.</p>
             <WaitlistForm variant="features-footer" />
           </section>
         </div>
@@ -114,7 +113,7 @@ export function SiteFooter({ variant = "standard" }: { variant?: "standard" | "f
           <Link href="/cookies">Cookies</Link>
           <Link href="/waitlist#join">Launch updates</Link>
         </div>
-        <Link className="button footer-hiw-download" href="/downloads#launch-updates">Get Bloom <ArrowRight aria-hidden="true" /></Link>
+        <Link className="button footer-hiw-download" href="/download">Get Bloom <ArrowRight aria-hidden="true" /></Link>
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Bloom</span>

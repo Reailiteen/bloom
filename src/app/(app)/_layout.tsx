@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Redirect, Stack, router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Redirect, Stack, router, useFocusEffect, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { ActivityIndicator, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Body, Button, ErrorText, Panel, Screen } from '../../components/bloom-ui';
+import { ActivityIndicator, AppState, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BloomImmersiveBrandContext, Body, Button, ErrorText, Panel, Screen } from '../../components/bloom-ui';
 import { BloomAppHeader, BloomDesktopNavigation, BloomDesktopSectionNavigation } from '../../components/app-shell';
 import { trackEvent } from '../../lib/analytics';
 import { useAuth } from '../../lib/auth';
@@ -20,12 +20,16 @@ import { identifyStoreBilling } from '../../lib/store-billing';
 import { useBloomTheme } from '../../lib/theme-context';
 import { ModuleVisibilityProvider } from '../../lib/module-visibility';
 import { isMacDesktop, macosFilter } from '../../lib/macos-blocking';
+import { flushOfflineActivitiesForProfile } from '../../lib/offline-sync-service';
+import { checkInCurrentDevice } from '../../lib/devices';
 
 export default function AppLayout() {
   const { theme } = useBloomTheme();
   const { session, loading, passwordRecovery, profileId, profileLoading, profileError, childProfile, onboardingCompleted, assignedModules, refreshProfile } = useAuth();
   const pathname = usePathname();
-  const { attempt, tap_id: tapId } = useGlobalSearchParams<{ attempt?: string; tap_id?: string }>();
+  const { attempt, tap_id: tapId, session_id: sessionId, subscription_id: subscriptionId, provider } = useGlobalSearchParams<{
+    attempt?: string; tap_id?: string; session_id?: string; subscription_id?: string; provider?: string;
+  }>();
   const { width } = useWindowDimensions();
   const [onboardingCheck, setOnboardingCheck] = useState<{ profileId: string; needsOnboarding: boolean } | null>(null);
   const desktop = isMacDesktop() || (Platform.OS === 'web' && width >= 1024);
@@ -63,12 +67,53 @@ export default function AppLayout() {
     return () => { active = false; };
   }, [childProfile, onboardingCompleted, pathname, profileId, refreshProfile]);
 
-  if (loading || (session && profileLoading)) return <Screen><ActivityIndicator color={theme.colors.action} /></Screen>;
+  useFocusEffect(useCallback(() => {
+    if (pathname === '/onboarding') void refreshProfile();
+    return undefined;
+  }, [pathname, refreshProfile]));
+
+  useEffect(() => {
+    if (!profileId) return;
+    let active = true;
+    let running = false;
+    const flush = () => {
+      if (!active || running || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      running = true;
+      void flushOfflineActivitiesForProfile(profileId).catch(() => undefined).finally(() => { running = false; });
+    };
+    flush();
+    const interval = setInterval(flush, 60_000);
+    const lifecycle = AppState.addEventListener('change', (state) => { if (state === 'active') flush(); });
+    return () => { active = false; clearInterval(interval); lifecycle.remove(); };
+  }, [profileId]);
+
+  useEffect(() => {
+    if (!profileId) return;
+    let active = true;
+    let running = false;
+    const checkIn = () => {
+      if (!active || running || AppState.currentState === 'background' || AppState.currentState === 'inactive') return;
+      running = true;
+      void checkInCurrentDevice(profileId).catch(() => undefined).finally(() => { running = false; });
+    };
+    checkIn();
+    const interval = setInterval(checkIn, 5 * 60_000);
+    const lifecycle = AppState.addEventListener('change', (state) => { if (state === 'active') checkIn(); });
+    return () => { active = false; clearInterval(interval); lifecycle.remove(); };
+  }, [profileId]);
+
+  if (loading || (session && profileLoading)) return <Screen branded><ActivityIndicator color={theme.colors.action} /></Screen>;
   if (passwordRecovery) return <Redirect href={'/reset-password' as Href} />;
   if (!session) return <Redirect href={pathname === '/subscription' && attempt
     ? { pathname: '/sign-in', params: { checkout: attempt, tap_id: tapId } }
-    : buildSignInHref(pathname) as Href} />;
-  if (profileError || !profileId) return <Screen><Panel><ErrorText>{profileError ?? 'Profile unavailable.'}</ErrorText><Button label="Try again" onPress={() => void refreshProfile()} /><Button label="Sign out" secondary onPress={() => { void supabase?.auth.signOut({ scope: 'local' }); }} /></Panel></Screen>;
+    : buildSignInHref(pathname, {
+      attempt: typeof attempt === 'string' ? attempt : undefined,
+      tap_id: typeof tapId === 'string' ? tapId : undefined,
+      session_id: typeof sessionId === 'string' ? sessionId : undefined,
+      subscription_id: typeof subscriptionId === 'string' ? subscriptionId : undefined,
+      provider: typeof provider === 'string' ? provider : undefined,
+    }) as Href} />;
+  if (!profileId) return <Screen branded><Panel><ErrorText>{profileError ?? 'Profile unavailable.'}</ErrorText><Button label="Try again" onPress={() => void refreshProfile()} /><Button label="Sign out" secondary onPress={() => { void supabase?.auth.signOut({ scope: 'local' }); }} /></Panel></Screen>;
   if (isChildRestrictedRoute(pathname, childProfile, assignedModules)) return <Redirect href="/" />;
   const onboardingAllowedRoute = ['/onboarding', '/subscription', '/legal', '/focus', '/reset-password'].includes(pathname);
   if (!childProfile && onboardingCheck?.profileId === profileId && !onboardingCheck.needsOnboarding && pathname === '/onboarding') {
@@ -89,9 +134,14 @@ export default function AppLayout() {
           <View style={styles.workspace}>
             {desktop && !immersive && <BloomDesktopNavigation />}
             <View style={styles.routes}>
+              {profileError && <Panel><ErrorText>{profileError}</ErrorText><Button label="Refresh account status" secondary onPress={() => void refreshProfile()} /></Panel>}
               {desktop && !immersive && <BloomDesktopSectionNavigation />}
               {!immersive && pathname === '/' && <BillingNotice />}
-              <View style={styles.routeStack}><Stack screenOptions={{ headerShown: false }} /></View>
+              <View style={styles.routeStack}>
+                <BloomImmersiveBrandContext.Provider value={immersive && pathname !== '/onboarding'}>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </BloomImmersiveBrandContext.Provider>
+              </View>
             </View>
           </View>
         </View>
@@ -157,10 +207,10 @@ function MacDeepLinkListener() {
 }
 
 function MacBalanceSync() {
-  const { creditsEnabled, creditBalance, loading } = useBloom();
+  const { creditsEnabled, creditBalance, loading, walletError, dataConfirmedAt } = useBloom();
   const roundedBalance = Math.max(0, Math.floor(creditBalance * 100) / 100);
   useEffect(() => {
-    if (!isMacDesktop() || loading) return;
+    if (!isMacDesktop() || loading || walletError || dataConfirmedAt === null) return;
     void macosFilter(
       'syncDisplayBalance',
       undefined,
@@ -172,6 +222,6 @@ function MacBalanceSync() {
       undefined,
       { creditsEnabled, balanceMinutes: roundedBalance },
     ).catch(() => undefined);
-  }, [creditsEnabled, loading, roundedBalance]);
+  }, [creditsEnabled, dataConfirmedAt, loading, roundedBalance, walletError]);
   return null;
 }

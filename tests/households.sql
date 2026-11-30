@@ -82,7 +82,9 @@ begin
   if not exists (select 1 from public.bloom_workout_plans where user_id = '00000000-0000-0000-0000-000000000042' and title = 'Parent-scheduled plan' and scheduled_days = array[1,7]::smallint[]) then
     raise exception 'Parent could not create a scheduled child plan';
   end if;
-  perform public.bloom_update_plan_for_user_scheduled('00000000-0000-0000-0000-000000000042', current_setting('bloom.test_child_plan')::uuid, 'Parent-edited plan', '[{"exercise_id":"10000000-0000-0000-0000-000000000041","sets":2,"target":12}]'::jsonb, array[2,6]::smallint[]);
+  perform public.bloom_update_plan_for_user_v2('00000000-0000-0000-0000-000000000042', current_setting('bloom.test_child_plan')::uuid,
+    (select revision from public.bloom_workout_plans where id = current_setting('bloom.test_child_plan')::uuid),
+    'Parent-edited plan', '[{"exercise_id":"10000000-0000-0000-0000-000000000041","sets":2,"target":12}]'::jsonb, array[2,6]::smallint[]);
   if not exists (select 1 from public.bloom_workout_plans where id = current_setting('bloom.test_child_plan')::uuid and scheduled_days = array[2,6]::smallint[]) then
     raise exception 'Parent could not edit a child plan schedule';
   end if;
@@ -104,9 +106,10 @@ begin
   delete from public.bloom_blocking_rules where id = v_rule;
   get diagnostics v_count = row_count;
   if v_count <> 0 then raise exception 'Child deleted a parent-set rule'; end if;
+  perform public.bloom_register_device('70000000-0000-0000-0000-000000000042', 'Child Android', 'android', true, 'allowed', 'on', 0);
   begin
-    insert into public.bloom_blocking_rules(user_id, platform, target_type, target_identifier)
-      values ((select auth.uid()), 'android', 'app', 'com.example.app');
+    insert into public.bloom_blocking_rules(user_id, platform, target_type, target_identifier, device_id)
+      values ((select auth.uid()), 'android', 'app', 'com.example.app', '70000000-0000-0000-0000-000000000042');
     raise exception using errcode = 'P0002', message = 'Child created a parent-set rule';
   exception when insufficient_privilege then null;
   end;

@@ -1,4 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 import { supabase } from './supabase';
@@ -23,6 +24,20 @@ type AuthState = {
   profileError: string | null;
   refreshProfile: () => Promise<void>;
 };
+
+function profileCacheKey(accountId: string) {
+  return `bloom:profile-cache:v1:${accountId}`;
+}
+
+function cachedProfileState(value: unknown, accountId: string): ProfileState | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as ProfileState;
+  if (candidate.accountId !== accountId || typeof candidate.profileId !== 'string'
+    || typeof candidate.managedChild !== 'boolean' || typeof candidate.childProfile !== 'boolean'
+    || typeof candidate.onboardingCompleted !== 'boolean' || !Array.isArray(candidate.assignedModules)) return null;
+  return { ...candidate, error: null };
+}
+
 const AuthContext = createContext<AuthState>({
   session: null,
   loading: true,
@@ -45,6 +60,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [profile, setProfile] = useState<ProfileState | null>(null);
   const profileVersion = useRef(0);
+  const lastVerifiedProfile = useRef<ProfileState | null>(null);
   const accountId = session?.user.id;
 
   const clearPasswordRecovery = useCallback(() => {
@@ -102,16 +118,35 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     try {
       const { data, error } = await supabase.rpc('bloom_current_profile');
-      if (error || typeof data?.profile_id !== 'string' || typeof data?.managed_child !== 'boolean' || typeof data?.child_profile !== 'boolean' || typeof data?.onboarding_completed !== 'boolean') throw new Error('Profile unavailable');
+      if (error || typeof data?.profile_id !== 'string' || typeof data?.managed_child !== 'boolean' || typeof data?.child_profile !== 'boolean') throw new Error('Profile unavailable');
       const assignedModules = data.child_profile ? await loadMyModuleAssignments() : [];
       if (profileVersion.current === version) {
-        setProfile({ accountId, profileId: data.profile_id, managedChild: data.managed_child, childProfile: data.child_profile, onboardingCompleted: data.onboarding_completed, assignedModules, error: null });
+        const next: ProfileState = { accountId, profileId: data.profile_id, managedChild: data.managed_child,
+          childProfile: data.child_profile,
+          onboardingCompleted: typeof data.onboarding_completed === 'boolean' ? data.onboarding_completed : false,
+          assignedModules, error: null };
+        lastVerifiedProfile.current = next;
+        setProfile(next);
+        void AsyncStorage.setItem(profileCacheKey(accountId), JSON.stringify(next)).catch(() => undefined);
         setSentryUser(data.profile_id, { childProfile: data.child_profile });
         setAnalyticsIdentity(data.profile_id, { childProfile: data.child_profile });
       }
     } catch {
       if (profileVersion.current === version) {
-        setProfile({ accountId, profileId: null, managedChild: false, childProfile: false, onboardingCompleted: false, assignedModules: [], error: 'Could not load your Bloom profile. Check your connection and try again.' });
+        let reusable = lastVerifiedProfile.current?.accountId === accountId ? lastVerifiedProfile.current : null;
+        if (!reusable) {
+          try {
+            const raw = await AsyncStorage.getItem(profileCacheKey(accountId));
+            reusable = raw ? cachedProfileState(JSON.parse(raw), accountId) : null;
+          } catch { reusable = null; }
+        }
+        if (profileVersion.current !== version) return;
+        const fallback: ProfileState = reusable ?? {
+          accountId, profileId: null, managedChild: false, childProfile: false,
+          onboardingCompleted: false, assignedModules: [], error: null,
+        };
+        if (reusable) lastVerifiedProfile.current = reusable;
+        setProfile({ ...fallback, error: 'Could not refresh your Bloom profile. Saved views remain available; reconnect to sync changes.' });
       }
     }
   }, [accountId]);

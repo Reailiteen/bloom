@@ -2,6 +2,7 @@ import { revenueCatProfiles, revenueCatSubscriptions } from './revenuecat-billin
 import { tapMinor, tapResult, verifyTapWebhook } from './tap-billing.ts';
 import { normalizeDodoSubscription, verifyStandardWebhook } from './payments/dodo-adapter.ts';
 import { getActiveMobileProvider, getActiveWebProvider, getWebProvider, registerWebProvider } from './payments/registry.ts';
+import { reconcileWebhookSubscription } from './payments/webhook-reconciliation.ts';
 import type { WebPaymentProviderAdapter } from './payments/types.ts';
 
 const profile = '00000000-0000-4000-8000-000000000001';
@@ -164,6 +165,30 @@ Deno.test('Dodo subscription normalization maps active, grace_period, cancelled,
     metadata: { bloom_profile_id: profile },
   }, now);
   assert(expired.status === 'expired', 'expired subscription should be expired');
+});
+
+Deno.test('out-of-order subscription webhook applies the provider current snapshot', async () => {
+  const staleEvent = normalizeDodoSubscription({
+    subscription_id: 'sub_ordered', product_id: 'pdt_basic_month', status: 'expired',
+    customer: { customer_id: 'cust_1' }, next_billing_date: '2026-05-15T12:00:00Z',
+    metadata: { bloom_profile_id: profile },
+  }, now);
+  const currentProviderSnapshot = normalizeDodoSubscription({
+    subscription_id: 'sub_ordered', product_id: 'pdt_basic_month', status: 'active',
+    customer: { customer_id: 'cust_1' }, previous_billing_date: '2026-05-01T12:00:00Z',
+    next_billing_date: '2026-06-15T12:00:00Z', metadata: { bloom_profile_id: profile },
+  }, now);
+  let fetchedId = '';
+  const result = await reconcileWebhookSubscription({
+    eventId: 'older-event', eventType: 'subscription.expired', reference: 'sub_ordered',
+    subscriptionId: 'sub_ordered', subscription: staleEvent,
+  }, async (subscriptionId) => {
+    fetchedId = subscriptionId;
+    return currentProviderSnapshot;
+  });
+  assert(fetchedId === 'sub_ordered', 'provider was not queried for the subscription reference');
+  assert(result?.status === 'active' && result.endAt === currentProviderSnapshot.endAt,
+    'stale webhook body overrode the provider current snapshot');
 });
 
 Deno.test('Payment provider registry resolves default Dodo + RevenueCat and supports swapping providers', () => {

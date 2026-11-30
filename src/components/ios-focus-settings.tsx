@@ -16,7 +16,7 @@ type Props = {
   error: string | null;
   syncError: string | null;
   websiteRules: WebsiteRule[];
-  managedRules: ChildRule[];
+  managedRules: Omit<ChildRule, 'device_id'>[];
   userId: string | null;
   safariBlocker: SafariContentBlockerState | null;
   websiteInput: string;
@@ -114,7 +114,7 @@ export function IosFocusSettings(props: Props) {
         <MaterialIcons name={showWebsites ? 'expand-less' : 'expand-more'} size={24} color={theme.colors.inkMuted} />
       </Pressable>
       {showWebsites && <View style={styles.details}>
-        <Body>Screen Time enforces up to 50 active blocked websites across Safari, Chrome, Brave, and other browsers. Always rules stay active continuously; During Focus rules apply while Protection is on. Refresh or reopen already-open tabs after turning a rule on.</Body>
+        <Body>Screen Time enforces up to 50 active blocked websites across Safari, Chrome, Brave, and other browsers. Always rules sync to supported devices and stay active with website protection enabled. During Focus rules use the Safari extension on this device. Refresh or reopen already-open tabs after turning a rule on.</Body>
         {props.safariBlocker && !props.safariBlocker.bundled
           ? <Body>Optional: the Safari content blocker extension is not included in this app build.</Body>
           : props.safariBlocker && !props.safariBlocker.stateAvailable

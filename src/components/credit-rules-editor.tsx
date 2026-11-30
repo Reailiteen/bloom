@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Body, Button, ErrorText, Eyebrow, Field, Label, Panel } from './bloom-ui';
 import type { CreditSettings } from '../lib/bloom';
 
-export function CreditRulesEditor({ settings, onSave, subjectLabel = 'your profile' }: { settings: CreditSettings; onSave: (rules: Omit<CreditSettings, 'credits_enabled'>) => Promise<void>; subjectLabel?: string }) {
+export function CreditRulesEditor({ settings, onSave, subjectLabel = 'your profile' }: { settings: CreditSettings; onSave: (rules: Omit<CreditSettings, 'credits_enabled' | 'revision'>) => Promise<void>; subjectLabel?: string }) {
   const [mode, setMode] = useState(settings.credit_mode);
   const [timezone, setTimezone] = useState(settings.credit_timezone);
   const [earningStrategy, setEarningStrategy] = useState(settings.earning_strategy);
@@ -16,7 +16,7 @@ export function CreditRulesEditor({ settings, onSave, subjectLabel = 'your profi
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [pendingRules, setPendingRules] = useState<Omit<CreditSettings, 'credits_enabled'> | null>(null);
+  const [pendingRules, setPendingRules] = useState<Omit<CreditSettings, 'credits_enabled' | 'revision'> | null>(null);
 
   function review() {
     setError(null); setSaved(false);

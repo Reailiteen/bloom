@@ -90,14 +90,18 @@ export async function leaveOrRemoveChild(familyId: string, childId: string) {
   if (error) throw error;
 }
 
-export type ChildRule = { id: string; platform: 'ios' | 'android' | 'macos'; target_type: 'app' | 'website'; target_identifier: string };
+export type ChildRule = { id: string; device_id: string | null; platform: 'ios' | 'android' | 'macos'; target_type: 'app' | 'website'; target_identifier: string };
 export type WebsiteRuleScope = 'always' | 'focus';
 export type WebsiteRule = { id: string; user_id: string; domain: string; scope: WebsiteRuleScope; created_by: string };
 
-export async function loadUserBlockingRules(userId: string, platform: ChildRule['platform']): Promise<ChildRule[]> {
+export async function loadUserBlockingRules(userId: string, platform: ChildRule['platform'], deviceId: string): Promise<ChildRule[]> {
+  const device = await client().from('bloom_devices').select('device_id')
+    .eq('profile_id', userId).eq('device_id', deviceId).eq('platform', platform).maybeSingle();
+  if (device.error) throw device.error;
   const { data, error } = await client().from('bloom_blocking_rules')
-    .select('id,platform,target_type,target_identifier')
-    .eq('user_id', userId).eq('platform', platform).eq('enabled', true).order('created_at');
+    .select('id,platform,target_type,target_identifier,device_id')
+    .eq('user_id', userId).eq('platform', platform).eq('enabled', true)
+    .or(device.data ? `target_type.eq.website,device_id.eq.${deviceId}` : 'target_type.eq.website').order('created_at');
   if (error) throw error;
   return (data ?? []) as ChildRule[];
 }
@@ -112,17 +116,18 @@ export async function loadWebsiteRules(userId: string): Promise<WebsiteRule[]> {
 
 export async function loadChild(childId: string) {
   const db = client();
-  const [settings, balance, plans, rules, websiteRules, workoutAnalytics, planProgress, growthActivity] = await Promise.all([
-    db.from('bloom_settings').select('credits_enabled,credit_mode,credit_timezone,earning_strategy,reps_per_award,rep_award_minutes,exercise_minutes_per_award,time_award_minutes,super_daily_cap_minutes,weekly_workout_target,weekly_credit_target_minutes').eq('user_id', childId).maybeSingle(),
+  const [settings, balance, plans, rules, websiteRules, workoutAnalytics, planProgress, growthActivity, blockingDevices] = await Promise.all([
+    db.from('bloom_settings').select('revision,credits_enabled,credit_mode,credit_timezone,earning_strategy,reps_per_award,rep_award_minutes,exercise_minutes_per_award,time_award_minutes,super_daily_cap_minutes,weekly_workout_target,weekly_credit_target_minutes').eq('user_id', childId).maybeSingle(),
     db.rpc('bloom_parent_child_balance', { p_child_id: childId }),
-    db.from('bloom_workout_plans').select('id,title,created_at,scheduled_days,bloom_plan_exercises(position,sets,target_reps,target_seconds,target_weight_kg,target_distance_km,exercise:exercises(id,name,measurement_type,description,instructions,media_link))').eq('user_id', childId).order('created_at', { ascending: false }),
-    db.from('bloom_blocking_rules').select('id,platform,target_type,target_identifier').eq('user_id', childId).order('created_at'),
+    db.from('bloom_workout_plans').select('id,title,revision,created_at,scheduled_days,bloom_plan_exercises(position,sets,target_reps,target_seconds,target_weight_kg,target_distance_km,exercise:exercises(id,name,measurement_type,description,instructions,media_link))').eq('user_id', childId).order('created_at', { ascending: false }),
+    db.from('bloom_blocking_rules').select('id,platform,target_type,target_identifier,device_id').eq('user_id', childId).order('created_at'),
     db.from('bloom_website_rules').select('id,user_id,domain,scope,created_by').eq('user_id', childId).order('scope').order('created_at'),
     db.rpc('bloom_workout_analytics', { p_user_id: childId }),
     db.rpc('bloom_weekly_plan_progress', { p_user_id: childId }),
     db.rpc('bloom_parent_child_growth_activity', { p_child_id: childId }),
+    db.rpc('bloom_blocking_rule_devices', { p_child_id: childId }),
   ]);
-  for (const result of [settings, balance, plans, rules, websiteRules, workoutAnalytics, planProgress, growthActivity]) if (result.error) throw result.error;
+  for (const result of [settings, balance, plans, rules, websiteRules, workoutAnalytics, planProgress, growthActivity, blockingDevices]) if (result.error) throw result.error;
   if (!settings.data) throw new Error('The child needs to open Bloom before settings can be managed.');
   const activity = (growthActivity.data ?? []) as Record<string, unknown>[];
   return {
@@ -130,6 +135,7 @@ export async function loadChild(childId: string) {
     balance: Number(balance.data ?? 0),
     plans: (plans.data ?? []) as unknown as WorkoutPlan[],
     rules: (rules.data ?? []) as ChildRule[],
+    blockingDevices: (blockingDevices.data ?? []) as { device_id: string; display_name: string; platform: 'android' | 'macos' }[],
     websiteRules: (websiteRules.data ?? []) as WebsiteRule[],
     growthActivity: activity.map((row) => ({
       id: String(row.id), moduleId: row.module_id as 'study' | 'read',
@@ -176,11 +182,18 @@ export async function adjustChildCredit(childId: string, requestId: string, minu
   if (error) throw error;
 }
 
-export async function addChildRule(childId: string, platform: ChildRule['platform'], type: ChildRule['target_type'], identifier: string) {
+export async function addChildRule(childId: string, platform: ChildRule['platform'], type: ChildRule['target_type'], identifier: string, deviceId: string | null) {
   const target_identifier = type === 'website' ? canonicalWebsiteDomain(identifier) : identifier.trim();
   if (!target_identifier) throw new Error(type === 'website' ? 'Enter a valid website URL or domain.' : 'Enter an app identifier.');
-  const { error } = await client().from('bloom_blocking_rules').insert({ user_id: childId, platform, target_type: type, target_identifier });
+  const { error } = await client().from('bloom_blocking_rules').insert({ user_id: childId, platform, target_type: type, target_identifier, device_id: deviceId });
   if (error) throw error;
+}
+
+export async function assignChildAppRule(childId: string, ruleId: string, deviceId: string) {
+  const { data, error } = await client().from('bloom_blocking_rules').update({ device_id: deviceId })
+    .eq('user_id', childId).eq('id', ruleId).eq('target_type', 'app').select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('App rule was not found.');
 }
 
 export async function deleteChildRule(childId: string, id: string) {

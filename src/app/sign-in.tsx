@@ -5,6 +5,7 @@ import { Body, BloomWordmark, Button, ErrorText, Eyebrow, Field, Heading, Panel,
 import { trackEvent } from '../lib/analytics';
 import { useAuth } from '../lib/auth';
 import { validateInternalReturnPath } from '../lib/auth-return-path';
+import { isMacDesktop } from '../lib/macos-blocking';
 import { captureException } from '../lib/sentry';
 import { createTransientSupabaseClient, supabase } from '../lib/supabase';
 import { getSavedChild, restoreChildSession } from '../lib/profile-switch';
@@ -25,6 +26,7 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [showFamilyOptions, setShowFamilyOptions] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [pairingCode, setPairingCode] = useState('');
   const [linking, setLinking] = useState(false);
@@ -40,7 +42,7 @@ export default function SignInScreen() {
     return () => { active = false; };
   }, []);
 
-  if (loading) return <Screen><ActivityIndicator color={theme.colors.action} /></Screen>;
+  if (loading) return <Screen branded><ActivityIndicator color={theme.colors.action} /></Screen>;
   if (session) return <Redirect href={checkout && /^[a-f0-9-]{36}$/i.test(checkout)
     ? { pathname: '/subscription', params: { attempt: checkout, tap_id: tapId } }
     : (validatedNext ?? '/') as Href} />;
@@ -57,7 +59,11 @@ export default function SignInScreen() {
       if (result.error) throw result.error;
       if (signingUp) {
         void trackEvent('signup_completed', { source: 'email' });
-        if (!result.data.session) setMessage('Check your email to confirm your account, then sign in.');
+        if (!result.data.session) {
+          setSigningUp(false);
+          setPassword('');
+          setMessage('Check your email to confirm your account, then enter your password to sign in.');
+        }
       } else {
         void trackEvent('login_completed', { source: 'email' });
       }
@@ -70,13 +76,22 @@ export default function SignInScreen() {
   async function requestPasswordReset() {
     if (!supabase) return;
     if (!email.trim()) { setError('Enter your email address.'); return; }
+    let redirectTo = 'bloomexercise://reset-password';
+    if (Platform.OS === 'web') {
+      const configuredOrigin = process.env.EXPO_PUBLIC_BLOOM_WEB_URL?.trim();
+      const browserOrigin = !isMacDesktop() && typeof window !== 'undefined' ? window.location.origin : '';
+      try {
+        const origin = new URL(configuredOrigin || browserOrigin);
+        const local = origin.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+        if (origin.protocol !== 'https:' && !local) throw new Error('Invalid recovery origin');
+        redirectTo = new URL('/reset-password', origin.origin).href;
+      } catch {
+        setError('Open the Bloom web app and request your reset link there.');
+        return;
+      }
+    }
     setBusy(true); setError(null); setMessage(null);
     try {
-      const webBase = process.env.EXPO_PUBLIC_BLOOM_WEB_URL?.trim()?.replace(/\/$/, '')
-        || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : '');
-      const redirectTo = Platform.OS === 'web' && webBase
-        ? `${webBase}/reset-password`
-        : 'bloomexercise://reset-password';
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
       if (resetError) throw resetError;
       setMessage('If an account exists for that email, a password reset link has been sent.');

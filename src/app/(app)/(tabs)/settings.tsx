@@ -34,7 +34,7 @@ type RewardPillar = (typeof rewardPillars)[number]['id'];
 
 export default function SettingsScreen() {
   const { profileId, managedChild, childProfile, assignedModules } = useAuth();
-  const { creditsEnabled, creditSettings, creditBalance, loading, error, refresh, setCreditsEnabled, saveCreditRules } = useBloom();
+  const { creditsEnabled, creditSettings, creditBalance, loading, error, walletError, refresh, setCreditsEnabled, saveCreditRules } = useBloom();
   const { mode, setMode, theme, displayScale, setDisplayScale } = useBloomTheme();
   const { language, setLanguage, restartRequired } = useLocale();
   const { visibleModules, loaded: visibilityLoaded, setModuleVisibility } = useModuleVisibility();
@@ -120,7 +120,7 @@ export default function SettingsScreen() {
     catch { setActionError('Could not close screen-time access. Please try again.'); return; }
     void trackEvent('logout_completed');
     resetAnalytics();
-    const { error: signOutError } = await supabase!.auth.signOut();
+    const { error: signOutError } = await supabase!.auth.signOut({ scope: 'local' });
     if (signOutError) setActionError('Could not sign out. Please try again.');
   }
 
@@ -215,6 +215,7 @@ export default function SettingsScreen() {
           <Body>Earned Access uses your minutes to unlock only the apps, sites, and categories selected on this device. {blockingStatus ? `${blockingStatus.appCount + blockingStatus.websiteCount + blockingStatus.categoryCount} selected.` : 'Device selection status is unavailable.'}</Body>
           <Body>A saved selection does not mean blocking is active. Check the status above; this device’s blocking permission must be ready.</Body>
           <Body>{Math.round(creditBalance * 100) / 100} minutes in your shared balance. Credit earning rules are directly below.</Body>
+          {walletError && <ErrorText>{walletError}</ErrorText>}
           <Body>Once an Earned Access session starts, its countdown continues until the session ends, including while an app is idle or another Focus rule blocks it.</Body>
           <Button label={blockingStatus?.active ? 'Pause Earned Access' : 'Enable Earned Access'} onPress={() => void toggleEarnedAccess()} busy={blockingBusy} disabled={blockingBusy || !blockingStatus || (!blockingStatus.active && blockingStatus.appCount + blockingStatus.websiteCount + blockingStatus.categoryCount === 0)} />
         </View>
@@ -291,7 +292,7 @@ export default function SettingsScreen() {
 
       <Button label="Sign out" variant="secondary" onPress={() => void signOut()} />
       <SettingsAccordion title="Show Pillars" icon="dashboard">
-        <Body>Choose which Bloom spaces appear in your Home and main navigation. Your saved activity and goals stay in your profile.</Body>
+        <Body>Choose which Bloom spaces appear in your Home and main navigation on this device. Visibility is saved per profile here; language and appearance are shared device settings. Unsent drafts and Focus selections also stay here. Saved activity, goals, reading progress, plans, and credits sync through your profile.</Body>
         {!visibilityLoaded && <Body>Loading your saved choices.</Body>}
         {moduleManifest.filter((module) => module.available && (!childProfile || assignedModules.includes(module.id))).map((module) => {
           const selected = visibleModules.includes(module.id);

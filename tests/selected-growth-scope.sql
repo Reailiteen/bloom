@@ -17,6 +17,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000281
 do $$
 declare
   v_subject uuid;
+  v_long_subject uuid;
   v_course uuid;
   v_lesson uuid;
   v_assignment uuid;
@@ -26,6 +27,7 @@ declare
   v_checklist uuid;
   v_focus uuid;
   v_focus_retry uuid;
+  v_plan_revision bigint;
   v_record uuid;
   v_record_retry uuid;
   v_ai_request uuid := '90000000-0000-0000-0000-000000000293';
@@ -47,6 +49,8 @@ declare
   v_child_reward_event uuid;
   v_approved_reward numeric;
   v_growth_session uuid;
+  v_study_summary jsonb;
+  v_study_timezone text;
   v_reading_item uuid;
   v_sunday date := current_date - extract(dow from current_date)::integer;
   v_duration integer;
@@ -71,12 +75,32 @@ begin
     '90000000-0000-0000-0000-000000000283');
   v_assignment := public.bloom_create_growth_child(v_lesson, 'assignment', 'Practice set', '', null,
     '90000000-0000-0000-0000-000000000284');
+  v_long_subject := public.bloom_create_growth_item('study', 'subject', 'Research project', '', null, 1000,
+    '90000000-0000-0000-0000-000000000294');
+  v_plan_revision := public.bloom_get_study_plan_revision();
   begin
-    perform public.bloom_save_study_plan(jsonb_build_array(
+    perform public.bloom_save_study_plan_v2(v_plan_revision, jsonb_build_array(
       jsonb_build_object('item_id', v_assignment, 'day_of_week', 0, 'target_minutes', 50)));
     raise exception using errcode = 'P0002', message = 'Study plan accepted less than the subject target';
   exception when raise_exception then if sqlerrm <> 'Schedule each subject for exactly its weekly target' then raise; end if; end;
-  perform public.bloom_save_study_plan(jsonb_build_array(
+  v_plan_revision := public.bloom_save_study_plan_v2(v_plan_revision, jsonb_build_array(
+    jsonb_build_object('item_id', v_course, 'day_of_week', 0, 'target_minutes', 60),
+    jsonb_build_object('item_id', v_long_subject, 'day_of_week', 1, 'target_minutes', 1000)));
+  begin
+    perform public.bloom_save_study_plan_v2(v_plan_revision - 1, jsonb_build_array(
+      jsonb_build_object('item_id', v_course, 'day_of_week', 0, 'target_minutes', 60),
+      jsonb_build_object('item_id', v_long_subject, 'day_of_week', 1, 'target_minutes', 1000)));
+    raise exception 'A stale Study schedule save was accepted';
+  exception when sqlstate '40001' then
+    if sqlerrm <> 'Study schedule changed on another device. Refresh it and try again.' then raise; end if;
+  end;
+  if not exists (select 1 from public.bloom_study_plan_slots where profile_id = bloom_private.current_profile_id()
+      and item_id = v_long_subject and target_minutes = 1000) then
+    raise exception 'A valid four-digit Study session was rejected or changed';
+  end if;
+  perform public.bloom_patch_growth_item(v_long_subject,
+    (select revision from public.bloom_growth_items where id = v_long_subject), '{"state":"archived"}'::jsonb);
+  v_plan_revision := public.bloom_save_study_plan_v2(v_plan_revision, jsonb_build_array(
     jsonb_build_object('item_id', v_assignment, 'day_of_week', 0, 'target_minutes', 20),
     jsonb_build_object('item_id', v_course, 'day_of_week', 3, 'target_minutes', 40)));
   if (select count(*) from public.bloom_study_plan_slots where profile_id = bloom_private.current_profile_id()) <> 2 then
@@ -96,7 +120,8 @@ begin
     '90000000-0000-0000-0000-000000000287');
   v_checklist := public.bloom_create_growth_child(v_task, 'checklist', 'Save citations', '', null,
     '90000000-0000-0000-0000-000000000288');
-  perform public.bloom_update_growth_item(v_task, 'Find sources', '', current_date + 3, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_task,
+    (select revision from public.bloom_growth_items where id = v_task), '{"state":"completed","progress_percent":100}'::jsonb);
   if not exists (select 1 from public.bloom_growth_items where id = v_task and state = 'completed')
     or not exists (select 1 from public.bloom_growth_items where id = v_project and state = 'active')
     or not exists (select 1 from public.bloom_growth_items where id = v_milestone and state = 'active')
@@ -172,18 +197,22 @@ begin
   perform public.bloom_save_growth_reward_rules(bloom_private.current_profile_id(), 'tasks', true, 7, 10, 20, 5, false);
   v_reward_task := public.bloom_create_growth_item('tasks', 'task', 'First reward task', '', null, null,
     '90000000-0000-0000-0000-000000000298');
-  perform public.bloom_update_growth_item(v_reward_task, 'First reward task', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_reward_task,
+    (select revision from public.bloom_growth_items where id = v_reward_task), '{"state":"completed","progress_percent":100}'::jsonb);
   v_second_reward_task := public.bloom_create_growth_item('tasks', 'task', 'Second reward task', '', null, null,
     '90000000-0000-0000-0000-000000000299');
-  perform public.bloom_update_growth_item(v_second_reward_task, 'Second reward task', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_second_reward_task,
+    (select revision from public.bloom_growth_items where id = v_second_reward_task), '{"state":"completed","progress_percent":100}'::jsonb);
   select coalesce(sum(amount_minutes), 0) into v_reward_total from public.bloom_credit_ledger
     where user_id = bloom_private.current_profile_id() and growth_module_id = 'tasks' and entry_type = 'earned';
   if v_reward_total <> 10 or (select awarded_minutes from public.bloom_growth_reward_events
       where profile_id = bloom_private.current_profile_id() and source_id = v_second_reward_task) <> 3 then
     raise exception 'Growth task rewards did not obey the per-module daily cap';
   end if;
-  perform public.bloom_update_growth_item(v_second_reward_task, 'Second reward task', '', null, 'active', 0);
-  perform public.bloom_update_growth_item(v_second_reward_task, 'Second reward task', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_second_reward_task,
+    (select revision from public.bloom_growth_items where id = v_second_reward_task), '{"state":"active","progress_percent":0}'::jsonb);
+  perform public.bloom_patch_growth_item(v_second_reward_task,
+    (select revision from public.bloom_growth_items where id = v_second_reward_task), '{"state":"completed","progress_percent":100}'::jsonb);
   select coalesce(sum(amount_minutes), 0) into v_reward_total from public.bloom_credit_ledger
     where user_id = bloom_private.current_profile_id() and growth_module_id = 'tasks' and entry_type = 'earned';
   if v_reward_total <> 10 or (select count(*) from public.bloom_credit_ledger
@@ -199,7 +228,8 @@ begin
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000282', true);
   v_child_reward_task := public.bloom_create_growth_item('tasks', 'task', 'Child reward task', '', null, null,
     '90000000-0000-0000-0000-000000000300');
-  perform public.bloom_update_growth_item(v_child_reward_task, 'Child reward task', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_child_reward_task,
+    (select revision from public.bloom_growth_items where id = v_child_reward_task), '{"state":"completed","progress_percent":100}'::jsonb);
   select id into v_child_reward_event from public.bloom_growth_reward_events
     where profile_id = bloom_private.current_profile_id() and source_id = v_child_reward_task and status = 'pending';
   if v_child_reward_event is null or exists (select 1 from public.bloom_credit_ledger
@@ -238,6 +268,21 @@ begin
   if (select awarded_minutes from public.bloom_growth_reward_events where profile_id = bloom_private.current_profile_id()
       and source_type = 'session' and source_id = v_growth_session) is distinct from 5 then
     raise exception 'Completed Study session did not use the shared reward rules';
+  end if;
+  select coalesce(nullif(credit_timezone, ''), 'UTC') into v_study_timezone
+  from public.bloom_settings where user_id = bloom_private.current_profile_id();
+  v_study_summary := public.bloom_study_progress_summary();
+  if v_study_summary->>'time_zone' is distinct from v_study_timezone
+    or (v_study_summary->>'today_key')::date is distinct from (statement_timestamp() at time zone v_study_timezone)::date
+    or (v_study_summary->>'today_key')::date - (v_study_summary->>'week_start_key')::date not between 0 and 6
+    or (v_study_summary->>'today_sessions')::bigint < 1
+    or (v_study_summary->>'today_subject_count')::bigint < 1
+    or (v_study_summary->>'week_sessions')::bigint < 1
+    or (v_study_summary->>'week_subject_count')::bigint < 1
+    or (v_study_summary->>'all_time_sessions')::bigint < 1
+    or jsonb_array_length(v_study_summary->'today_activities') < 1
+    or (v_study_summary->>'week_rewarded_minutes')::numeric < 5 then
+    raise exception 'Study progress summary omitted profile-timezone activity or approved rewards: %', v_study_summary;
   end if;
   perform public.bloom_save_growth_reward_rules('00000000-0000-0000-0000-000000000281', 'read', true, 5, 10, 20, 0, false);
   v_reading_item := public.bloom_create_growth_item('read', 'reading', 'Reward test reading', '', null, null,

@@ -114,7 +114,8 @@ begin
   v_task1 := public.bloom_create_growth_item('tasks', 'task', 'Cap Task 1', '', null, null, '90000000-0000-0000-0000-000000000517');
   v_task2 := public.bloom_start_task_focus(v_task1, '90000000-0000-0000-0000-000000000518');
   perform public.bloom_finish_task_focus(v_task2);
-  perform public.bloom_update_growth_item(v_task1, 'Cap Task 1', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_task1,
+    (select revision from public.bloom_growth_items where id = v_task1), '{"state":"completed","progress_percent":100}'::jsonb);
 
   select coalesce(sum(amount_minutes), 0) into v_total
   from public.bloom_credit_ledger
@@ -128,7 +129,8 @@ begin
   perform public.bloom_save_growth_reward_rules('00000000-0000-0000-0000-000000000502', 'tasks', true, 12, 60, 60, 0, true);
   perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000502', true);
   v_child_task := public.bloom_create_growth_item('tasks', 'task', 'Child Cap Task', '', null, null, '90000000-0000-0000-0000-000000000519');
-  perform public.bloom_update_growth_item(v_child_task, 'Child Cap Task', '', null, 'completed', 100);
+  perform public.bloom_patch_growth_item(v_child_task,
+    (select revision from public.bloom_growth_items where id = v_child_task), '{"state":"completed","progress_percent":100}'::jsonb);
   select id into v_child_event from public.bloom_growth_reward_events
   where profile_id = '00000000-0000-0000-0000-000000000502' and source_id = v_child_task;
 

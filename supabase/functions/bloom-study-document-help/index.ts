@@ -1,5 +1,6 @@
 import { createFireworksJsonProvider } from '../_shared/ai-provider.ts';
 import { body, preliminary, reply } from '../_shared/child-pairing.ts';
+import { validateDocumentAnswer } from '../_shared/document-help-validation.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { extractDocxSections, extractPdfSections, selectRelevantSections, type ExtractedSection } from '../_shared/document-extract.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
@@ -35,28 +36,6 @@ async function limitedJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-function normalize(value: string) { return value.toLocaleLowerCase().replace(/\s+/g, ' ').trim(); }
-
-function validateAnswer(output: unknown, sections: ExtractedSection[]) {
-  if (!output || typeof output !== 'object' || Array.isArray(output)) throw new Error('Invalid document answer');
-  const value = output as Record<string, unknown>;
-  const answer = typeof value.answer === 'string' ? value.answer.trim() : '';
-  const uncertainty = typeof value.uncertainty === 'string' ? value.uncertainty.trim() : '';
-  if (!answer || answer.length > 4000 || !uncertainty || uncertainty.length > 500 || !Array.isArray(value.citations)
-    || value.citations.length < 1 || value.citations.length > 8 || identifiers.test(answer) || unsafe.test(answer)
-    || identifiers.test(uncertainty) || unsafe.test(uncertainty)) throw new Error('Invalid document answer');
-  const citations = value.citations.map((citation) => {
-    if (!citation || typeof citation !== 'object' || Array.isArray(citation)) throw new Error('Invalid citation');
-    const row = citation as Record<string, unknown>;
-    const reference = typeof row.reference === 'string' ? row.reference.trim() : '';
-    const quote = typeof row.quote === 'string' ? row.quote.trim() : '';
-    const source = sections.find((section) => section.reference === reference);
-    if (!source || !quote || quote.length > 500 || !normalize(source.text).includes(normalize(quote))) throw new Error('Unverified citation');
-    return { reference, quote };
-  });
-  return { answer, uncertainty, citations };
-}
-
 Deno.serve(async (request) => {
   const early = preliminary(request); if (early) return early;
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
@@ -86,18 +65,23 @@ Deno.serve(async (request) => {
       await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); started = false;
       return reply(403, { error: 'AI document help for child profiles is not available yet.' });
     }
-    const { data: file, error: downloadError } = await admin.storage.from('bloom-growth-content').download(parsed.storage_path);
-    if (downloadError || !file) throw new Error('Private document unavailable');
-    if (typeof file.size === 'number' && (file.size <= 0 || file.size > 10 * 1024 * 1024)) {
-      throw new Error('Invalid document size');
+    const profileId = /^([0-9a-f-]{36})\/study\//i.exec(parsed.storage_path)?.[1];
+    if (!profileId) throw new Error('Invalid private source path');
+    const indexed = await admin.rpc('bloom_study_material_excerpts', { p_document: documentId, p_profile: profileId });
+    if (indexed.error) throw new Error('Source index unavailable');
+    let sections = Array.isArray(indexed.data) ? indexed.data as ExtractedSection[] : [];
+    if (!sections.length) {
+      if (parsed.format === 'pptx') {
+        await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); started = false;
+        return reply(409, { error: 'Wait for processing to finish, or paste an excerpt into the Study tutor.' });
+      }
+      const { data: file, error: downloadError } = await admin.storage.from('bloom-growth-content').download(parsed.storage_path);
+      if (downloadError || !file || file.size <= 0 || file.size > 10 * 1024 * 1024) throw new Error('Private document unavailable');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (parsed.format === 'pdf') sections = await extractPdfSections(bytes);
+      else if (parsed.format === 'docx') sections = extractDocxSections(bytes);
+      else throw new Error('Unsupported Study document format');
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new Error('Invalid document size');
-    let sections: ExtractedSection[];
-    const extractOptions = { maxMs: 5000, maxBytes: 10 * 1024 * 1024 };
-    if (parsed.format === 'pdf') sections = await extractPdfSections(bytes, extractOptions);
-    else if (parsed.format === 'docx') sections = extractDocxSections(bytes, extractOptions);
-    else throw new Error('Unsupported Study document format');
     const relevant = selectRelevantSections(sections, prompt);
     if (!relevant.length) throw new Error('No relevant text found');
     const userData = JSON.stringify({ title: parsed.title, question: prompt, excerpts: relevant });
@@ -113,7 +97,7 @@ Deno.serve(async (request) => {
       maxTokens: 1400,
       temperature: 0.1,
     });
-    const answer = validateAnswer(rawAnswer, relevant);
+    const answer = validateDocumentAnswer(rawAnswer, relevant);
     const { data: saved, error: saveError } = await admin.rpc('bloom_finish_document_help_request', {
       p_request_id: requestId, p_prompt: prompt, p_answer: answer.answer, p_uncertainty: answer.uncertainty,
       p_citations: answer.citations,

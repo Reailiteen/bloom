@@ -76,6 +76,16 @@ begin
     or (v_export->'data'->'growth_items'->0->>'title') <> 'Personal Book' then
     raise exception 'Export payload mismatch: %', v_export;
   end if;
+  if jsonb_typeof(v_export->'data'->'study_plan_slots') <> 'array'
+    or jsonb_typeof(v_export->'data'->'study_plan_changes') <> 'array'
+    or jsonb_typeof(v_export->'data'->'weekly_pillar_goals') <> 'array'
+    or jsonb_typeof(v_export->'data'->'blocking_rules') <> 'array'
+    or jsonb_typeof(v_export->'data'->'website_rules') <> 'array'
+    or jsonb_typeof(v_export->'data'->'growth_reward_events') <> 'array'
+    or jsonb_typeof(v_export->'data'->'competition_participation') <> 'array'
+    or jsonb_typeof(v_export->'data'->'coach_proposals') <> 'array' then
+    raise exception 'Account export is missing a server-saved feature category';
+  end if;
 
   -- Active Family parent routes to needs_family_review and preserves wallets.
   v_fam_job := public.bloom_request_account_deletion('00000000-0000-0000-0000-000000000903', '00000000-0000-0000-0000-000000000903');

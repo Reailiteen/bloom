@@ -45,8 +45,9 @@ do $$ begin
   if not exists (select 1 from public.exercises where id = current_setting('bloom.custom_id')::uuid) then
     raise exception 'Parent cannot see child exercise';
   end if;
-  perform public.bloom_update_plan_for_user('00000000-0000-0000-0000-000000000102', current_setting('bloom.custom_plan')::uuid,
-    'Updated', jsonb_build_array(jsonb_build_object('exercise_id', current_setting('bloom.custom_id'), 'sets', 2, 'target', 12)));
+  perform public.bloom_update_plan_for_user_v2('00000000-0000-0000-0000-000000000102', current_setting('bloom.custom_plan')::uuid,
+    (select revision from public.bloom_workout_plans where id = current_setting('bloom.custom_plan')::uuid),
+    'Updated', jsonb_build_array(jsonb_build_object('exercise_id', current_setting('bloom.custom_id'), 'sets', 2, 'target', 12)), array[]::smallint[]);
   begin
     perform public.bloom_create_plan_for_user('00000000-0000-0000-0000-000000000102', 'Wrong owner',
       jsonb_build_array(jsonb_build_object('exercise_id', current_setting('bloom.parent_exercise'), 'sets', 1, 'target', 10)));

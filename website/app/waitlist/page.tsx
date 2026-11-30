@@ -1,9 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import {
-  ArrowRight,
   BookOpen,
   CircleCheck,
   Dumbbell,
@@ -48,7 +46,7 @@ const pillars = [
     title: "Study",
     image: `${imageRoot}/pillar-study.webp`,
     alt: "An open notebook and pen on a softly sunlit study desk.",
-    color: "#347fd1",
+    color: "#245c9d",
     Icon: BookOpen,
   },
   {
@@ -56,7 +54,7 @@ const pillars = [
     title: "Exercise",
     image: `${imageRoot}/pillar-exercise.webp`,
     alt: "A dumbbell and exercise mat in natural light.",
-    color: "#24965a",
+    color: "#236b3e",
     Icon: Dumbbell,
   },
   {
@@ -64,7 +62,7 @@ const pillars = [
     title: "Read",
     image: `${imageRoot}/pillar-read.webp`,
     alt: "A stack of books in warm afternoon light.",
-    color: "#c54b85",
+    color: "#a73267",
     Icon: BookOpen,
   },
   {
@@ -72,7 +70,7 @@ const pillars = [
     title: "Tasks",
     image: `${imageRoot}/pillar-tasks.webp`,
     alt: "A checked task planner and pen on a purple surface.",
-    color: "#8050d2",
+    color: "#7340af",
     Icon: CircleCheck,
   },
 ] as const;
@@ -206,7 +204,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
             <article className="waitlist-benefit" style={{ "--waitlist-stage-delay": "0ms" } as CSSProperties}>
               <ShieldCheck aria-hidden="true" />
               <h3>Your data, your control</h3>
-              <p>Website analytics are optional. Bloom’s app privacy details are still being finalized.</p>
+              <p>Bloom’s app privacy details are still being finalized.</p>
             </article>
             <article className="waitlist-benefit" style={{ "--waitlist-stage-delay": "110ms" } as CSSProperties}>
               <Layers aria-hidden="true" />
@@ -219,7 +217,6 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
               <p>Use technology with intention while building habits beyond the screen.</p>
             </article>
           </div>
-          <Link className="waitlist-privacy-link" href="/privacy-policy">Read the current Privacy Policy draft <ArrowRight aria-hidden="true" /></Link>
         </div>
       </section>
 
@@ -231,7 +228,6 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
             <p>Quick answers about Bloom and the waitlist.</p>
           </header>
           <div className="waitlist-faq-list"><FAQList items={questions} indicator="chevron" /></div>
-          <Image className="waitlist-faq-foliage" src={`${imageRoot}/faq-botanical.webp`} alt="" aria-hidden="true" width={550} height={270} sizes="160px" />
         </div>
       </section>
 

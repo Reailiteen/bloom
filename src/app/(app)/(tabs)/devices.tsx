@@ -21,14 +21,15 @@ function runtimePlatform(): DevicePlatform {
 
 function DeviceRow({ device, current = false, onPress }: { device: BloomDevice; current?: boolean; onPress: () => void }) {
   const { theme } = useBloomTheme();
-  const stale = isDeviceStale(device.last_seen_at);
+  const protectionStale = !device.status_checked_at || isDeviceStale(device.status_checked_at);
+  const protectionCheckedAt = device.status_checked_at ? new Date(device.status_checked_at).toLocaleString(getAppLocale()) : 'never';
   const icon = device.platform === 'ios' ? 'phone-iphone' : device.platform === 'android' ? 'phone-android' : device.platform === 'macos' ? 'laptop-mac' : 'devices';
   return <Pressable accessibilityRole="button" accessibilityLabel={`${device.display_name}, ${device.platform}, ${current ? 'this device' : 'open device details'}`} onPress={onPress} style={({ pressed }) => [styles.deviceRow, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }, pressed && styles.pressed]}>
     <MaterialIcons name={icon} size={22} color={theme.colors.action} />
     <View style={sharedStyles.grow}>
       <Label>{device.display_name}</Label>
       <Body>{current ? 'This device' : device.platform} · last seen {new Date(device.last_seen_at).toLocaleString(getAppLocale())}</Body>
-      <Body>{stale ? 'Status may be out of date; this device has not checked in recently.' : `${device.blockingState === 'on' ? 'Blocking on' : device.blockingState === 'off' ? 'Blocking off' : device.blockingState === 'needs_attention' ? 'Blocking needs attention' : 'Blocking status unavailable'} · ${device.permissionState === 'allowed' ? 'permission allowed' : device.permissionState === 'needs_setup' ? 'permission needs setup' : 'permission status unavailable'}`}</Body>
+      <Body>{protectionStale ? `Protection status has not been checked recently; last checked ${protectionCheckedAt}.` : `${device.blockingState === 'on' ? 'Blocking on' : device.blockingState === 'off' ? 'Blocking off' : device.blockingState === 'needs_attention' ? 'Blocking needs attention' : 'Blocking status unavailable'} · ${device.permissionState === 'allowed' ? 'permission allowed' : device.permissionState === 'needs_setup' ? 'permission needs setup' : 'permission status unavailable'} · checked ${protectionCheckedAt}`}</Body>
     </View>
     <MaterialIcons name="chevron-right" size={22} color={theme.colors.inkMuted} style={I18nManager.isRTL ? styles.directionalIcon : undefined} />
   </Pressable>;

@@ -3,8 +3,8 @@ import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Apple, AppWindow, ArrowRight, ArrowUpRight, Bell, ChevronRight,
-  LaptopMinimal, ShieldCheck, Trash2, Users,
+  Apple, ArrowRight, ArrowUpRight, Bell,
+  ShieldCheck, Trash2, Users,
 } from "lucide-react";
 import "@fontsource-variable/fraunces/wght.css";
 import "./downloads.css";
@@ -53,8 +53,12 @@ function PlatformIcon({ platformId }: { platformId: (typeof platformOrder)[numbe
     return <Image src="/images/platforms/android.svg" alt="" width={48} height={48} />;
   }
   if (platformId === "ios") return <Apple aria-hidden="true" />;
-  if (platformId === "macos") return <LaptopMinimal aria-hidden="true" />;
-  return <AppWindow aria-hidden="true" />;
+  if (platformId === "macos") return <Apple aria-hidden="true" />;
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M2 4.3 10.6 3v8.1H2zm10.1-1.5L22 1.3v9.8h-9.9zM2 12.6h8.6v8.1L2 19.4zm10.1 0H22v9.8l-9.9-1.5z" />
+    </svg>
+  );
 }
 
 export default function DownloadsPage() {
@@ -112,28 +116,25 @@ export default function DownloadsPage() {
                     <a className="downloads-platform-action" href={platform.downloadUrl} target="_blank" rel="noreferrer">
                       Download Bloom <ArrowUpRight aria-hidden="true" />
                     </a>
-                  ) : (
-                    <TrackedLink
-                      className="downloads-platform-action"
-                      href={`/waitlist?device=${platform.id}#join`}
-                      event="platform_selected"
-                      properties={{ platform: platform.id }}
-                      aria-label={`Get launch updates for ${presentation.name}`}
-                    >
-                      Get launch updates <ArrowRight aria-hidden="true" />
-                    </TrackedLink>
-                  )}
+                  ) : null}
                 </li>
               );
             })}
           </ul>
+          {platformOrder.every((platformId) => !platforms.find((platform) => platform.id === platformId)?.downloadUrl) && (
+            <div className="downloads-platform-updates">
+              <p>We’ll notify you when Bloom is ready for your devices.</p>
+              <TrackedLink className="downloads-platform-updates-link" href="/waitlist#join" event="homepage_cta_clicked" properties={{ destination: "waitlist", placement: "platform-availability" }}>
+                Get launch notifications <ArrowRight aria-hidden="true" />
+              </TrackedLink>
+            </div>
+          )}
         </div>
       </section>
 
       <section className="downloads-steps" aria-labelledby="downloads-steps-title" data-downloads-reveal="">
         <div className="downloads-shell downloads-steps-grid">
           <header className="downloads-steps-intro downloads-reveal-item">
-            <p className="downloads-eyebrow">Getting started</p>
             <h2 id="downloads-steps-title">How to get Bloom</h2>
             <p>A simple process, whichever platform you choose.</p>
           </header>
@@ -182,7 +183,7 @@ export default function DownloadsPage() {
           <div className="downloads-privacy-intro downloads-reveal-item">
             <p className="downloads-eyebrow">Privacy &amp; trust</p>
             <h2 id="downloads-privacy-title">Privacy details, made clear.</h2>
-            <p>Family members keep separate accounts and balances. Website analytics stay optional.</p>
+            <p>Family members keep separate accounts. Website analytics stay optional.</p>
           </div>
           <article className="downloads-trust downloads-reveal-item">
             <ShieldCheck aria-hidden="true" />
@@ -205,7 +206,6 @@ export default function DownloadsPage() {
             <p className="downloads-eyebrow">FAQ</p>
             <h2 id="downloads-faq-title"><span>Frequently</span><span>Asked Questions</span></h2>
             <p>Quick answers about availability, installation, and more.</p>
-            <Link className="downloads-faq-more" href="/faq">More questions <ChevronRight aria-hidden="true" /></Link>
           </header>
           <div className="downloads-faq-list downloads-reveal-item">
             <FAQList items={questions} indicator="chevron" />

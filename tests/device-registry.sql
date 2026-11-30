@@ -6,7 +6,7 @@ insert into auth.users(id) values
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000181', true);
-do $$ begin
+do $$ declare v_checked timestamptz; v_seen timestamptz; begin
   if not public.bloom_register_device('18000000-0000-0000-0000-000000000181', 'Mac · A181', 'macos', true, 'allowed', 'on', 3)
     or not public.bloom_register_device('18000000-0000-0000-0000-000000000182', 'Mac · A182', 'macos', true, 'needs_setup', 'off', 0) then
     raise exception 'Profile device registration failed';
@@ -14,6 +14,14 @@ do $$ begin
   if (select count(*) from public.bloom_list_devices()) <> 2 then raise exception 'Same-type devices were not kept distinct'; end if;
   if (select count(distinct device_id) from public.bloom_list_devices()) <> 2 then raise exception 'Device IDs were not distinct'; end if;
   if (select count(*) from public.bloom_devices) <> 2 then raise exception 'Profile could not read its own devices'; end if;
+  select status_checked_at, last_seen_at into v_checked, v_seen from public.bloom_list_devices()
+    where device_id = '18000000-0000-0000-0000-000000000181';
+  perform public.bloom_register_device('18000000-0000-0000-0000-000000000181', 'Mac · A181', 'macos', null, 'unknown', 'unknown', null);
+  if (select status_checked_at from public.bloom_list_devices() where device_id = '18000000-0000-0000-0000-000000000181') is distinct from v_checked
+    or (select last_seen_at from public.bloom_list_devices() where device_id = '18000000-0000-0000-0000-000000000181') < v_seen
+    or (select blocking_state from public.bloom_list_devices() where device_id = '18000000-0000-0000-0000-000000000181') <> 'on' then
+    raise exception 'An unverified app check-in overwrote the last enforcement result';
+  end if;
   if has_table_privilege('authenticated', 'public.bloom_devices', 'INSERT')
     or has_table_privilege('authenticated', 'public.bloom_devices', 'UPDATE')
     or has_table_privilege('authenticated', 'public.bloom_devices', 'DELETE') then

@@ -7,8 +7,8 @@ import { ActivityIndicator, ImageBackground, Modal, Pressable, ScrollView, Style
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { Body, Button, ErrorText, Eyebrow, FeatureTile, Field, Heading, Label, LocalizedText as Text, Panel, ProgressBar, Screen, sharedStyles, useIsDesktopColumns, useIsDesktopLayout, useReduceMotionPreference } from './bloom-ui';
 import { OfflinePendingBanner } from './offline-pending-banner';
-import { moduleContent, moduleSections, sectionHref } from './study-workflow-config';
-import { cancelGrowthSession, createGrowthItem, createGrowthProject, finishGrowthSession, formatElapsed, getReadingStatus, GrowthDataQueryError, loadGrowthDocuments, loadGrowthModule, loadStudyPlanModule, loadGrowthRewards, startGrowthSession, updateGrowthItem, updateGrowthReadingDetails, updateGrowthTaskMetadata, type GrowthDocument, type GrowthItem, type GrowthModuleId, type GrowthSession, type GrowthRecord, type GrowthRecordAttachment, type StudyPlanChange, type StudyPlanSlot, type TaskFocusSession, type TaskPriority, type ReadingStatus, type GrowthRewardEvent } from '../lib/growth-modules';
+import { moduleContent, moduleSections, sectionHref, studyNavigationSection, studySections } from './study-workflow-config';
+import { cancelGrowthSession, createGrowthItem, createGrowthProject, createGrowthTask, createReadingItem, finishGrowthSession, formatElapsed, getReadingStatus, GrowthDataQueryError, isGrowthRevisionConflict, loadGrowthDocuments, loadGrowthModule, loadStudyPlanModule, loadGrowthRewardEvent, startGrowthSession, updateGrowthItem, updateGrowthReadingDetails, updateGrowthTaskMetadata, type GrowthDocument, type GrowthItem, type GrowthModuleId, type GrowthSession, type GrowthRecord, type GrowthRecordAttachment, type StudyPlanChange, type StudyPlanSlot, type StudyProgressSummary, type TaskFocusSession, type TaskPriority, type ReadingStatus } from '../lib/growth-modules';
 import { GrowthHierarchyPanel, GrowthRecordPanel, ReadingDiscoveryPanel, StudyPlanPanel, StudyPracticeReviewPanel, StudyTutorPanel, TaskBreakdownPanel, TaskFocusPanel } from './growth-feature-panels';
 import { MockExamPanel } from './mock-exam-panel';
 import { GrowthDocumentLibraryPanel, StudyDocumentHelpPanel } from './growth-document-panels';
@@ -21,7 +21,14 @@ import { useBloom } from '../lib/bloom-context';
 import { dateKeyInTimeZone, formatDateOnly } from '../lib/date-utils';
 import { getCurrentDeviceIdentity } from '../lib/devices';
 import { flushOfflineActivitiesForProfile, getPendingOfflineCount, queueOfflineActivityForProfile } from '../lib/offline-sync-service';
+import { isTransientNetworkError } from '../lib/offline-activity-queue';
 import { bloomPillarCollectionImages } from '../assets/bloom-images';
+import { StudyPlanProposals } from './study-plan-proposals';
+import { StudyTutorWorkspace } from './study-tutor-workspace';
+import { StudyGradedPractice } from './study-graded-practice';
+import { IndependentStudyPanel } from './independent-study-panel';
+import { StudySubjectForm, StudySubjectWorkspace } from './study-subject-workspace';
+import { listStudyPlanProposals, loadStudyPracticeSuggestions, loadUpcomingStudyAssessments, studyWorkspaceEnabled, type StudyPlanProposal, type StudyAssessment } from '../lib/study-workspace';
 import { SubjectArtwork, suggestStudySubjectArtwork } from './study-subject-artwork';
 
 function currentEpochMs() {
@@ -48,9 +55,11 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const [records, setRecords] = useState<GrowthRecord[]>([]);
   const [recordAttachments, setRecordAttachments] = useState<GrowthRecordAttachment[]>([]);
   const [documents, setDocuments] = useState<GrowthDocument[]>([]);
-  const [studyRewardEvents, setStudyRewardEvents] = useState<GrowthRewardEvent[] | null>(null);
+  const [studyProgressSummary, setStudyProgressSummary] = useState<StudyProgressSummary | null>(null);
+  const [studyInsights, setStudyInsights] = useState<{ profileId: string; approved: StudyPlanProposal[]; assessments: StudyAssessment[]; practice: Awaited<ReturnType<typeof loadStudyPracticeSuggestions>> } | null>(null);
   const [studyPlan, setStudyPlan] = useState<StudyPlanSlot[]>([]);
   const [studyPlanChanges, setStudyPlanChanges] = useState<StudyPlanChange[]>([]);
+  const [studyPlanRevision, setStudyPlanRevision] = useState(1);
   const [taskFocusSessions, setTaskFocusSessions] = useState<TaskFocusSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [snapshotTargetKey, setSnapshotTargetKey] = useState<string | null>(null);
@@ -94,7 +103,10 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const hasSnapshot = Boolean(activeTargetKey && snapshotTargetKey === activeTargetKey);
   const readOnly = !hasSnapshot || hasStaleSnapshot;
   const sections = moduleSections[moduleId];
-  const effectiveSectionId = moduleId === 'study' ? sectionId ?? 'today' : sectionId;
+  const modernStudy = moduleId === 'study' && studyWorkspaceEnabled;
+  const effectiveSectionId = moduleId === 'study'
+    ? modernStudy && sectionId === 'courses' ? 'subjects' : modernStudy && sectionId === 'more' ? 'today' : sectionId ?? 'today'
+    : sectionId;
   const primarySections = moduleId === 'study'
     ? sections.filter((section) => ['today', 'plan', 'courses', 'more'].includes(section.id))
     : sections;
@@ -103,6 +115,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     : [];
   const activeSection = sections.find((section) => section.id === effectiveSectionId);
   const pendingCreate = useRef<{ signature: string; requestId: string } | null>(null);
+  const pendingProjectCreate = useRef<{ signature: string; requestId: string } | null>(null);
   const pendingStart = useRef<{ itemId: string; requestId: string } | null>(null);
   const taskDraftKey = moduleId === 'tasks' && profileId ? `bloom.task-capture-draft.v1:${profileId}` : null;
   const growthCreateDraftKey = moduleId !== 'tasks' && profileId ? `bloom.growth-create-draft.v1:${profileId}:${moduleId}` : null;
@@ -127,6 +140,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
             if (value.readingStatus === 'want_to_read' || value.readingStatus === 'currently_reading' || value.readingStatus === 'finished') setReadingStatus(value.readingStatus);
             if (typeof value.selectedSubjectArtwork === 'string' && studySubjectArtworks.some((artwork) => artwork.id === value.selectedSubjectArtwork)) setSelectedSubjectArtwork(value.selectedSubjectArtwork);
             if (typeof value.subjectArtworkChosen === 'boolean') setSubjectArtworkChosen(value.subjectArtworkChosen);
+            if (typeof value.createSignature === 'string' && typeof value.createRequestId === 'string') {
+              pendingCreate.current = { signature: value.createSignature, requestId: value.createRequestId };
+            }
           }
         } catch { /* Ignore an unreadable local item draft. */ }
       }
@@ -143,7 +159,8 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       return;
     }
     void AsyncStorage.setItem(growthCreateDraftKey, JSON.stringify({ version: 1, title, notes, targetMinutes, author, genre, pageCount,
-      readingStatus, selectedSubjectArtwork, subjectArtworkChosen })).catch(() => undefined);
+      readingStatus, selectedSubjectArtwork, subjectArtworkChosen, createSignature: pendingCreate.current?.signature,
+      createRequestId: pendingCreate.current?.requestId })).catch(() => undefined);
   }, [author, genre, growthCreateDraftKey, loadedGrowthDraftKey, notes, pageCount, readOnly, readingStatus, selectedSubjectArtwork,
     subjectArtworkChosen, targetMinutes, title]);
 
@@ -158,7 +175,11 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
           if (saved && typeof saved === 'object' && 'version' in saved && saved.version === 1
             && 'title' in saved && typeof saved.title === 'string' && saved.title.length <= 120
             && 'notes' in saved && typeof saved.notes === 'string' && saved.notes.length <= 2000) {
-            setProjectTitle(saved.title); setProjectNotes(saved.notes);
+            const value = saved as Record<string, unknown>;
+            setProjectTitle(value.title as string); setProjectNotes(value.notes as string);
+            if (typeof value.createSignature === 'string' && typeof value.createRequestId === 'string') {
+              pendingProjectCreate.current = { signature: value.createSignature, requestId: value.createRequestId };
+            }
           }
         } catch { /* Ignore an unreadable local project draft. */ }
       }
@@ -173,7 +194,8 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       void AsyncStorage.removeItem(projectDraftKey).catch(() => undefined);
       return;
     }
-    void AsyncStorage.setItem(projectDraftKey, JSON.stringify({ version: 1, title: projectTitle, notes: projectNotes })).catch(() => undefined);
+    void AsyncStorage.setItem(projectDraftKey, JSON.stringify({ version: 1, title: projectTitle, notes: projectNotes,
+      createSignature: pendingProjectCreate.current?.signature, createRequestId: pendingProjectCreate.current?.requestId })).catch(() => undefined);
   }, [loadedProjectDraftKey, projectDraftKey, projectNotes, projectTitle, readOnly]);
 
   useEffect(() => {
@@ -189,7 +211,11 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
             && 'notes' in saved && typeof saved.notes === 'string' && saved.notes.length <= 2000
             && 'dueDate' in saved && typeof saved.dueDate === 'string' && saved.dueDate.length <= 10
             && 'priority' in saved && (saved.priority === 'low' || saved.priority === 'medium' || saved.priority === 'high' || saved.priority === 'urgent')) {
-            setTitle(saved.title); setNotes(saved.notes); setDueDate(saved.dueDate); setTaskPriority(saved.priority);
+            const value = saved as Record<string, unknown>;
+            setTitle(value.title as string); setNotes(value.notes as string); setDueDate(value.dueDate as string); setTaskPriority(value.priority as TaskPriority);
+            if (typeof value.createSignature === 'string' && typeof value.createRequestId === 'string') {
+              pendingCreate.current = { signature: value.createSignature, requestId: value.createRequestId };
+            }
           }
         } catch { /* Ignore an unreadable local task capture draft. */ }
       }
@@ -204,7 +230,8 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       void AsyncStorage.removeItem(taskDraftKey).catch(() => undefined);
       return;
     }
-    void AsyncStorage.setItem(taskDraftKey, JSON.stringify({ version: 1, title, notes, dueDate, priority: taskPriority })).catch(() => undefined);
+    void AsyncStorage.setItem(taskDraftKey, JSON.stringify({ version: 1, title, notes, dueDate, priority: taskPriority,
+      createSignature: pendingCreate.current?.signature, createRequestId: pendingCreate.current?.requestId })).catch(() => undefined);
   }, [dueDate, loadedTaskDraftKey, notes, readOnly, taskDraftKey, taskPriority, title]);
 
   const refresh = useCallback(async () => {
@@ -214,7 +241,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       viewedTargetRef.current = null;
       snapshotTargetRef.current = null;
       setSubjectArtworkById({});
-      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setTaskFocusSessions([]); setStudyRewardEvents(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
+      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setStudyPlanRevision(1); setTaskFocusSessions([]); setStudyProgressSummary(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
       setLoading(false); setHasStaleSnapshot(false); setError('Your Bloom profile is unavailable. Refresh your profile and try again.');
       return;
     }
@@ -222,8 +249,8 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       viewedTargetRef.current = targetKey;
       snapshotTargetRef.current = null;
       setSubjectArtworkById({});
-      pendingCreate.current = null; pendingStart.current = null;
-      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setTaskFocusSessions([]); setStudyRewardEvents(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
+      pendingCreate.current = null; pendingProjectCreate.current = null; pendingStart.current = null;
+      setItems([]); setSessions([]); setRecords([]); setRecordAttachments([]); setDocuments([]); setStudyPlan([]); setStudyPlanChanges([]); setStudyPlanRevision(1); setTaskFocusSessions([]); setStudyProgressSummary(null); setSnapshotTargetKey(null); setLastSyncCheckedAt(null);
       setTitle(''); setNotes(''); setDueDate(''); setTargetMinutes(''); setAuthor(''); setGenre(''); setPageCount(''); setReadingStatus('want_to_read'); setProjectTitle(''); setProjectNotes(''); setTaskFilter('today'); setTaskPriority('medium');
     }
     setLoading(true); setError(null); setHasStaleSnapshot(false);
@@ -248,13 +275,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       setDocuments(nextDocuments);
       setStudyPlan(result.studyPlan);
       setStudyPlanChanges(result.studyPlanChanges);
+      setStudyPlanRevision(result.studyPlanRevision);
       setTaskFocusSessions(result.taskFocusSessions);
-      setStudyRewardEvents(null);
-      if (moduleId === 'study') {
-        void loadGrowthRewards(profileId).then((rewardData) => {
-          if (request === refreshRequest.current) setStudyRewardEvents(rewardData.events);
-        }).catch(() => { /* Reward status is supplementary; it does not block study records. */ });
-      }
+      setStudyProgressSummary(result.studyProgressSummary);
       setSnapshotTargetKey(targetKey);
       snapshotTargetRef.current = targetKey;
       setHasStaleSnapshot(false);
@@ -274,7 +297,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     void refresh();
     return () => { refreshRequest.current += 1; };
   }, [refresh]));
-  const activeSession = useMemo(() => sessions.find((session) => session.status === 'in_progress') ?? null, [sessions]);
+  const activeSession = useMemo(() => sessions.find((session) => session.status === 'in_progress' && !session.study_activity_kind) ?? null, [sessions]);
   useEffect(() => {
     if (error) return;
     const timer = setInterval(() => setTick(Date.now()), activeSession ? 1000 : 60_000);
@@ -284,8 +307,8 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   async function addItem() {
     const cleanTitle = title.trim();
     if (!cleanTitle) { setError(moduleId === 'study' ? 'Enter a subject name.' : moduleId === 'read' ? 'Enter a book or article title.' : 'Enter a task.'); return; }
-    const parsedTarget = moduleId === 'study' ? Number(targetMinutes) : null;
-    if (moduleId === 'study' && (!Number.isInteger(parsedTarget) || Number(parsedTarget) < 1 || Number(parsedTarget) > 10080)) {
+    const parsedTarget = moduleId === 'study' && targetMinutes.trim() ? Number(targetMinutes) : null;
+    if (parsedTarget !== null && (!Number.isInteger(parsedTarget) || Number(parsedTarget) < 1 || Number(parsedTarget) > 10080)) {
       setError('Set a weekly target from 1 to 10,080 minutes.'); return;
     }
     if (moduleId === 'tasks' && dueDate.trim() && !isValidDate(dueDate.trim())) {
@@ -295,11 +318,33 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     if (moduleId === 'read' && parsedPageCount !== null && (!Number.isInteger(parsedPageCount) || parsedPageCount < 1 || parsedPageCount > 100000)) {
       setError('Enter a total page count from 1 to 100,000, or leave it blank.'); return;
     }
-    const signature = JSON.stringify([moduleId, cleanTitle, notes.trim(), moduleId === 'tasks' ? dueDate.trim() || null : null, parsedTarget]);
+    const parsedCurrentPage = parsedPageCount ? (readingStatus === 'finished' ? parsedPageCount : 0) : null;
+    const signature = JSON.stringify({ moduleId, title: cleanTitle, notes: notes.trim(),
+      dueDate: moduleId === 'tasks' ? dueDate.trim() || null : null, targetMinutes: parsedTarget,
+      priority: moduleId === 'tasks' ? taskPriority : null, author: moduleId === 'read' ? author.trim() : null,
+      genre: moduleId === 'read' ? genre.trim() : null, pageCount: parsedPageCount, currentPage: parsedCurrentPage,
+      readingStatus: moduleId === 'read' ? readingStatus : null, readingKind: moduleId === 'read' ? 'book' : null });
     if (pendingCreate.current?.signature !== signature) pendingCreate.current = { signature, requestId: randomUUID() };
     setSaving(true); setError(null); setNotice(null);
     try {
-      const createdId = await createGrowthItem({ moduleId, title: cleanTitle, notes: notes.trim(), dueDate: moduleId === 'tasks' ? dueDate.trim() || null : null, targetMinutes: parsedTarget, requestId: pendingCreate.current.requestId });
+      const requestId = pendingCreate.current.requestId;
+      const draftKey = moduleId === 'tasks' ? taskDraftKey : growthCreateDraftKey;
+      if (draftKey) {
+        const savedDraft = moduleId === 'tasks'
+          ? { version: 1, title: cleanTitle, notes: notes.trim(), dueDate: dueDate.trim(), priority: taskPriority,
+            createSignature: signature, createRequestId: requestId }
+          : { version: 1, title: cleanTitle, notes: notes.trim(), targetMinutes, author, genre, pageCount, readingStatus,
+            selectedSubjectArtwork, subjectArtworkChosen, createSignature: signature, createRequestId: requestId };
+        await AsyncStorage.setItem(draftKey, JSON.stringify(savedDraft));
+      }
+      const createdId = moduleId === 'tasks'
+        ? await createGrowthTask({ title: cleanTitle, notes: notes.trim(), dueDate: dueDate.trim() || null,
+          priority: taskPriority, requestId })
+        : moduleId === 'read'
+          ? await createReadingItem({ title: cleanTitle, notes: notes.trim(), author: author.trim(), genre: genre.trim(),
+            pageCount: parsedPageCount, currentPage: parsedCurrentPage, status: readingStatus, readingKind: 'book', requestId })
+          : await createGrowthItem({ moduleId, title: cleanTitle, notes: notes.trim(), dueDate: null,
+            targetMinutes: parsedTarget, requestId });
       let subjectArtworkSaved = true;
       if (moduleId === 'study' && profileId) {
         try {
@@ -308,9 +353,6 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         }
         catch { subjectArtworkSaved = false; }
       }
-      if (moduleId === 'tasks') await updateGrowthTaskMetadata(createdId, taskPriority, null);
-      if (moduleId === 'read') await updateGrowthReadingDetails(createdId, { author: author.trim(), genre: genre.trim(), pageCount: parsedPageCount,
-        currentPage: parsedPageCount ? (readingStatus === 'finished' ? parsedPageCount : 0) : null, status: readingStatus });
       pendingCreate.current = null;
       setTitle(''); setNotes(''); setDueDate(''); setTargetMinutes(''); setTaskPriority('medium'); setAuthor(''); setGenre(''); setPageCount(''); setReadingStatus('want_to_read');
       if (growthCreateDraftKey) await AsyncStorage.removeItem(growthCreateDraftKey).catch(() => undefined);
@@ -325,9 +367,19 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
 
   async function addProject() {
     if (!projectTitle.trim()) { setError('Enter a project name.'); return; }
+    const cleanTitle = projectTitle.trim();
+    const cleanNotes = projectNotes.trim();
+    const signature = JSON.stringify({ title: cleanTitle, notes: cleanNotes, dueDate: null });
+    if (pendingProjectCreate.current?.signature !== signature) {
+      pendingProjectCreate.current = { signature, requestId: randomUUID() };
+    }
     setSaving(true); setError(null); setNotice(null);
     try {
-      await createGrowthProject({ title: projectTitle.trim(), notes: projectNotes.trim(), dueDate: null, requestId: randomUUID() });
+      const requestId = pendingProjectCreate.current.requestId;
+      if (projectDraftKey) await AsyncStorage.setItem(projectDraftKey, JSON.stringify({ version: 1, title: cleanTitle,
+        notes: cleanNotes, createSignature: signature, createRequestId: requestId }));
+      await createGrowthProject({ title: cleanTitle, notes: cleanNotes, dueDate: null, requestId });
+      pendingProjectCreate.current = null;
       setProjectTitle(''); setProjectNotes('');
       if (projectDraftKey) await AsyncStorage.removeItem(projectDraftKey).catch(() => undefined);
       setNotice('Project added. Add milestones and tasks underneath it.'); await refresh();
@@ -362,7 +414,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       if (pendingStart.current?.itemId !== item.id) pendingStart.current = { itemId: item.id, requestId: randomUUID() };
       if (!profileId) throw new Error('Your Bloom profile is unavailable.');
       if (moduleId === 'read' && item.reading_status !== 'currently_reading') {
-        await updateGrowthReadingDetails(item.id, { author: item.author, genre: item.genre, pageCount: item.page_count,
+        await updateGrowthReadingDetails(item, { author: item.author, genre: item.genre, pageCount: item.page_count,
           currentPage: item.reading_status === 'finished' ? (item.page_count ? 0 : null) : item.current_page, status: 'currently_reading' });
       }
       const sourceDevice = await getCurrentDeviceIdentity(profileId);
@@ -390,8 +442,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
           let rewardStatus = 'unavailable';
           let rewardMinutes = 0;
           try {
-            const rewards = await loadGrowthRewards(profileId);
-            const event = rewards.events.find((entry) => entry.source_type === 'session' && entry.source_id === session.id);
+            const event = await loadGrowthRewardEvent(profileId, moduleId, session.id);
             if (event) { rewardStatus = event.status; rewardMinutes = event.awarded_minutes; }
           } catch { /* Session completion is authoritative even if the separate wallet read is unavailable. */ }
           await refresh();
@@ -404,7 +455,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       await refresh();
       if (cancel && moduleId === 'study') router.replace(sectionHref('study', 'today'));
     } catch (cause) {
-      if (!cancel && profileId) {
+      if (!cancel && profileId && session.item_id) {
         try {
           const sourceDevice = await getCurrentDeviceIdentity(profileId);
           const durationSeconds = Math.max(1, Math.min(43200, Math.floor((currentEpochMs() - Date.parse(session.started_at)) / 1000)));
@@ -434,57 +485,76 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   async function changeItem(item: GrowthItem, update: Parameters<typeof updateGrowthItem>[1], success: string) {
     setSaving(true); setError(null); setNotice(null);
     try { await updateGrowthItem(item, update); setNotice(success); await refresh(); }
-    catch {
-      if (moduleId === 'tasks' && update.state === 'completed' && profileId) {
+    catch (cause) {
+      if (moduleId === 'tasks' && update.state === 'completed' && profileId && isTransientNetworkError(cause)) {
         try {
           await queueOfflineActivityForProfile(profileId, {
             kind: 'task_completion',
             itemId: item.id,
             itemTitle: item.title,
             completedAt: new Date().toISOString(),
+            expectedRevision: item.revision,
           });
           setPendingOfflineCount(await getPendingOfflineCount(profileId));
           setNotice('Task saved offline as Pending. Normal rewards apply only after the server accepts it.');
           return;
         } catch { /* Fall through to standard retry error. */ }
       }
-      setError('Could not update this item. Check your connection and retry.');
+      const message = cause instanceof Error ? cause.message : typeof cause === 'object' && cause !== null && 'message' in cause
+        ? String((cause as { message?: unknown }).message ?? '') : '';
+      if (/changed on another device/i.test(message)) {
+        await refresh();
+        setError('This item changed on another device. The latest version is loaded; review it and apply your change again.');
+      } else setError('Could not update this item. Check your connection and retry.');
     }
     finally { setSaving(false); }
   }
 
   async function changeTaskMetadata(item: GrowthItem, priority: TaskPriority, postponedUntil: string | null, success: string) {
     setSaving(true); setError(null); setNotice(null);
-    try { await updateGrowthTaskMetadata(item.id, priority, postponedUntil); setNotice(success); await refresh(); }
-    catch { setError('Could not update this task. Check your connection and retry.'); }
+    try { await updateGrowthTaskMetadata(item, priority, postponedUntil); setNotice(success); await refresh(); }
+    catch (cause) {
+      if (isGrowthRevisionConflict(cause)) {
+        await refresh(); setError('This task changed on another device. The latest version is loaded; review it and try again.');
+      } else setError('Could not update this task. Check your connection and retry.');
+    }
     finally { setSaving(false); }
   }
 
   async function changeReadingStatus(item: GrowthItem, status: ReadingStatus, success: string) {
     setSaving(true); setError(null); setNotice(null);
     try {
-      await updateGrowthReadingDetails(item.id, { author: item.author, genre: item.genre, pageCount: item.page_count, currentPage: item.current_page, status });
+      await updateGrowthReadingDetails(item, { author: item.author, genre: item.genre, pageCount: item.page_count, currentPage: item.current_page, status });
       setNotice(success); await refresh();
-    } catch { setError('Could not update this reading item. Check your connection and retry.'); }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) { await refresh(); setError('This reading item changed on another device. The latest version is loaded; review it and try again.'); }
+      else setError('Could not update this reading item. Check your connection and retry.');
+    }
     finally { setSaving(false); }
   }
 
   async function changeReadingProgress(item: GrowthItem, pageCount: number, currentPage: number) {
     setSaving(true); setError(null); setNotice(null);
     try {
-      await updateGrowthReadingDetails(item.id, { author: item.author, genre: item.genre, pageCount, currentPage, status: 'currently_reading' });
+      await updateGrowthReadingDetails(item, { author: item.author, genre: item.genre, pageCount, currentPage, status: 'currently_reading' });
       setNotice(`Saved page ${currentPage} of ${pageCount} for ${item.title}.`); await refresh();
-    } catch { setError('Could not save these pages. Check the page numbers and try again.'); }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) { await refresh(); setError('This reading item changed on another device. The latest version is loaded; review it and try again.'); }
+      else setError('Could not save these pages. Check the page numbers and try again.');
+    }
     finally { setSaving(false); }
   }
 
   async function restartReading(item: GrowthItem) {
     setSaving(true); setError(null); setNotice(null);
     try {
-      await updateGrowthReadingDetails(item.id, { author: item.author, genre: item.genre, pageCount: item.page_count,
+      await updateGrowthReadingDetails(item, { author: item.author, genre: item.genre, pageCount: item.page_count,
         currentPage: item.page_count ? 0 : null, status: 'want_to_read' });
       setNotice(`${item.title} is back on your Want to read list.`); await refresh();
-    } catch { setError('Could not restart this book. Check your connection and retry.'); }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) { await refresh(); setError('This reading item changed on another device. The latest version is loaded; review it and try again.'); }
+      else setError('Could not restart this book. Check your connection and retry.');
+    }
     finally { setSaving(false); }
   }
 
@@ -493,8 +563,8 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const sessionItem = activeSession ? items.find((item) => item.id === activeSession.item_id) : null;
   const elapsed = activeSession ? Math.max(0, Math.floor(((tick || Date.parse(activeSession.started_at)) - Date.parse(activeSession.started_at)) / 1000)) : 0;
   const sessionsByItem = new Map(items.map((item) => [item.id, item]));
-  const taskTimeZone = creditSettings?.credit_timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const todayInProfileTimeZone = dateKeyInTimeZone(tick, taskTimeZone);
+  const taskTimeZone = studyProgressSummary?.time_zone || creditSettings?.credit_timezone || 'UTC';
+  const todayInProfileTimeZone = studyProgressSummary?.today_key ?? dateKeyInTimeZone(tick, taskTimeZone);
   const visibleTasks = moduleId !== 'tasks' ? [] : items.filter((item) => {
     if (!['task', 'checklist'].includes(item.item_type)) return false;
     if (taskFilter === 'archived') return item.state === 'archived';
@@ -514,28 +584,78 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const wantToRead = activeReadings.filter((item) => getReadingStatus(item) === 'want_to_read');
   const currentlyReading = activeReadings.filter((item) => getReadingStatus(item) === 'currently_reading');
   const completedStudySessions = sessions.filter((session) => session.status === 'completed');
+  const completedStudySessionCount = studyProgressSummary?.all_time_sessions ?? completedStudySessions.length;
   const studySubjects = activeStudyItems.filter((item) => item.item_type === 'subject');
-  const studyTodaySessions = sessions.filter((session) => session.status === 'completed' && session.completed_at
-    && dateKeyInTimeZone(Date.parse(session.completed_at), taskTimeZone) === todayInProfileTimeZone);
-  const studyTodaySeconds = studyTodaySessions.reduce((sum, session) => sum + (session.duration_seconds ?? 0), 0);
+  const studyTodaySessions = studyProgressSummary?.today_activities ?? sessions.filter((session) => session.status === 'completed'
+    && session.completed_at && dateKeyInTimeZone(Date.parse(session.completed_at), taskTimeZone) === todayInProfileTimeZone);
+  const studyTodaySeconds = studyProgressSummary?.today_seconds ?? 0;
   const studyTodayMinutes = Math.floor(studyTodaySeconds / 60);
   const studyTodayPlan = getTodaysStudyPlan(items, studyPlan, studyPlanChanges, todayInProfileTimeZone);
-  const studyTodayPlannedMinutes = studyTodayPlan.reduce((sum, slot) => sum + slot.minutes, 0);
-  const studyTodayProgress = studyTodayPlannedMinutes > 0 ? Math.min(100, Math.round(studyTodayMinutes / studyTodayPlannedMinutes * 100)) : null;
-  const studyTodaySubjectCount = new Set(studyTodaySessions.map((session) => findRootSubject(items, session.item_id)?.id ?? session.item_id)).size;
-  const weekStart = startOfWeekKey(todayInProfileTimeZone);
-  const studyWeekSessions = completedStudySessions.filter((session) => session.completed_at
-    && dateKeyInTimeZone(Date.parse(session.completed_at), taskTimeZone) >= weekStart
-    && dateKeyInTimeZone(Date.parse(session.completed_at), taskTimeZone) <= todayInProfileTimeZone);
-  const studyWeekMinutes = Math.floor(studyWeekSessions.reduce((sum, session) => sum + (session.duration_seconds ?? 0), 0) / 60);
-  const studyWeekRewards = (studyRewardEvents ?? []).filter((event) => event.module_id === 'study'
-    && dateKeyInTimeZone(Date.parse(event.created_at), taskTimeZone) >= weekStart
-    && dateKeyInTimeZone(Date.parse(event.created_at), taskTimeZone) <= todayInProfileTimeZone);
-  const studyWeekRewardedMinutes = studyWeekRewards.filter((event) => event.status === 'awarded').reduce((sum, event) => sum + event.awarded_minutes, 0);
-  const studyWeekPendingRewards = studyWeekRewards.filter((event) => event.status === 'pending').length;
+  const studyTodaySessionCount = studyProgressSummary?.today_sessions ?? 0;
+  const studyTodaySubjectCount = studyProgressSummary?.today_subject_count ?? 0;
+  const studyWeekMinutes = Math.floor((studyProgressSummary?.week_seconds ?? 0) / 60);
+  const studyWeekSessionCount = studyProgressSummary?.week_sessions ?? 0;
+  const studyWeekSubjectCount = studyProgressSummary?.week_subject_count ?? 0;
+  const studyWeekRewardedMinutes = studyProgressSummary?.week_rewarded_minutes ?? 0;
+  const studyWeekPendingRewards = studyProgressSummary?.week_pending_rewards ?? 0;
   const openTaskCount = openItems.filter((item) => ['task', 'checklist'].includes(item.item_type)).length;
   const isStudyImmersive = moduleId === 'study' && ['active-session', 'session-complete', 'learning-check'].includes(effectiveSectionId ?? '');
-  const selectedStudyTab = moduleId === 'study' && !primarySections.some((section) => section.id === effectiveSectionId) ? 'more' : effectiveSectionId;
+  const selectedStudyTab = modernStudy ? studyNavigationSection(effectiveSectionId ?? 'today')
+    : moduleId === 'study' && !primarySections.some((section) => section.id === effectiveSectionId) ? 'more' : effectiveSectionId;
+  const managedIndependent = moduleId === 'study' && sessions.some((session) => session.study_activity_kind === 'independent' && session.status === 'in_progress');
+  const activeTutor = moduleId === 'study' && sessions.some((session) => session.study_activity_kind === 'tutor' && session.status === 'in_progress');
+  const activePractice = moduleId === 'study' && sessions.some((session) => session.study_activity_kind === 'practice' && session.status === 'in_progress');
+  const activeExam = moduleId === 'study' && sessions.some((session) => session.study_activity_kind === 'exam' && session.status === 'in_progress');
+  const selectedSubject = contextItemId ? findRootSubject(items, contextItemId) : undefined;
+  const showWorkspace = modernStudy && (effectiveSectionId === 'subjects' || effectiveSectionId === 'resources') && Boolean(selectedSubject && !selectedSubject.study_deleted_at);
+  const plannedNext = studyTodayPlan.find((slot) => items.some((item) => item.id === slot.itemId && item.state === 'active')
+    && studyTodaySessions.filter((session) => session.item_id && isItemWithin(items, session.item_id, slot.itemId))
+      .reduce((sum, session) => sum + (session.duration_seconds ?? 0), 0) < slot.minutes * 60);
+  const plannedSubject = plannedNext ? findRootSubject(items, plannedNext.itemId) : null;
+  useFocusEffect(useCallback(() => {
+    if (!modernStudy || effectiveSectionId !== 'today' || !profileId) return;
+    let active = true;
+    const now = Date.now();
+    const day = dateKeyInTimeZone(now, taskTimeZone);
+    const through = dateKeyInTimeZone(now + 10 * 86400000, taskTimeZone);
+    void Promise.all([listStudyPlanProposals(profileId, 'approved'), loadUpcomingStudyAssessments(profileId, day, through),
+      loadStudyPracticeSuggestions(profileId)])
+      .then(([approved, assessments, practice]) => { if (active) setStudyInsights({ profileId, approved, assessments, practice }); })
+      .catch(() => { if (active) setStudyInsights(null); });
+    return () => { active = false; };
+  }, [effectiveSectionId, modernStudy, profileId, taskTimeZone]));
+  const insights = profileId === studyInsights?.profileId ? studyInsights : null;
+  const approvedToday = insights?.approved.flatMap((proposal) => proposal.entries).filter((entry) =>
+    entry.date === todayInProfileTimeZone && (!entry.subject_id || studySubjects.some((subject) => subject.id === entry.subject_id))) ?? [];
+  const studyTodayPlannedMinutes = studyTodayPlan.reduce((sum, slot) => sum + slot.minutes, 0) + approvedToday.reduce((sum, slot) => sum + slot.minutes, 0);
+  const studyTodayProgress = studyProgressSummary && studyTodayPlannedMinutes > 0
+    ? Math.min(100, Math.round(studyTodayMinutes / studyTodayPlannedMinutes * 100)) : null;
+  const approvedNext = approvedToday.find((entry) => studyTodaySessions.filter((session) =>
+    entry.subject_id ? session.item_id && isItemWithin(items, session.item_id, entry.subject_id) : !session.item_id)
+    .reduce((sum, session) => sum + (session.duration_seconds ?? 0), 0) < entry.minutes * 60);
+  const upcomingAssessment = insights?.assessments.filter((entry) => studySubjects.some((subject) => subject.id === entry.subject_id))
+    .sort((a, b) => assessmentPriority(b, todayInProfileTimeZone) - assessmentPriority(a, todayInProfileTimeZone))[0];
+  const practiceNext = insights?.practice.find((entry) => !entry.correct && (
+    !entry.subject_id || studySubjects.some((subject) => subject.id === entry.subject_id)))
+    ?? insights?.practice.find((entry) => Date.parse(entry.next_review_at) <= tick && (
+      !entry.subject_id || studySubjects.some((subject) => subject.id === entry.subject_id)));
+  const recentSubject = completedStudySessions.flatMap((session) => {
+    const subject = session.item_id ? findRootSubject(items, session.item_id) : null;
+    return subject?.state === 'active' ? [subject] : [];
+  })[0];
+  const recommendation = approvedNext ? {
+    title: approvedNext.title, reason: approvedNext.reason || 'You approved this block for today.', minutes: approvedNext.minutes,
+    subjectId: approvedNext.subject_id ?? undefined,
+  } : plannedNext && plannedSubject?.state === 'active'
+    ? { title: plannedNext.title, reason: 'This block is on your schedule today.', minutes: plannedNext.minutes, subjectId: plannedSubject.id }
+    : upcomingAssessment ? { title: 'Prepare for ' + upcomingAssessment.title,
+      reason: (upcomingAssessment.date_end ? 'The assessment date range is approaching.' : 'This assessment is coming up.'),
+      minutes: 15, subjectId: upcomingAssessment.subject_id }
+    : practiceNext ? { title: practiceNext.correct ? 'Review due questions' : 'Review a recent mistake',
+      reason: practiceNext.correct ? 'A question is due for another review.' : 'Try another pass at a recently missed question.',
+      minutes: 5, practice: true, subjectId: practiceNext.subject_id ?? undefined }
+    : recentSubject ? { title: 'Continue ' + recentSubject.title, reason: 'You studied this subject recently.', minutes: 15, subjectId: recentSubject.id }
+    : { title: 'Independent study', reason: 'Use a short study block to make progress on a topic you choose.', minutes: 15 };
 
   return <Screen safeAreaTop={isStudyImmersive}>
     {moduleId === 'study' ? (!isStudyImmersive && <>
@@ -543,7 +663,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         <View style={[styles.moduleIcon, { backgroundColor: theme.colors.surface }]}><MaterialIcons name="school" size={24} color={accent.deep} /></View>
         <View style={sharedStyles.grow}><Eyebrow>Bloom Study</Eyebrow><Heading>Study</Heading><Body>Focus. Learn. Grow.</Body></View>
       </View>}
-      {!desktop && <StudyLocalNavigation selected={selectedStudyTab ?? 'today'} accent={accent.deep} surface={accent.surface}
+      {!desktop && <StudyLocalNavigation modern={modernStudy} selected={selectedStudyTab ?? 'today'} accent={accent.deep} surface={accent.surface}
         onSelect={(id) => router.replace(sectionHref('study', id))} />
       }
     {effectiveSectionId === 'today' && <ImageBackground source={bloomPillarCollectionImages.study} resizeMode="cover" imageStyle={styles.studyHeroImage} style={styles.studyHero}>
@@ -598,7 +718,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     {moduleId !== 'study' && !sectionId && !loading && <>
       <DashboardSummary moduleId={moduleId} hasSnapshot={hasSnapshot}
         activeSession={activeSession} activeStudyItems={activeStudyItems} activeReadings={activeReadings}
-        completedReadings={completedReadings} completedStudySessions={completedStudySessions.length}
+        completedReadings={completedReadings} completedStudySessions={completedStudySessionCount}
         openTaskCount={openTaskCount} tasksDueToday={visibleTasks.length} />
       <View style={styles.dashboardSection}>
         <View style={sharedStyles.row}>
@@ -615,7 +735,23 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
 
     {effectiveSectionId && !activeSection && <Panel><Eyebrow>{content.title}</Eyebrow><Label>Section not found</Label><Body>This page isn’t part of this pillar.</Body></Panel>}
 
-    {!loading && moduleId === 'study' && effectiveSectionId === 'today' && <>
+    {(!loading || (modernStudy && hasSnapshot)) && moduleId === 'study' && effectiveSectionId === 'today' && <>
+      {activeTutor && <Panel>
+        <Heading>Tutoring in progress</Heading><Body>Return to your conversation to continue or finish.</Body>
+        <Button label="Resume tutoring" onPress={() => router.push(sectionHref('study', 'tutor'))} />
+      </Panel>}
+      {activeExam && <Panel>
+        <Heading>Mock exam in progress</Heading><Body>Your saved answers are available on this device.</Body>
+        <Button label="Resume mock exam" onPress={() => router.push(sectionHref('study', 'exams'))} />
+      </Panel>}
+      {activePractice && <Panel>
+        <Heading>Practice in progress</Heading><Body>Resume your set to check the remaining answers.</Body>
+        <Button label="Resume practice" onPress={() => router.push(sectionHref('study', 'practice'))} />
+      </Panel>}
+      {(modernStudy || managedIndependent) && !activeExam && !activeTutor && !activePractice && !activeSession && profileId && <IndependentStudyPanel key={profileId + ':' + (contextItemId ?? '')}
+        profileId={profileId} subjects={studySubjects} initialSubjectId={selectedSubject?.state === 'active' ? selectedSubject.id : undefined}
+        recommendation={recommendation}
+        disabled={readOnly} onSaved={refresh} />}
       {activeSession && <Panel>
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Focus in progress</Eyebrow><Heading>{formatElapsed(elapsed)}</Heading></View>
           <View style={[styles.liveIndicator, { backgroundColor: accent.surface }]}><View style={[styles.liveDot, { backgroundColor: accent.deep }]} /><Text style={[styles.liveText, { color: accent.deep }]}>LIVE</Text></View>
@@ -625,24 +761,29 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       </Panel>}
 
       <Panel>
-        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Today’s focus</Eyebrow><Label>{studyTodaySessions.length ? `${studyTodaySessions.length} completed session${studyTodaySessions.length === 1 ? '' : 's'}` : 'Ready when you are'}</Label></View>
+        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Today’s focus</Eyebrow><Label>{studyProgressSummary
+          ? studyTodaySessionCount ? `${studyTodaySessionCount} completed session${studyTodaySessionCount === 1 ? '' : 's'}` : 'Ready when you are'
+          : 'Study totals unavailable'}</Label></View>
           {studyTodayProgress !== null && <Text style={[styles.todayPercent, { color: accent.deep }]}>{studyTodayProgress}%</Text>}
         </View>
         <View style={styles.todayMetrics}>
-          <StudyMetric value={studyTodaySessions.length ? formatTrackedMinutes(studyTodaySeconds) : '0 min'} label="studied" />
-          <StudyMetric value={studyTodaySubjectCount.toString()} label="subjects" />
+          <StudyMetric value={studyProgressSummary ? studyTodaySessionCount ? formatTrackedMinutes(studyTodaySeconds) : '0 min' : '—'} label="studied" />
+          <StudyMetric value={studyProgressSummary ? studyTodaySubjectCount.toString() : '—'} label="subjects" />
           <StudyMetric value={studyTodayPlannedMinutes ? formatMinutes(studyTodayPlannedMinutes) : '—'} label="planned" />
         </View>
         {studyTodayProgress !== null && <ProgressBar value={studyTodayProgress} label="Today's planned study time completed" color={accent.deep} />}
         {!studyTodayPlannedMinutes && <Body>No study time planned today.</Body>}
-        {studyRewardEvents === null ? <Body>Screen-time rewards are unavailable.</Body> :
+        {!studyProgressSummary ? <Body>Study totals and reward status are unavailable.</Body> :
           <Body>{formatMinutes(studyWeekRewardedMinutes)} screen time earned this week{studyWeekPendingRewards ? ` · ${studyWeekPendingRewards} pending` : ''}</Body>}
-        {!activeSession && <Button label="Start study session" onPress={() => setShowStudyStartSetup((current) => !current)} disabled={readOnly || !studySubjects.length} />}
+        {!modernStudy && !managedIndependent && !activePractice && !activeExam && !activeTutor && !activeSession && <Button label="Start study session" onPress={() => setShowStudyStartSetup((current) => !current)} disabled={readOnly || !studySubjects.length} />}
         {activeSession && <Body>Continue your active session above.</Body>}
-        {!studySubjects.length && <View style={sharedStyles.row}><View style={sharedStyles.grow}><Body>Add a subject to start.</Body></View>
-          <Button label="Add subject" variant="tertiary" onPress={() => setShowAddSubject(true)} disabled={readOnly} />
+        {!modernStudy && <Button label="Add subject" variant="tertiary" onPress={() => setShowAddSubject(true)} disabled={readOnly} />}
+        {modernStudy && <View style={sharedStyles.row}>
+          <Button label="Create subject" variant="tertiary" onPress={() => setShowAddSubject(true)} disabled={readOnly} />
+          <Button label="Weekly plan" variant="tertiary" onPress={() => router.push(sectionHref('study', 'plan'))} />
+          <Button label="Progress and history" variant="tertiary" onPress={() => router.push(sectionHref('study', 'progress'))} />
         </View>}
-        {showStudyStartSetup && studySubjects.length > 0 && <View style={styles.studyPicker}>
+        {!modernStudy && showStudyStartSetup && studySubjects.length > 0 && <View style={styles.studyPicker}>
           <Label>Choose a subject</Label>
           {studySubjects.map((item) => <View key={item.id} style={styles.itemRow}><Label>{item.title}</Label>
             <Button label="Start" variant="tertiary" disabled={readOnly || saving || Boolean(activeSession)} onPress={() => void beginSession(item)} />
@@ -650,7 +791,12 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         </View>}
       </Panel>
 
-      {showAddSubject && <Panel>
+      {modernStudy && showAddSubject && <StudySubjectForm key={profileId} disabled={readOnly} onClose={() => setShowAddSubject(false)}
+        onSaved={(id, open) => {
+          if (open) { setShowAddSubject(false); router.push(sectionHref('study', 'subjects', { itemId: id })); }
+          else void refresh();
+        }} />}
+      {!modernStudy && showAddSubject && <Panel>
         <View style={sharedStyles.row}><Label>Add a subject</Label><Button label="Close" variant="tertiary" onPress={() => setShowAddSubject(false)} /></View>
         <Field label="Subject" value={readOnly ? '' : title} onChangeText={(value) => {
           setTitle(value);
@@ -661,13 +807,13 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
           <SubjectArtworkPicker selectedArtwork={selectedSubjectArtwork} onSelect={(id) => { setSelectedSubjectArtwork(id); setSubjectArtworkChosen(true); }} disabled={readOnly} />
           <Body>Your image choice is saved on this device.</Body>
         </View>
-        <Field label="Weekly study target in minutes" value={readOnly ? '' : targetMinutes} onChangeText={setTargetMinutes} keyboardType="number-pad" placeholder="e.g. 240" editable={!readOnly} />
+        <Field label="Weekly study target in minutes (optional)" value={readOnly ? '' : targetMinutes} onChangeText={setTargetMinutes} keyboardType="number-pad" placeholder="e.g. 240" editable={!readOnly} />
         <Field label="Notes (optional)" value={readOnly ? '' : notes} onChangeText={setNotes} multiline maxLength={2000} placeholder="Topics or a short plan" editable={!readOnly} />
         <Button label="Add subject" onPress={() => void addItem()} busy={saving} disabled={readOnly} />
       </Panel>}
 
       <View style={styles.studySection}>
-        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Heading>Your subjects</Heading></View><Button label="Courses" variant="tertiary" onPress={() => router.push(sectionHref('study', 'courses'))} /></View>
+        <View style={sharedStyles.row}><View style={sharedStyles.grow}><Heading>Your subjects</Heading></View><Button label={modernStudy ? "All subjects" : "Courses"} variant="tertiary" onPress={() => router.push(sectionHref('study', modernStudy ? 'subjects' : 'courses'))} /></View>
         {studySubjects.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.subjectCards}>
           {studySubjects.map((item) => {
             const children = items.filter((entry) => entry.parent_id === item.id && entry.state === 'active');
@@ -685,9 +831,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
                 </View>
               </View>
               <View style={styles.subjectCardActions}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Open ${item.title} courses`} onPress={() => router.push(sectionHref('study', 'courses'))}
+                <Pressable accessibilityRole="button" accessibilityLabel={'Open ' + item.title} onPress={() => router.push(modernStudy ? sectionHref('study', 'subjects', { itemId: item.id }) : sectionHref('study', 'courses'))}
                   style={({ pressed }) => [styles.subjectOpenAction, { backgroundColor: accent.surface }, pressed && { opacity: 0.82 }]}>
-                  <Text style={[styles.subjectOpenText, { color: accent.deep }]}>Open courses</Text>
+                  <Text style={[styles.subjectOpenText, { color: accent.deep }]}>{modernStudy ? 'Open subject' : 'Open courses'}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Change image for ${item.title}`} onPress={() => openSubjectArtworkPicker(item)}
                   style={({ pressed }) => [styles.subjectImageAction, { borderColor: theme.colors.border }, pressed && { opacity: 0.82 }]}>
@@ -703,25 +849,53 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Today’s plan</Eyebrow><Label>{studyTodayPlan.length ? `${studyTodayPlan.length} planned block${studyTodayPlan.length === 1 ? '' : 's'}` : 'A flexible day'}</Label></View>
           <Button label="Edit" variant="tertiary" onPress={() => router.push(sectionHref('study', 'plan'))} />
         </View>
+        {approvedToday.map((entry, index) => <View key={index} style={styles.itemRow}>
+          <View style={sharedStyles.grow}><Label>{entry.title}</Label><Body>{entry.minutes} min · Approved proposal</Body></View>
+        </View>)}
         {studyTodayPlan.length ? studyTodayPlan.map((slot) => <View key={`${slot.itemId}:${slot.minutes}`} style={styles.itemRow}>
           <View style={sharedStyles.grow}><Label>{slot.title}</Label><Body>{formatMinutes(slot.minutes)} planned</Body></View>
           {(() => {
-            const completedMinutes = Math.floor(studyTodaySessions.filter((session) => isItemWithin(items, session.item_id, slot.itemId))
+            const completedMinutes = Math.floor(studyTodaySessions.filter((session) => session.item_id && isItemWithin(items, session.item_id, slot.itemId))
               .reduce((sum, session) => sum + (session.duration_seconds ?? 0), 0) / 60);
             return completedMinutes >= slot.minutes
               ? <Text style={[styles.planDone, { color: accent.deep }]}>Done</Text>
               : completedMinutes > 0 ? <Text style={[styles.planDone, { color: accent.deep }]}>{formatMinutes(completedMinutes)}</Text> : null;
           })()}
-        </View>) : <Body>No sessions planned.</Body>}
+        </View>) : approvedToday.length ? null : <Body>No sessions planned.</Body>}
       </Panel>
 
-      <StudySessionHistory sessions={sessions} items={sessionsByItem} timeZone={taskTimeZone}
+      <StudySessionHistory sessions={sessions} totalCount={completedStudySessionCount} items={sessionsByItem} timeZone={taskTimeZone}
         onLearningCheck={(itemId) => router.push({ pathname: '/apps/study/[section]', params: { section: 'learning-check', itemId } })} />
     </>}
 
-    {!loading && moduleId === 'study' && effectiveSectionId === 'plan' && <StudyPlanPanel key={profileId} items={items} slots={studyPlan} changes={studyPlanChanges}
-      sessions={sessions} timeZone={taskTimeZone} today={todayInProfileTimeZone} todayDayOfWeek={new Date(`${todayInProfileTimeZone}T12:00:00Z`).getUTCDay()}
+    {modernStudy && hasSnapshot && effectiveSectionId === 'plan' && profileId && <StudyPlanProposals key={profileId}
+      profileId={profileId} subjects={studySubjects} today={todayInProfileTimeZone} readOnly={readOnly}
+      existingBlocks={(date) => getTodaysStudyPlan(items, studyPlan, studyPlanChanges, date)} />}
+    {!loading && moduleId === 'study' && effectiveSectionId === 'plan' && <StudyPlanPanel key={`${profileId}:${studyPlanRevision}`} items={items} slots={studyPlan} changes={studyPlanChanges}
+      planRevision={studyPlanRevision}
+      completedWeekMinutes={studyWeekMinutes} today={todayInProfileTimeZone} todayDayOfWeek={new Date(`${todayInProfileTimeZone}T12:00:00Z`).getUTCDay()}
       readOnly={readOnly} onSaved={() => void refresh()} />}
+
+    {modernStudy && (!loading || hasSnapshot) && !showWorkspace && effectiveSectionId === 'subjects' && <>
+      <Panel>
+        <Heading>Subjects</Heading>
+        <Button label="Create subject" onPress={() => setShowAddSubject(true)} disabled={readOnly} />
+        {items.filter((item) => item.item_type === 'subject' && !item.study_deleted_at).sort((a, b) => Number(a.state === 'archived') - Number(b.state === 'archived')).map((item) =>
+          <View key={item.id} style={sharedStyles.row}>
+            <SubjectArtwork artworkId={subjectArtworkById[item.id] ?? suggestStudySubjectArtwork(item.title)} size={46} />
+            <View style={sharedStyles.grow}><Label>{item.title}</Label>{item.state === 'archived' && <Body>Archived</Body>}</View>
+            <Button label="Open subject" variant="tertiary" onPress={() => router.push(sectionHref('study', 'subjects', { itemId: item.id }))} />
+          </View>)}
+      </Panel>
+      {showAddSubject && <StudySubjectForm key={profileId} disabled={readOnly} onClose={() => setShowAddSubject(false)}
+        onSaved={(id, open) => {
+          if (open) { setShowAddSubject(false); router.push(sectionHref('study', 'subjects', { itemId: id })); }
+          else void refresh();
+        }} />}
+    </>}
+    {showWorkspace && selectedSubject && profileId && hasSnapshot && <StudySubjectWorkspace key={profileId + ':' + selectedSubject.id}
+      subject={selectedSubject} profileId={profileId} items={items} documents={documents} records={records}
+      sessions={sessions} timeZone={taskTimeZone} readOnly={readOnly} onRefresh={() => void refresh()} />}
 
     {!loading && moduleId === 'study' && effectiveSectionId === 'courses' && <GrowthHierarchyPanel key={`${profileId}:study-hierarchy`} moduleId="study" items={items} readOnly={readOnly}
       onOpenTool={(tool, itemId) => router.push({ pathname: '/apps/study/[section]', params: { section: tool, itemId } })}
@@ -736,21 +910,24 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     </View>}
 
     {!loading && moduleId === 'study' && effectiveSectionId === 'progress' && <>
-      <Panel><Eyebrow>This week</Eyebrow><Heading>{formatMinutes(studyWeekMinutes)}</Heading>
+      <Panel><Eyebrow>This week</Eyebrow><Heading>{studyProgressSummary ? formatMinutes(studyWeekMinutes) : '—'}</Heading>
         <View style={styles.todayMetrics}>
-          <StudyMetric value={studyWeekSessions.length.toString()} label="sessions" />
-          <StudyMetric value={studySubjects.length.toString()} label="subjects" />
-          <StudyMetric value={studyRewardEvents === null ? '—' : formatMinutes(studyWeekRewardedMinutes)} label="screen time earned" />
+          <StudyMetric value={studyProgressSummary ? studyWeekSessionCount.toString() : '—'} label="sessions" />
+          <StudyMetric value={studyProgressSummary ? studyWeekSubjectCount.toString() : '—'} label="subjects" />
+          <StudyMetric value={studyProgressSummary ? formatMinutes(studyWeekRewardedMinutes) : '—'} label="screen time earned" />
         </View>
-        {studyRewardEvents === null ? <Body>Reward status is unavailable.</Body> : studyWeekPendingRewards > 0 ? <Body>{studyWeekPendingRewards} reward{studyWeekPendingRewards === 1 ? '' : 's'} pending review.</Body> : null}
+        {!studyProgressSummary ? <Body>Study totals are unavailable.</Body> : studyWeekPendingRewards > 0 ? <Body>{studyWeekPendingRewards} reward{studyWeekPendingRewards === 1 ? '' : 's'} pending review.</Body> : null}
       </Panel>
-      <StudySessionHistory sessions={sessions} items={sessionsByItem} timeZone={taskTimeZone}
+      <StudySessionHistory sessions={sessions} totalCount={completedStudySessionCount} items={sessionsByItem} timeZone={taskTimeZone}
         onLearningCheck={(itemId) => router.push({ pathname: '/apps/study/[section]', params: { section: 'learning-check', itemId } })} />
     </>}
 
+    {(modernStudy || activePractice) && hasSnapshot && effectiveSectionId === 'practice' && profileId && <StudyGradedPractice
+      key={profileId + ':' + (contextItemId ?? '')} profileId={profileId} subjectId={selectedSubject?.id}
+      subjects={studySubjects} readOnly={readOnly} onSaved={() => void refresh()} />}
     {!loading && moduleId === 'study' && effectiveSectionId === 'practice' && <StudyPracticeReviewPanel key={`${profileId}:${contextItemId ?? ''}`} items={items} records={records} initialItemId={contextItemId} readOnly={readOnly} onSaved={() => void refresh()} />}
 
-    {!loading && moduleId === 'study' && effectiveSectionId === 'exams' && <MockExamPanel key={profileId} profileId={profileId ?? ''} items={items} records={records} readOnly={readOnly} onSaved={() => void refresh()} />}
+    {(!loading || (modernStudy && hasSnapshot)) && moduleId === 'study' && effectiveSectionId === 'exams' && <MockExamPanel key={(profileId ?? '') + ':' + (contextItemId ?? '')} profileId={profileId ?? ''} items={items} records={records} documents={documents} recoverActive={activeExam} initialItemId={modernStudy ? selectedSubject?.id : undefined} readOnly={readOnly} onSaved={() => void refresh()} />}
 
     {!loading && moduleId === 'study' && effectiveSectionId === 'learning-check' && <>
       {isStudyImmersive && <View style={[sharedStyles.row, styles.immersiveTitle]}>
@@ -761,9 +938,12 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         initialItemId={contextItemId} readOnly={readOnly} onSaved={() => void refresh()} />
     </>}
 
-    {!loading && moduleId === 'study' && effectiveSectionId === 'tutor' && <StudyTutorPanel key={`${profileId}:${contextItemId ?? ''}`} profileId={profileId ?? ''} items={items} initialItemId={contextItemId} readOnly={readOnly} />}
+    {(modernStudy || activeTutor) && hasSnapshot && effectiveSectionId === 'tutor' && profileId && <StudyTutorWorkspace
+      key={profileId + ':' + (contextItemId ?? '')} profileId={profileId} subjects={studySubjects} documents={documents}
+      initialItemId={selectedSubject?.state === 'active' ? selectedSubject.id : undefined} readOnly={readOnly} />}
+    {!modernStudy && !activeTutor && !loading && moduleId === 'study' && effectiveSectionId === 'tutor' && <StudyTutorPanel key={`${profileId}:${contextItemId ?? ''}`} profileId={profileId ?? ''} items={items} initialItemId={contextItemId} readOnly={readOnly} />}
 
-    {!loading && moduleId === 'study' && effectiveSectionId === 'resources' && <GrowthDocumentLibraryPanel key={`${profileId}:${contextItemId ?? ''}`} moduleId="study" items={items} records={records}
+    {!loading && moduleId === 'study' && effectiveSectionId === 'resources' && !showWorkspace && <GrowthDocumentLibraryPanel key={`${profileId}:${contextItemId ?? ''}`} moduleId="study" items={items} records={records}
       documents={documents} initialItemId={contextItemId} onDocumentHelp={(documentId) => router.push({ pathname: '/apps/study/[section]', params: { section: 'document-help', documentId } })}
       readOnly={readOnly} onSaved={() => void refresh()} />}
 
@@ -1024,27 +1204,29 @@ function SubjectArtworkPicker({ selectedArtwork, onSelect, disabled = false }: {
   </View>;
 }
 
-function StudyLocalNavigation({ selected, accent, surface, onSelect }: {
+function StudyLocalNavigation({ modern, selected, accent, surface, onSelect }: {
+  modern: boolean;
   selected: string; accent: string; surface: string; onSelect: (id: string) => void;
 }) {
   const { theme } = useBloomTheme();
-  const tabs = [
+  const tabs = modern ? studySections : [
     { id: 'today', label: 'Today', icon: 'today' as const },
     { id: 'plan', label: 'Plan', icon: 'calendar-month' as const },
     { id: 'courses', label: 'Courses', icon: 'account-tree' as const },
     { id: 'more', label: 'More', icon: 'apps' as const },
   ];
-  return <View style={[styles.studyNav, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist"
+    style={{ borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderWidth: 1, borderRadius: 20 }} contentContainerStyle={styles.studyNav}>
     {tabs.map((tab) => {
       const active = selected === tab.id;
-      return <Pressable key={tab.id} accessibilityRole="button" accessibilityState={{ selected: active }}
+      return <Pressable key={tab.id} accessibilityRole="tab" accessibilityState={{ selected: active }}
         accessibilityLabel={`${tab.label}${active ? ', selected' : ''}`} onPress={() => onSelect(tab.id)}
         style={({ pressed }) => [styles.studyNavItem, active && { backgroundColor: surface }, pressed && { opacity: 0.78 }]}>
         <MaterialIcons name={tab.icon} size={20} color={active ? accent : theme.colors.inkMuted} />
         <Text numberOfLines={1} style={[styles.studyNavLabel, { color: active ? accent : theme.colors.inkMuted }]}>{tab.label}</Text>
       </Pressable>;
     })}
-  </View>;
+  </ScrollView>;
 }
 
 function StudyMetric({ value, label }: { value: string; label: string }) {
@@ -1055,20 +1237,20 @@ function StudyMetric({ value, label }: { value: string; label: string }) {
   </View>;
 }
 
-function StudySessionHistory({ sessions, items, timeZone, onLearningCheck }: {
-  sessions: GrowthSession[]; items: Map<string, GrowthItem>; timeZone: string; onLearningCheck: (itemId: string) => void;
+function StudySessionHistory({ sessions, totalCount, items, timeZone, onLearningCheck }: {
+  sessions: GrowthSession[]; totalCount: number; items: Map<string, GrowthItem>; timeZone: string; onLearningCheck: (itemId: string) => void;
 }) {
   const { theme } = useBloomTheme();
   const recent = [...sessions].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)).slice(0, 3);
   return <Panel>
     <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Recent sessions</Eyebrow></View>
-      <Text style={[styles.historyCount, { color: theme.colors.inkMuted }]}>{sessions.length}</Text>
+      <Text style={[styles.historyCount, { color: theme.colors.inkMuted }]}>{totalCount}</Text>
     </View>
     {recent.length ? recent.map((session) => <View key={session.id} style={styles.itemRow}>
-      <View style={sharedStyles.grow}><Label>{items.get(session.item_id)?.title ?? 'Study session'}</Label>
+      <View style={sharedStyles.grow}><Label>{(session.item_id ? items.get(session.item_id)?.title : null) ?? 'Study session'}</Label>
         <Body>{session.completed_at ? new Date(session.completed_at).toLocaleDateString(getAppLocale(), { timeZone, weekday: 'short', month: 'short', day: 'numeric' }) : 'In progress'} · {session.status === 'completed' ? formatDuration(session.duration_seconds ?? 0) : session.status === 'cancelled' ? 'Cancelled' : 'In progress'}</Body>
       </View>
-      {session.status === 'completed' && <Button label="Learning check" variant="tertiary" onPress={() => onLearningCheck(session.item_id)} />}
+      {session.status === 'completed' && session.item_id && <Button label="Learning check" variant="tertiary" onPress={() => { if (session.item_id) onLearningCheck(session.item_id); }} />}
     </View>) : <Body>Completed sessions will appear here.</Body>}
   </Panel>;
 }
@@ -1090,6 +1272,11 @@ function formatMinutes(minutes: number) {
 function formatTrackedMinutes(seconds: number) {
   if (seconds >= 0 && seconds < 60) return '<1 min';
   return formatMinutes(Math.floor(seconds / 60));
+}
+
+function assessmentPriority(assessment: StudyAssessment, today: string) {
+  const days = (Date.parse(assessment.date_start!) - Date.parse(today)) / 86400000;
+  return 30 - days * 3 + (assessment.weight ?? 0) / 5;
 }
 
 function getTodaysStudyPlan(items: GrowthItem[], slots: StudyPlanSlot[], changes: StudyPlanChange[], date: string) {
@@ -1132,13 +1319,6 @@ function isItemWithin(items: GrowthItem[], itemId: string, ancestorId: string) {
     item = item.parent_id ? byId.get(item.parent_id) : undefined;
   }
   return false;
-}
-
-function startOfWeekKey(dateKey: string) {
-  if (!dateKey) return '';
-  const date = new Date(`${dateKey}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
-  return date.toISOString().slice(0, 10);
 }
 
 function DashboardSummary({ moduleId, hasSnapshot, activeSession, activeStudyItems, activeReadings, completedReadings, completedStudySessions, openTaskCount, tasksDueToday }:
@@ -1184,7 +1364,7 @@ function SessionHistory({ sessions, items, moduleId }: { sessions: GrowthSession
   return <Panel>
     <Eyebrow>Recent {name.toLowerCase()} sessions</Eyebrow>
     {completed.length === 0 ? <Body>Finished sessions will appear here.</Body> : completed.slice(0, 8).map((session) => <View key={session.id} style={styles.itemRow}>
-      <View style={sharedStyles.grow}><Label>{items.get(session.item_id)?.title ?? name}</Label><Body>{session.completed_at ? new Date(session.completed_at).toLocaleString(getAppLocale()) : ''}</Body></View>
+      <View style={sharedStyles.grow}><Label>{(session.item_id ? items.get(session.item_id)?.title : null) ?? name}</Label><Body>{session.completed_at ? new Date(session.completed_at).toLocaleString(getAppLocale()) : ''}</Body></View>
       <Label>{formatDuration(session.duration_seconds ?? 0)}</Label>
     </View>)}
   </Panel>;
@@ -1280,8 +1460,8 @@ const styles = StyleSheet.create({
   moduleIcon: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
   sectionHeading: { gap: 5, paddingTop: 2 },
   studyHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 2 },
-  studyNav: { flexDirection: 'row', gap: 3, padding: 4, borderWidth: 1, borderRadius: 20 },
-  studyNavItem: { flex: 1, minHeight: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5, paddingHorizontal: 4 },
+  studyNav: { flexDirection: 'row', gap: 3, padding: 4, flexGrow: 1 },
+  studyNavItem: { flex: 1, minHeight: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5, paddingHorizontal: 12 },
   studyNavLabel: { fontSize: 12, fontWeight: '700' },
   studyHero: { height: 168, borderRadius: 26, overflow: 'hidden', justifyContent: 'flex-end' },
   studyHeroImage: { borderRadius: 26 },

@@ -11,6 +11,14 @@ test('preserves validated reader destinations through sign-in', () => {
   assert.equal(buildSignInHref('/'), '/sign-in');
 });
 
+test('preserves only validated subscription return parameters through sign-in', () => {
+  const returnPath = '/subscription?provider=dodo&session_id=pay_123&subscription_id=sub_456';
+  assert.equal(buildSignInHref('/subscription', {
+    provider: 'dodo', session_id: 'pay_123', subscription_id: 'sub_456',
+    next: 'https://evil.example', attempt: 'bad&provider=tap',
+  }), `/sign-in?next=${encodeURIComponent(returnPath)}`);
+});
+
 test('rejects open redirects, traversal, control characters, and sign-in loops', () => {
   assert.equal(validateInternalReturnPath('https://evil.example/apps/read'), null);
   assert.equal(validateInternalReturnPath('//evil.example/apps/read'), null);

@@ -82,6 +82,7 @@ export default function AccountScreen() {
       {!childProfile && <Panel>
         <Label>Data export & account deletion</Label>
         <Body>Export your profile data and private files, or delete a personal account after a fresh sign-in. Active Family accounts route through a reviewed request so other family members and their wallets stay protected.</Body>
+        <Body>The export contains server-saved Bloom data, including schedules, goals, Focus rules, rewards, and participation history. Device permissions, local preferences, and unsaved drafts stay on this device.</Body>
         <View style={sharedStyles.row}>
           <Button label="Export my data" variant="secondary" busy={busy} onPress={() => void handleExport()} />
           {!confirmDelete && <Button label="Delete account" variant="destructive" disabled={busy} onPress={() => setConfirmDelete(true)} />}

@@ -1,6 +1,7 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Heading, Label, LocalizedText as Text, LocalizedTextInput as TextInput, Panel, Screen, sharedStyles, useIsDesktopColumns, useIsDesktopLayout, useReduceMotionPreference } from '../../components/bloom-ui';
@@ -19,6 +20,9 @@ type WorkoutPlanDraft = {
   title: string;
   scheduledDays: number[];
   selected: { exerciseId: string; sets: string; target: string; extra: string }[];
+  baseRevision?: number | null;
+  createSignature?: string;
+  createRequestId?: string;
 };
 
 function parseWorkoutPlanDraft(value: string | null): WorkoutPlanDraft | null {
@@ -37,7 +41,11 @@ function parseWorkoutPlanDraft(value: string | null): WorkoutPlanDraft | null {
         || !('extra' in item) || typeof item.extra !== 'string') return [];
       return [{ exerciseId: item.exerciseId, sets: item.sets, target: item.target, extra: item.extra }];
     });
-    return { version: 1, title: parsed.title.slice(0, 100), scheduledDays, selected };
+    const baseRevision = 'baseRevision' in parsed && (typeof parsed.baseRevision === 'number' || parsed.baseRevision === null)
+      ? parsed.baseRevision : undefined;
+    const createSignature = 'createSignature' in parsed && typeof parsed.createSignature === 'string' ? parsed.createSignature : undefined;
+    const createRequestId = 'createRequestId' in parsed && typeof parsed.createRequestId === 'string' ? parsed.createRequestId : undefined;
+    return { version: 1, title: parsed.title.slice(0, 100), scheduledDays, selected, baseRevision, createSignature, createRequestId };
   } catch {
     return null;
   }
@@ -78,6 +86,8 @@ export default function NewPlanScreen() {
   const [sortBy, setSortBy] = useState<ExerciseSort>('name');
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
   const [loadedDraftKey, setLoadedDraftKey] = useState<string | null>(null);
+  const [planRevision, setPlanRevision] = useState<number | null>(null);
+  const pendingCreate = useRef<{ signature: string; requestId: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -89,7 +99,10 @@ export default function NewPlanScreen() {
       if (!active) return;
       setCatalog(items);
       const draft = parseWorkoutPlanDraft(rawDraft);
-      if (draft) {
+      if (plan) setPlanRevision(plan.revision);
+      if (draft?.createSignature && draft.createRequestId) pendingCreate.current = { signature: draft.createSignature, requestId: draft.createRequestId };
+      const draftMatchesPlan = !planId || (plan !== null && draft?.baseRevision === plan.revision);
+      if (draft && draftMatchesPlan) {
         setTitle(draft.title);
         setScheduledDays(draft.scheduledDays);
         setSelected(draft.selected.flatMap((item) => {
@@ -97,6 +110,7 @@ export default function NewPlanScreen() {
           return exercise ? [{ exercise, sets: item.sets, target: item.target, extra: item.extra }] : [];
         }));
       } else if (plan) {
+        if (draft) setError('This workout plan changed on another device. The latest plan is loaded; review it before saving again.');
         setTitle(plan.title);
         setScheduledDays(plan.scheduled_days ?? []);
         setSelected([...plan.bloom_plan_exercises].sort((a, b) => a.position - b.position).flatMap((item) => {
@@ -122,9 +136,12 @@ export default function NewPlanScreen() {
       title,
       scheduledDays,
       selected: selected.map(({ exercise, sets, target, extra }) => ({ exerciseId: exercise.id, sets, target, extra })),
+      baseRevision: planId ? planRevision : null,
+      createSignature: pendingCreate.current?.signature,
+      createRequestId: pendingCreate.current?.requestId,
     };
     void AsyncStorage.setItem(draftKey, JSON.stringify(draft)).catch(() => undefined);
-  }, [draftKey, loadedDraftKey, loading, scheduledDays, selected, title]);
+  }, [draftKey, loadedDraftKey, loading, planId, planRevision, scheduledDays, selected, title]);
 
   const muscleGroups = useMemo(() => [...new Set(catalog.map((exercise) => exercise.muscle_group?.trim()).filter((group): group is string => Boolean(group)))].sort((a, b) => a.localeCompare(b)), [catalog]);
   const matching = useMemo(() => {
@@ -187,22 +204,43 @@ export default function NewPlanScreen() {
     try {
       const exercises = entries.map(({ exercise_id, sets, target, measurement, extra }) => ({ exercise_id, sets, target, ...(measurement === 'reps_weight' && extra !== undefined ? { weight_kg: extra } : {}), ...(measurement === 'time_distance' && extra !== undefined ? { distance_km: extra } : {}) }));
       if (planId) {
-        if (childId) await updatePlanForUser(childId, planId, title, exercises, scheduledDays);
-        else await updatePlan(planId, title, exercises, scheduledDays);
+        if (planRevision === null) throw new Error('Could not confirm the current plan version. Reopen it and try again.');
+        if (childId) await updatePlanForUser(childId, planId, planRevision, title, exercises, scheduledDays);
+        else await updatePlan(planId, planRevision, title, exercises, scheduledDays);
         if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
         if (childId) router.back();
         else { await refresh(); router.replace('/workouts'); }
       } else if (childId) {
-        await createPlanForUser(childId, title, exercises, scheduledDays);
+        const signature = JSON.stringify({ target: childId, title: title.trim(), exercises, scheduledDays });
+        if (pendingCreate.current?.signature !== signature) pendingCreate.current = { signature, requestId: randomUUID() };
+        const requestId = pendingCreate.current.requestId;
+        if (draftKey) await AsyncStorage.setItem(draftKey, JSON.stringify({ version: 1, title, scheduledDays,
+          selected: selected.map(({ exercise, sets, target, extra }) => ({ exerciseId: exercise.id, sets, target, extra })),
+          baseRevision: null, createSignature: signature, createRequestId: requestId } satisfies WorkoutPlanDraft));
+        await createPlanForUser(childId, title, exercises, scheduledDays, requestId);
+        pendingCreate.current = null;
         if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
         router.back();
       } else {
-        await createPlan(title, exercises, scheduledDays);
+        const signature = JSON.stringify({ target: profileId, title: title.trim(), exercises, scheduledDays });
+        if (pendingCreate.current?.signature !== signature) pendingCreate.current = { signature, requestId: randomUUID() };
+        const requestId = pendingCreate.current.requestId;
+        if (draftKey) await AsyncStorage.setItem(draftKey, JSON.stringify({ version: 1, title, scheduledDays,
+          selected: selected.map(({ exercise, sets, target, extra }) => ({ exerciseId: exercise.id, sets, target, extra })),
+          baseRevision: null, createSignature: signature, createRequestId: requestId } satisfies WorkoutPlanDraft));
+        await createPlan(title, exercises, scheduledDays, requestId);
+        pendingCreate.current = null;
         if (draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
         await refresh();
         router.replace('/workouts');
       }
-    } catch { setError('Could not save your plan. Check your connection and try again.'); }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : typeof cause === 'object' && cause !== null && 'message' in cause
+        ? String((cause as { message?: unknown }).message ?? '') : '';
+      setError(/changed on another device/i.test(message)
+        ? 'This plan changed on another device. Your current edits are saved locally; reopen the plan to load the latest version before applying them again.'
+        : message || 'Could not save your plan. Check your connection and try again.');
+    }
     finally { setSaving(false); }
   }
 

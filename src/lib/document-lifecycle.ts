@@ -83,31 +83,39 @@ export async function runDocumentDelete(options: {
 }
 
 export async function reconcileIncompleteDocuments(options: {
-  listIncomplete: () => Promise<{ id: string; storagePath: string; status: 'pending' | 'deleting' }[]>;
+  listIncomplete: () => Promise<{ id: string; storagePath: string; status: 'pending' | 'deleting'; createdAt: string }[]>;
   objectExists: (storagePath: string) => Promise<boolean>;
   confirm: (documentId: string) => Promise<void>;
   removeObject: (storagePath: string) => Promise<void>;
   finalizeDelete: (documentId: string) => Promise<void>;
-}): Promise<{ confirmed: number; deleted: number }> {
+}): Promise<{ confirmed: number; deleted: number; failed: number }> {
   const pendingOrDeleting = await options.listIncomplete();
   let confirmed = 0;
   let deleted = 0;
+  let failed = 0;
   for (const doc of pendingOrDeleting) {
-    if (doc.status === 'deleting') {
-      if (await options.objectExists(doc.storagePath)) {
-        await options.removeObject(doc.storagePath);
+    try {
+      if (doc.status === 'deleting') {
+        if (await options.objectExists(doc.storagePath)) {
+          await options.removeObject(doc.storagePath);
+        }
+        await options.finalizeDelete(doc.id);
+        deleted += 1;
+        continue;
       }
-      await options.finalizeDelete(doc.id);
-      deleted += 1;
-      continue;
-    }
-    if (await options.objectExists(doc.storagePath)) {
-      await options.confirm(doc.id);
-      confirmed += 1;
-    } else {
-      await options.finalizeDelete(doc.id);
-      deleted += 1;
+      // Creation and upload are separate requests. Give a fresh pending upload time to finish
+      // before treating a missing object as a failed upload.
+      if (Date.now() - Date.parse(doc.createdAt) < 30 * 60 * 1000) continue;
+      if (await options.objectExists(doc.storagePath)) {
+        await options.confirm(doc.id);
+        confirmed += 1;
+      } else {
+        await options.finalizeDelete(doc.id);
+        deleted += 1;
+      }
+    } catch {
+      failed += 1;
     }
   }
-  return { confirmed, deleted };
+  return { confirmed, deleted, failed };
 }

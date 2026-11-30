@@ -9,7 +9,7 @@ import { CreditRulesEditor } from '../../../components/credit-rules-editor';
 import { GrowthRewardControls } from '../../../components/growth-reward-controls';
 import { ChildGrowthAiConsentControls, ChildStudyDocumentControls } from '../../../components/child-study-tutor-controls';
 import { deletePlan, formatScheduledDays, updateCredits, updateCreditRules, type WorkoutAnalytics } from '../../../lib/bloom';
-import { addChildRule, addWebsiteRule, adjustChildCredit, deleteChildRule, deleteWebsiteRule, loadChild, type ChildRule, type WebsiteRuleScope } from '../../../lib/family';
+import { addChildRule, addWebsiteRule, adjustChildCredit, assignChildAppRule, deleteChildRule, deleteWebsiteRule, loadChild, type ChildRule, type WebsiteRuleScope } from '../../../lib/family';
 import { loadChildModuleAssignments, saveChildModuleAssignments, type ChildModuleAssignment } from '../../../lib/module-assignments';
 import { useAuth } from '../../../lib/auth';
 import { moduleManifest } from '../../../lib/module-manifest';
@@ -32,6 +32,8 @@ export default function FamilyChildScreen() {
   const pending = useRef<{ key: string; id: string } | null>(null);
   const [platform, setPlatform] = useState<ChildRule['platform']>('android');
   const [kind, setKind] = useState<ChildRule['target_type']>('website');
+  const [deviceId, setDeviceId] = useState('');
+  const [ruleAssignment, setRuleAssignment] = useState<{ ruleId: string; deviceId: string } | null>(null);
   const [identifier, setIdentifier] = useState('');
   const [website, setWebsite] = useState('');
   const [websiteScope, setWebsiteScope] = useState<WebsiteRuleScope>('focus');
@@ -40,7 +42,7 @@ export default function FamilyChildScreen() {
   const [confirmCreditsEnabled, setConfirmCreditsEnabled] = useState<boolean | null>(null);
   const [confirmPlanRemoval, setConfirmPlanRemoval] = useState<string | null>(null);
   const [pendingWebsite, setPendingWebsite] = useState<{ domain: string; scope: WebsiteRuleScope } | null>(null);
-  const [pendingRule, setPendingRule] = useState<{ platform: ChildRule['platform']; kind: ChildRule['target_type']; identifier: string } | null>(null);
+  const [pendingRule, setPendingRule] = useState<{ platform: ChildRule['platform']; kind: ChildRule['target_type']; identifier: string; deviceId: string | null } | null>(null);
   const [moduleAssignments, setModuleAssignments] = useState<ChildModuleAssignment[]>([]);
   const assignedGrowthModules = useMemo(() => moduleAssignments
     .filter((assignment) => assignment.assigned && assignment.module_id !== 'exercise')
@@ -59,6 +61,10 @@ export default function FamilyChildScreen() {
       setChild(null);
       setModuleAssignments([]);
       setModuleDraft([]);
+      setDeviceId('');
+      setRuleAssignment(null);
+      setPendingRule(null);
+      setPendingWebsite(null);
       setError(null);
     }
     setLoading(true);
@@ -178,7 +184,7 @@ export default function FamilyChildScreen() {
           <Button label="Cancel" secondary onPress={() => setConfirmAdjustment(false)} disabled={busy} />
         </View>}
       </Panel>
-      <CreditRulesEditor key={JSON.stringify(child.settings)} settings={child.settings} subjectLabel={name || 'this child'} onSave={async (rules) => { await updateCreditRules(childId, rules); await load(); }} />
+      <CreditRulesEditor key={JSON.stringify(child.settings)} settings={child.settings} subjectLabel={name || 'this child'} onSave={async (rules) => { await updateCreditRules(childId, rules, child.settings.revision); await load(); }} />
       <GrowthRewardControls key={`growth-rewards:${childId}`} profileId={childId} editable={Boolean(profileId)} approvalByDefault
         allowedModules={assignedGrowthModules} heading="Manage Study, Read & Tasks rewards" />
       {assignedGrowthModules.includes('study') && <ChildGrowthAiConsentControls key={`study-tutor:${childId}`} childId={childId} childName={name || 'this child'} moduleId="study" />}
@@ -213,7 +219,7 @@ export default function FamilyChildScreen() {
             : <Button label={`Review deleting ${plan.title}`} variant="secondary" busy={busy} onPress={() => setConfirmPlanRemoval(plan.id)} />}</View>)}
         <Button label="Create workout for this child" onPress={() => router.push({ pathname: '/new-plan', params: { childId } } as Href)} />
       </Panel></>}
-      {(desktopColumns || section === 'limits') && <><Panel><Eyebrow>iPhone website rules</Eyebrow><Body>Always rules use iOS web-content filtering on the child’s iPhone, need Screen Time access there, and support up to 50 domains. Focus-only rules use Bloom’s Safari extension while Focus is on. Safari Private Browsing may be disabled while the iOS filter is active; other browser coverage should be checked on the device. The child can add their own rules but can’t remove parent-managed ones.</Body>
+      {(desktopColumns || section === 'limits') && <><Panel><Eyebrow>Shared website rules</Eyebrow><Body>Always rules reach the child’s iPhone, iPad, Android, and Mac. Each device needs website protection enabled. During Focus rules use Bloom’s Safari extension on iPhone and iPad. iOS supports up to 50 Always domains and may disable Safari Private Browsing.</Body>
         {child.websiteRules.map((rule) => <View key={rule.id} style={sharedStyles.row}>
           <View style={sharedStyles.grow}><Body>{rule.domain} · {rule.scope === 'always' ? 'Always' : 'During Focus'}</Body><Body>{rule.created_by === childId ? 'Added by child' : 'Parent-managed'}</Body></View>
           {confirmWebsiteRemoval === rule.id ? <View style={sharedStyles.column}><Body>Remove {rule.domain} ({rule.scope === 'always' ? 'always blocked' : 'blocked during Focus'}) for {name || 'this child'}?</Body><Button label="Confirm removal" secondary busy={busy} onPress={() => void run(async () => { await deleteWebsiteRule(childId, rule.id); setConfirmWebsiteRemoval(null); })} /><Button label="Keep rule" variant="tertiary" onPress={() => setConfirmWebsiteRemoval(null)} disabled={busy} /></View>
@@ -224,18 +230,35 @@ export default function FamilyChildScreen() {
         {pendingWebsite ? <View style={sharedStyles.column}><Body>Add {pendingWebsite.domain} for {name || 'this child'} as {pendingWebsite.scope === 'always' ? 'an always-blocked website' : 'a website blocked during Focus'}?</Body><Button label="Confirm website rule" busy={busy} onPress={() => void run(async () => { await addWebsiteRule(childId, pendingWebsite.scope, pendingWebsite.domain); setWebsite(''); setPendingWebsite(null); })} /><Button label="Keep editing" variant="secondary" onPress={() => setPendingWebsite(null)} disabled={busy} /></View>
           : <Button label="Review website rule" busy={busy} disabled={!website.trim()} onPress={() => setPendingWebsite({ domain: website.trim(), scope: websiteScope })} />}
       </Panel>
-      <Panel><Label>App blocking rules</Label><Body>Android and macOS sync parent-set app rules when Focus opens. On iPhone, apps remain selected on the child’s device in Apple’s Screen Time picker. Website rules for Safari are managed above.</Body>
+      <Panel><Label>Device app rules and platform website rules</Label><Body>Choose one registered Android device or Mac for each app rule. On iPhone and iPad, select apps on the device using Apple’s Screen Time picker.</Body>
         {child.rules.map((rule) => <View key={rule.id} style={sharedStyles.column}><Body>{rule.platform} · {rule.target_type} · {rule.target_identifier}</Body>
+          {rule.target_type === 'app' && <Body>{child.blockingDevices.find((device) => device.device_id === rule.device_id)?.display_name ?? 'No active device assigned'}</Body>}
+          {rule.target_type === 'app' && !child.blockingDevices.some((device) => device.device_id === rule.device_id) &&
+            child.blockingDevices.filter((device) => device.platform === rule.platform).map((device) =>
+              <Button key={device.device_id} label={`Assign to ${device.display_name}`} secondary disabled={busy} onPress={() => setRuleAssignment({ ruleId: rule.id, deviceId: device.device_id })} />)}
+          {ruleAssignment?.ruleId === rule.id && <View style={sharedStyles.row}>
+            <Button label="Confirm device assignment" busy={busy} onPress={() => void run(async () => {
+              await assignChildAppRule(childId, rule.id, ruleAssignment.deviceId);
+              setRuleAssignment(null);
+            })} />
+            <Button label="Cancel" variant="tertiary" disabled={busy} onPress={() => setRuleAssignment(null)} />
+          </View>}
           {confirmRuleRemoval === rule.id ? <><Body>Remove this rule for {name || 'this child'}?</Body><Button label="Confirm removal" secondary busy={busy} onPress={() => void run(async () => { await deleteChildRule(childId, rule.id); setConfirmRuleRemoval(null); })} /><Button label="Keep rule" variant="tertiary" onPress={() => setConfirmRuleRemoval(null)} disabled={busy} /></>
             : <Button label="Remove rule" secondary busy={busy} onPress={() => setConfirmRuleRemoval(rule.id)} />}
         </View>)}
-        <Body>Platform</Body>{(['android', 'ios', 'macos'] as const).map((choice) => <Button key={choice} secondary label={`${platform === choice ? '✓ ' : ''}${choice}`} onPress={() => setPlatform(choice)} />)}
+        <Body>Platform</Body>{(['android', 'ios', 'macos'] as const).map((choice) => <Button key={choice} secondary label={`${platform === choice ? '✓ ' : ''}${choice}`} onPress={() => { setPlatform(choice); setDeviceId(''); }} />)}
         <Body>Type</Body>{(['app', 'website'] as const).map((choice) => <Button key={choice} secondary label={`${kind === choice ? '✓ ' : ''}${choice}`} onPress={() => setKind(choice)} />)}
+        {kind === 'app' && platform !== 'ios' && <>
+          <Body>Device</Body>
+          {child.blockingDevices.filter((device) => device.platform === platform).map((device) =>
+            <Button key={device.device_id} secondary label={`${deviceId === device.device_id ? '✓ ' : ''}${device.display_name}`} onPress={() => setDeviceId(device.device_id)} />)}
+          {!child.blockingDevices.some((device) => device.platform === platform) && <Body>Open Bloom on the child’s device to register it.</Body>}
+        </>}
         <Field label={kind === 'website' ? 'Website domain' : 'App identifier'} value={identifier} onChangeText={setIdentifier} autoCapitalize="none" autoCorrect={false} maxLength={500} />
         {platform === 'ios' && kind === 'app' && <Body>Apple hides app selections behind local tokens, so Bloom cannot enforce an account app rule by package name on iOS. Choose the app in Apple’s Screen Time picker on that device.</Body>}
         {platform === 'ios' && kind === 'website' && <Body>Safari website rules are managed in the section above. This older Focus rule stays available for existing synced settings.</Body>}
-        {pendingRule ? <View style={sharedStyles.column}><Body>Block {pendingRule.identifier} for {name || 'this child'} on {pendingRule.platform}?</Body><Button label="Confirm blocking rule" busy={busy} onPress={() => void run(async () => { await addChildRule(childId, pendingRule.platform, pendingRule.kind, pendingRule.identifier); setIdentifier(''); setPendingRule(null); })} /><Button label="Keep editing" variant="secondary" onPress={() => setPendingRule(null)} disabled={busy} /></View>
-          : <Button label="Review blocking rule" busy={busy} disabled={!identifier.trim() || (platform === 'ios' && kind === 'app')} onPress={() => setPendingRule({ platform, kind, identifier: identifier.trim() })} />}
+        {pendingRule ? <View style={sharedStyles.column}><Body>Block {pendingRule.identifier} for {name || 'this child'} on {child.blockingDevices.find((device) => device.device_id === pendingRule.deviceId)?.display_name ?? pendingRule.platform}?</Body><Button label="Confirm blocking rule" busy={busy} onPress={() => void run(async () => { await addChildRule(childId, pendingRule.platform, pendingRule.kind, pendingRule.identifier, pendingRule.deviceId); setIdentifier(''); setPendingRule(null); })} /><Button label="Keep editing" variant="secondary" onPress={() => setPendingRule(null)} disabled={busy} /></View>
+          : <Button label="Review blocking rule" busy={busy} disabled={!identifier.trim() || (kind === 'app' && (platform === 'ios' || !child.blockingDevices.some((device) => device.device_id === deviceId && device.platform === platform)))} onPress={() => setPendingRule({ platform, kind, identifier: identifier.trim(), deviceId: kind === 'app' ? deviceId : null })} />}
       </Panel></>}
       </View>
     </View></>}

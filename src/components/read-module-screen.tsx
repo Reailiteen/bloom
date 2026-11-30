@@ -30,8 +30,8 @@ import {
 } from './read-workflow-helpers';
 import { WeeklyPillarPlanner } from './weekly-pillar-planner';
 import {
-  cancelGrowthSession, createGrowthItem, finishGrowthSession, formatElapsed, getReadingStatus, GrowthDataQueryError, loadGrowthDocuments, loadGrowthModule,
-  loadGrowthRewards, loadReadSessionsSince, loadWeeklyPillarGoals, startGrowthSession, updateGrowthItem,
+  cancelGrowthSession, createReadingItem, finishGrowthSession, formatElapsed, getReadingStatus, GrowthDataQueryError, loadGrowthDocuments, loadGrowthModule,
+  isGrowthRevisionConflict, loadGrowthRewardEvent, loadGrowthRewards, loadReadSessionsSince, loadWeeklyPillarGoals, startGrowthSession,
   updateGrowthReadingDetails, type GrowthDocument, type GrowthItem, type GrowthRecord, type GrowthRewardEvent,
   type GrowthRewardRule, type GrowthSession, type ReadingKind, type ReadingStatus, type WeeklyPillarGoal,
 } from '../lib/growth-modules';
@@ -58,7 +58,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
   const desktop = useIsDesktopLayout();
   const desktopColumns = useIsDesktopColumns();
   const accent = theme.modules.read;
-  const timeZone = creditSettings?.credit_timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+  const timeZone = creditSettings?.credit_timezone ?? 'UTC';
   const [items, setItems] = useState<GrowthItem[]>([]);
   const [sessions, setSessions] = useState<GrowthSession[]>([]);
   const [records, setRecords] = useState<GrowthRecord[]>([]);
@@ -169,7 +169,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
       }
       if (pendingStart.current?.itemId !== item.id) pendingStart.current = { itemId: item.id, requestId: randomUUID() };
       const status = getReadingStatus(item);
-      await updateGrowthReadingDetails(item.id, {
+      if (status !== 'currently_reading') await updateGrowthReadingDetails(item, {
         author: item.author, genre: item.genre, pageCount: item.page_count,
         currentPage: status === 'finished' && item.page_count ? 0 : item.current_page,
         status: 'currently_reading', readingKind: item.reading_kind ?? 'book',
@@ -201,7 +201,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
       if (profileId) {
         try {
           const rewards = await loadGrowthRewards(profileId);
-          const event = rewards.events.find((entry) => entry.source_type === 'session' && entry.source_id === activeSession.id);
+          const event = await loadGrowthRewardEvent(profileId, 'read', activeSession.id);
           const rule = rewards.rules.find((entry) => entry.module_id === 'read');
           if (event) { rewardStatus = event.status; rewardMinutes = event.awarded_minutes; }
           else rewardStatus = rule?.enabled ? 'unavailable' : 'not_eligible';
@@ -228,7 +228,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
         setError('Bloom could not confirm the cancellation. Reconnect and retry; the session outcome is still unconfirmed.');
         return;
       }
-      if (profileId) {
+      if (profileId && activeSession.item_id) {
         try {
           const latest = await loadGrowthModule(profileId, 'read');
           const confirmed = latest.sessions.find((entry) => entry.id === activeSession.id);
@@ -274,13 +274,16 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
         : status === 'currently_reading' && getReadingStatus(item) === 'finished'
           ? (item.page_count ? 0 : null)
           : item.current_page;
-      await updateGrowthReadingDetails(item.id, {
+      await updateGrowthReadingDetails(item, {
         author: item.author, genre: item.genre, pageCount: item.page_count, currentPage,
         status, readingKind: item.reading_kind ?? 'book',
       });
       setNotice(status === 'finished' ? 'Marked finished. Your notes and session history stay with this item.' : 'Reading status updated.');
       await refresh();
-    } catch { setError('Could not update this reading item. Check your connection and retry.'); }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) { await refresh(); setError('This reading item changed on another device. The latest version is loaded; review it and try again.'); }
+      else setError('Could not update this reading item. Check your connection and retry.');
+    }
     finally { setSaving(false); }
   }
 
@@ -294,14 +297,17 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
     }
     setSaving(true); setError(null); setNotice(null);
     try {
-      await updateGrowthReadingDetails(item.id, {
+      await updateGrowthReadingDetails(item, {
         author: item.author, genre: item.genre, pageCount, currentPage, status: 'currently_reading',
         readingKind: item.reading_kind ?? 'book',
       });
       setNotice('Page position saved. Page progress is separate from timed reading activity.');
       await refresh();
       return true;
-    } catch { setError('Could not save these pages. Check the page numbers and retry.'); }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) { await refresh(); setError('This reading item changed on another device. The latest version is loaded; review it and try again.'); }
+      else setError('Could not save these pages. Check the page numbers and retry.');
+    }
     finally { setSaving(false); }
     return false;
   }
@@ -312,28 +318,33 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
     if (!profileId) return false;
     setSaving(true); setError(null); setNotice(null);
     try {
-      let itemId = item?.id;
       if (item) {
-        await updateGrowthItem(item, { title: details.title, notes: details.notes });
-      } else {
-        itemId = await createGrowthItem({ moduleId: 'read', title: details.title, notes: details.notes, requestId });
-      }
-      await updateGrowthReadingDetails(itemId!, {
-        author: details.author, genre: details.genre, pageCount: details.pageCount,
-        currentPage: details.status === 'finished'
+        const currentPage = details.status === 'finished'
           ? details.pageCount
-          : item && getReadingStatus(item) === 'finished'
+          : getReadingStatus(item) === 'finished'
             ? (details.pageCount ? 0 : null)
-            : item && item.page_count === details.pageCount
+            : item.page_count === details.pageCount
               ? item.current_page
-              : details.pageCount ? (item?.current_page ?? 0) : null,
-        status: details.status, readingKind: details.kind,
-      });
-      await refresh();
-      router.replace(routeFor(item ? 'item' : 'library', itemId));
-      return true;
-    } catch {
-      setError('Could not save this entry. It is still in the form; check your connection and try again.');
+              : details.pageCount ? (item.current_page ?? 0) : null;
+        await updateGrowthReadingDetails(item, {
+          title: details.title, notes: details.notes, author: details.author, genre: details.genre,
+          pageCount: details.pageCount, currentPage, status: details.status, readingKind: details.kind,
+        });
+        await refresh();
+        router.replace(routeFor('item', item.id));
+        return true;
+      } else {
+        const currentPage = details.status === 'finished' ? details.pageCount : details.pageCount ? 0 : null;
+        const itemId = await createReadingItem({ title: details.title, notes: details.notes, author: details.author,
+          genre: details.genre, pageCount: details.pageCount, currentPage, status: details.status,
+          readingKind: details.kind, requestId });
+        await refresh();
+        router.replace(routeFor('library', itemId));
+        return true;
+      }
+    } catch (cause) {
+      if (isGrowthRevisionConflict(cause)) { await refresh(); setError('This reading item changed on another device. The latest version is loaded; review it and try again.'); }
+      else setError('Could not save this entry. It is still in the form; check your connection and try again.');
       return false;
     } finally { setSaving(false); }
   }
@@ -697,7 +708,7 @@ function ReadingCollection({ items, filter, saving, searchTerm, onOpen, onStart,
 }
 
 type ReadItemDetails = { title: string; kind: ReadingKind; author: string; genre: string; pageCount: number | null; notes: string; status: ReadingStatus };
-type ReadItemDraft = ReadItemDetails & { version: 1; pageCountText: string };
+type ReadItemDraft = ReadItemDetails & { version: 1; pageCountText: string; createSignature?: string; createRequestId?: string };
 
 function parseReadItemDraft(raw: string | null): ReadItemDraft | null {
   if (!raw) return null;
@@ -741,6 +752,9 @@ function ReadItemForm({ item, saving, draftKey, onCancel, onSave }: {
       if (!draft) return;
       setTitle(draft.title); setKind(draft.kind); setAuthor(draft.author); setGenre(draft.genre);
       setPageCount(draft.pageCountText); setNotes(draft.notes); setStatus(draft.status);
+      if (typeof draft.createSignature === 'string' && typeof draft.createRequestId === 'string') {
+        pendingRequest.current = { signature: draft.createSignature, requestId: draft.createRequestId };
+      }
     }).catch(() => undefined).finally(() => { if (active) setDraftReady(true); });
     return () => { active = false; };
   }, [draftKey]);
@@ -751,7 +765,8 @@ function ReadItemForm({ item, saving, draftKey, onCancel, onSave }: {
     const pageCountValue = parsedPageCount !== null && Number.isInteger(parsedPageCount) && parsedPageCount > 0
       ? parsedPageCount : null;
     const draft: ReadItemDraft = { version: 1, title, kind, author, genre, pageCountText: pageCount,
-      pageCount: pageCountValue, notes, status };
+      pageCount: pageCountValue, notes, status, createSignature: pendingRequest.current?.signature,
+      createRequestId: pendingRequest.current?.requestId };
     void AsyncStorage.setItem(draftKey, JSON.stringify(draft)).catch(() => undefined);
   }, [author, draftKey, draftReady, genre, kind, notes, pageCount, saving, status, title]);
 
@@ -769,6 +784,13 @@ function ReadItemForm({ item, saving, draftKey, onCancel, onSave }: {
     const details = { title: title.trim(), kind, author: author.trim(), genre: genre.trim(), pageCount: count, notes: notes.trim(), status };
     const signature = JSON.stringify(details);
     if (pendingRequest.current?.signature !== signature) pendingRequest.current = { signature, requestId: randomUUID() };
+    try {
+      if (draftKey) await AsyncStorage.setItem(draftKey, JSON.stringify({ version: 1, ...details, pageCountText: pageCount,
+        pageCount: count, createSignature: signature, createRequestId: pendingRequest.current.requestId }));
+    } catch {
+      setFormError('Bloom could not save a safe retry key for this entry. Check local storage and try again.');
+      return;
+    }
     const saved = await onSave(item, details, pendingRequest.current.requestId);
     if (saved && draftKey) await AsyncStorage.removeItem(draftKey).catch(() => undefined);
   }

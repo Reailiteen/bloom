@@ -67,7 +67,7 @@ export function SiteNav() {
         <div className="nav-brand"><Wordmark onClick={() => setOpen(false)} /></div>
         <TrackedLink
           className="nav-action nav-action-primary nav-mobile-download"
-          href={waitlist ? "#join" : "/downloads#launch-updates"}
+          href={waitlist ? "#join" : "/download"}
           event="homepage_cta_clicked"
           properties={{ destination: waitlist ? "waitlist" : "download", placement: "navigation" }}
           onClick={() => setOpen(false)}
@@ -118,7 +118,7 @@ export function SiteNav() {
           </TrackedLink>}
           <TrackedLink
             className="nav-action nav-action-primary"
-            href={waitlist ? "#join" : "/downloads#launch-updates"}
+            href={waitlist ? "#join" : "/download"}
             event="homepage_cta_clicked"
             properties={{ destination: waitlist ? "waitlist" : "download", placement: "navigation" }}
           >

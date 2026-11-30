@@ -17,6 +17,7 @@ const REQUIRED_EXTENSION_FILES = [
   'icons/icon-32.png',
   'icons/icon-48.png',
   'icons/icon-128.png',
+  'icons/bloom-logo.png',
 ];
 
 function prepareManifestForStore(manifest) {

@@ -83,7 +83,7 @@ export default function HowItWorksPage() {
             <p>Bloom connects access to digital distractions with meaningful real-world activities, so your time moves you forward.</p>
             <div className="hiw-actions">
               <Link className="button button-dark hiw-button" href="/download">Get Bloom <ArrowRight aria-hidden="true" /></Link>
-              <Link className="button hiw-button hiw-button-outline" href="#core-mechanism"><Play aria-hidden="true" /> See how it works</Link>
+              <Link className="button hiw-button hiw-button-outline" href="#core-mechanism"><ArrowRight aria-hidden="true" /> See how it works</Link>
             </div>
           </div>
         </div>
@@ -199,10 +199,10 @@ export default function HowItWorksPage() {
               <p>Set healthy boundaries on supported devices. Everyone keeps their own account and wallet.</p>
             </article>
           </div>
+          <figure className="hiw-family-photo">
+            <Image src={`${imagePath}/family-workspace.webp`} alt="Books stacked beside a sunny window and trailing plant." fill sizes="(max-width: 767px) 100vw, 34vw" />
+          </figure>
         </div>
-        <figure className="hiw-family-photo">
-          <Image src={`${imagePath}/family-workspace.webp`} alt="Books stacked beside a sunny window and trailing plant." fill sizes="(max-width: 767px) 100vw, 34vw" />
-        </figure>
       </section>
 
       <section className="hiw-privacy" aria-labelledby="hiw-privacy-title">

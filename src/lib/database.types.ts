@@ -251,6 +251,7 @@ export type Database = {
       bloom_blocking_rules: {
         Row: {
           created_at: string
+          device_id: string | null
           enabled: boolean
           id: string
           platform: string
@@ -260,6 +261,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          device_id?: string | null
           enabled?: boolean
           id?: string
           platform: string
@@ -269,6 +271,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          device_id?: string | null
           enabled?: boolean
           id?: string
           platform?: string
@@ -780,7 +783,7 @@ export type Database = {
           removed_at: string | null
           revoked_at: string | null
           selected_target_count: number | null
-          status_checked_at: string
+          status_checked_at: string | null
           updated_at: string
         }
         Insert: {
@@ -797,7 +800,7 @@ export type Database = {
           removed_at?: string | null
           revoked_at?: string | null
           selected_target_count?: number | null
-          status_checked_at?: string
+          status_checked_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -814,7 +817,7 @@ export type Database = {
           removed_at?: string | null
           revoked_at?: string | null
           selected_target_count?: number | null
-          status_checked_at?: string
+          status_checked_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1632,6 +1635,7 @@ export type Database = {
           time_award_minutes: number | null
           updated_at: string
           user_id: string
+          revision: number
           weekly_credit_target_minutes: number | null
           weekly_earning_cap_minutes: number | null
           weekly_workout_target: number | null
@@ -2129,6 +2133,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          revision: number
           scheduled_days: number[]
           source: string
           title: string
@@ -2138,6 +2143,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          revision?: number
           scheduled_days?: number[]
           source?: string
           title: string
@@ -2986,6 +2992,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      bloom_blocking_rule_devices: {
+        Args: { p_child_id: string }
+        Returns: { device_id: string; display_name: string; platform: string }[]
+      }
       assert_accepted_friends: {
         Args: { p_friend_ids: string[] }
         Returns: undefined
@@ -3211,6 +3221,30 @@ export type Database = {
         }
         Returns: string
       }
+      bloom_create_growth_task_v2: {
+        Args: {
+          p_due_date: string | null
+          p_notes: string
+          p_priority: string
+          p_request_id: string
+          p_title: string
+        }
+        Returns: string
+      }
+      bloom_create_reading_item_v2: {
+        Args: {
+          p_author: string
+          p_current_page: number | null
+          p_genre: string
+          p_notes: string
+          p_page_count: number | null
+          p_reading_kind: string
+          p_reading_status: string
+          p_request_id: string
+          p_title: string
+        }
+        Returns: string
+      }
       bloom_create_growth_project: {
         Args: {
           p_due_date: string
@@ -3236,6 +3270,25 @@ export type Database = {
       }
       bloom_create_workout_plan: {
         Args: { p_exercises: Json; p_title: string }
+        Returns: string
+      }
+      bloom_create_workout_plan_v2: {
+        Args: {
+          p_exercises: Json
+          p_request_id: string
+          p_scheduled_days: number[]
+          p_title: string
+        }
+        Returns: string
+      }
+      bloom_create_plan_for_user_v2: {
+        Args: {
+          p_exercises: Json
+          p_request_id: string
+          p_scheduled_days: number[]
+          p_title: string
+          p_user_id: string
+        }
         Returns: string
       }
       bloom_create_workout_plan_scheduled: {
@@ -3406,7 +3459,7 @@ export type Database = {
           removed_at: string | null
           revoked_at: string | null
           selected_target_count: number | null
-          status_checked_at: string
+          status_checked_at: string | null
           updated_at: string
         }[]
         SetofOptions: {
@@ -3546,6 +3599,9 @@ export type Database = {
         Returns: undefined
       }
       bloom_save_study_plan: { Args: { p_entries: Json }; Returns: undefined }
+      bloom_get_study_plan_revision: { Args: Record<PropertyKey, never>; Returns: number }
+      bloom_study_progress_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      bloom_save_study_plan_v2: { Args: { p_entries: Json; p_expected_revision: number }; Returns: number }
       bloom_save_study_verification: {
         Args: {
           p_body: string
@@ -3761,6 +3817,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      bloom_patch_growth_item: {
+        Args: { p_changes: Json; p_expected_revision: number; p_item_id: string }
+        Returns: number
+      }
+      bloom_patch_task_metadata: {
+        Args: {
+          p_expected_revision: number
+          p_item_id: string
+          p_postponed_until: string | null
+          p_priority: string
+        }
+        Returns: number
+      }
       bloom_update_growth_record: {
         Args: {
           p_body: string
@@ -3788,6 +3857,17 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      bloom_update_plan_for_user_v2: {
+        Args: {
+          p_expected_revision: number
+          p_exercises: Json
+          p_plan_id: string
+          p_scheduled_days: number[]
+          p_title: string
+          p_user_id: string
+        }
+        Returns: number
       }
       bloom_update_public_competition_draft: {
         Args: {
@@ -3853,6 +3933,16 @@ export type Database = {
           p_title: string
         }
         Returns: string
+      }
+      bloom_update_workout_plan_v2: {
+        Args: {
+          p_expected_revision: number
+          p_exercises: Json
+          p_plan_id: string
+          p_scheduled_days: number[]
+          p_title: string
+        }
+        Returns: number
       }
       bloom_upsert_reader_position: {
         Args: { p_body: string; p_document_id: string; p_title: string }

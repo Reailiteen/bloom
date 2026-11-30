@@ -18,6 +18,7 @@ type Props = {
   selected: string[];
   managedApps: string[];
   managedWebsites: string[];
+  sharedWebsiteControls: ReactNode;
   websiteConsent: boolean;
   websites: string[];
   websiteInput: string;
@@ -167,11 +168,12 @@ export function AndroidFocusSettings(props: Props) {
       {showWebsites && <View style={styles.websiteDetails}>
         <Body>Bloom checks website addresses on this device in supported browsers. Addresses are not sent to Bloom.</Body>
         {props.websiteConsent && websiteCount > 0 && !props.status.active && <Body>Turn on blocking above to enforce these website rules.</Body>}
-        {props.managedWebsites.length > 0 && <Body>Your family also manages {props.managedWebsites.length} website {props.managedWebsites.length === 1 ? 'rule' : 'rules'}.</Body>}
+        {props.managedWebsites.length > 0 && <Body>This device has {props.managedWebsites.length} synced website {props.managedWebsites.length === 1 ? 'rule' : 'rules'}.</Body>}
+        {props.sharedWebsiteControls}
         {!props.websiteConsent
           ? <Button label="Enable website blocking" variant="secondary" onPress={() => props.onToggleWebsiteChecks(true)} busy={props.busy} />
           : <>
-            <Field label="Website domain" value={props.websiteInput} onChangeText={props.onChangeWebsiteInput} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="example.com" />
+            <Field label="Website domain on this device" value={props.websiteInput} onChangeText={props.onChangeWebsiteInput} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="example.com" />
             <Button label="Add website" variant="secondary" onPress={props.onAddWebsite} busy={props.busy} disabled={!props.websiteInput.trim()} />
             {props.websites.map((website) => <View key={website} style={[styles.websiteRow, { borderColor: theme.colors.border }]}>
               <Text style={[styles.websiteName, { color: theme.colors.ink }]}>{website}</Text>

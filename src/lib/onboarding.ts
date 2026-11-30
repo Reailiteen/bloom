@@ -130,8 +130,15 @@ export function recommendedFirstAction(goals: OnboardingGoal[]): {
       pillar: 'tasks',
     };
   }
+  if (goals.includes('routines')) {
+    return {
+      label: 'Explore Focus routines',
+      description: 'Plan when you want time for a quieter routine.',
+      route: '/focus?section=rules' as Href,
+    };
+  }
   return {
-    label: 'Configure blocking rules',
+    label: 'Set up screen-time blocking',
     description: 'Select distracting apps or websites to block on this device.',
     route: '/focus' as Href,
   };
