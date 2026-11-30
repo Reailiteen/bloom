@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-export type CoachRequestErrorCode = 'consent_required' | 'request_limit' | 'request_in_progress' | 'child_unavailable' | 'unavailable';
+export type CoachRequestErrorCode = 'consent_required' | 'request_limit' | 'request_in_progress' | 'child_unavailable' | 'service_unavailable' | 'unavailable';
 export class CoachRequestError extends Error {
   constructor(readonly code: CoachRequestErrorCode) { super(code); }
 }
@@ -41,7 +41,8 @@ export async function sendCoachRequest(requestId: string, kind: 'chat' | 'weekly
       try {
         const body = await context.clone().json() as { error_code?: unknown };
         if (body.error_code === 'consent_required' || body.error_code === 'request_limit'
-          || body.error_code === 'request_in_progress' || body.error_code === 'child_unavailable') code = body.error_code;
+          || body.error_code === 'request_in_progress' || body.error_code === 'child_unavailable'
+          || body.error_code === 'service_unavailable') code = body.error_code;
       } catch { /* Preserve the generic service error if the response is not JSON. */ }
     }
   }

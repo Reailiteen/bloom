@@ -1,4 +1,5 @@
-import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
+import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { here, root, launch, serve } from './runtime.mjs';
 import { duration, shots } from './edit.mjs';
 import { makeSound } from './sound.mjs';
-import manifest from './assets.json' with { type: 'json' };
+const manifest = JSON.parse(await readFile(new URL('./assets.json', import.meta.url), 'utf8'));
 
 const options = process.argv.slice(2);
 const value = key => options.includes(key) ? options[options.indexOf(key) + 1] : undefined;

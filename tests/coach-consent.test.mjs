@@ -16,4 +16,7 @@ test('missing consent and revoked adult or parent consent block coaching', () =>
   assert.deepEqual(coachConsentStatus({ ...childConsent, parent_sharing_consent: false }, true), { ready: false, missing: ['parent_sharing_consent'] });
   assert.match(coachConsentErrorMessage('consent_required', true), /ask your parent/i);
   assert.match(coachConsentErrorMessage('consent_required', false), /save your preferences/i);
+  assert.match(coachConsentErrorMessage('request_limit', false), /request limit/i);
+  assert.match(coachConsentErrorMessage('request_in_progress', false), /already running/i);
+  assert.match(coachConsentErrorMessage('service_unavailable', false), /not available yet/i);
 });

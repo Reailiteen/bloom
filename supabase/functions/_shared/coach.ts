@@ -16,7 +16,7 @@ export type CoachProviderFailure = 'timeout' | 'network' | 'http' | 'response_bo
 export class CoachProviderError extends Error {
   constructor(readonly reason: CoachProviderFailure, readonly status?: number) { super('Provider request failed'); }
 }
-export type CoachRequestFailure = 'consent_required' | 'request_limit' | 'request_in_progress' | 'child_unavailable';
+export type CoachRequestFailure = 'consent_required' | 'request_limit' | 'request_in_progress' | 'child_unavailable' | 'service_unavailable';
 export class CoachRequestError extends Error {
   constructor(readonly code: CoachRequestFailure) { super(code); }
 }
@@ -132,7 +132,7 @@ export function coachHandler(deps: CoachDependencies) {
     const kind = typeof input?.kind === 'string' ? input.kind : '';
     const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
     if (!uuid.test(id) || !['chat', 'weekly'].includes(kind) || !prompt || prompt.length > 2000) return reply(400, { error: 'Invalid coaching request' });
-    if (!deps.enabled) return reply(503, { error: 'Coaching is not available yet.' });
+    if (!deps.enabled) return reply(503, { error_code: 'service_unavailable', error: 'Coaching is not available yet.' });
     let started = false; let authorized = false; let stage = 'authentication';
     try {
       if (!await deps.authenticate(token)) return reply(401, { error: 'Sign in required' });
@@ -176,11 +176,11 @@ export function coachHandler(deps: CoachDependencies) {
         return reply(503, diagnostic);
       }
       if (error instanceof CoachRequestError) {
-        const status = error.code === 'request_limit' ? 429 : error.code === 'request_in_progress' ? 409 : 403;
+        const status = error.code === 'request_limit' ? 429 : error.code === 'request_in_progress' ? 409 : error.code === 'service_unavailable' ? 503 : 403;
         const message = error.code === 'consent_required' ? 'Coaching consent is required.'
           : error.code === 'request_limit' ? 'The coaching request limit was reached.'
             : error.code === 'request_in_progress' ? 'A coaching request is already running.'
-              : 'Coaching for children is not available yet.';
+              : error.code === 'child_unavailable' ? 'Coaching for children is not available yet.' : 'Coaching is not available yet.';
         return reply(status, { error_code: error.code, error: message });
       }
       return reply(503, { error: 'Could not complete coaching. Please try again later.' });

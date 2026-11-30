@@ -28,5 +28,6 @@ export function coachConsentErrorMessage(code: string | undefined, childProfile:
   if (code === 'request_limit') return 'You have reached the coaching request limit. Try again later.';
   if (code === 'request_in_progress') return 'A coaching request is already running. Wait for it to finish, then retry.';
   if (code === 'child_unavailable') return 'AI coaching is not available for child accounts yet.';
+  if (code === 'service_unavailable') return 'AI coaching is not available yet. Please try again later.';
   return 'The coaching service could not complete this request. Please retry the same request later.';
 }

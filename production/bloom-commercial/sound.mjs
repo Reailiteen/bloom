@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises';
+import { Buffer } from 'node:buffer';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { duration, effects } from './edit.mjs';
@@ -66,10 +67,11 @@ function generate(cues) {
   return wav;
 }
 
-export const makeSound = (file, actions) => writeFile(file, generate(effects.map(cue =>
-  cue.id && !actions[cue.id] ? { ...cue, type: 'airyTick' } : cue)));
+export const soundWav = actions => generate(effects.map(cue =>
+  cue.id && !actions[cue.id] ? { ...cue, type: 'airyTick' } : cue));
+export const makeSound = (file, actions) => writeFile(file, soundWav(actions));
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  const { default: manifest } = await import('./assets.json', { with: { type: 'json' } });
+  const manifest = JSON.parse(await readFile(new URL('./assets.json', import.meta.url), 'utf8'));
   await makeSound(resolve(process.argv[2] || 'bloom-sfx.wav'), manifest.actions);
 }
