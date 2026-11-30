@@ -1,4 +1,4 @@
-import { Unzip, UnzipInflate } from 'npm:fflate@0.8.2';
+import { Unzip, UnzipInflate } from 'npm:fflate@0.8.3';
 import { getResolvedPDFJS } from 'npm:unpdf@2.2.3';
 import {
   checkByteSize,

@@ -32,7 +32,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: '2.x'
-      - run: deno test --cached-only --allow-env supabase/functions/_shared/*_test.ts
+      - run: deno test --node-modules-dir=none --frozen --allow-env supabase/functions/_shared/*_test.ts
       - run: deno audit --lock=deno.lock --level=moderate
 
   database-bootstrap-and-schema:
