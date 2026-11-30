@@ -43,7 +43,11 @@ const responses = {
   bloom_get_study_plan_revision: 0,
 };
 
-export async function installFixture(context, appOrigin) {
+export const tutorQuestion = 'What is active recall?';
+export const tutorReply = 'Close your notes. Explain the idea from memory. Then check what you missed.';
+
+export async function installFixture(context, appOrigin, { tutor = false } = {}) {
+  let tutorMessages = [];
   await context.addInitScript(({ profile }) => {
     const expires_at = Math.floor(Date.now() / 1000) + 3600;
     localStorage.setItem('sb-127-auth-token', JSON.stringify({
@@ -64,7 +68,21 @@ export async function installFixture(context, appOrigin) {
     const selected = rows.filter(row => [...url.searchParams].every(([key, value]) =>
       !value.startsWith('eq.') || !(key in row) || String(row[key]) === value.slice(3)));
     let payload;
-    if (isRpc) payload = responses[endpoint] ?? [];
+    if (tutor && endpoint === 'bloom-study-tutor' && request.method() === 'POST') {
+      const { request_id, item_id, prompt } = request.postDataJSON();
+      const message = { profile_id: profile, item_id, request_id, uncertainty: null, created_at: created };
+      tutorMessages = [
+        { ...message, id: 'tutor-demo-answer', role: 'assistant', content: tutorReply, answer_scope: 'general' },
+        { ...message, id: 'tutor-demo-question', role: 'user', content: prompt, answer_scope: null },
+      ];
+      payload = { status: 'answered', answer: tutorReply, answer_scope: 'general', uncertainty: '' };
+    } else if (tutor && endpoint === 'bloom_billing_summary') {
+      payload = { can_access: true, metered: false, remaining: 0, feature_costs: {} };
+    } else if (tutor && endpoint === 'bloom_study_tutor_messages') payload = tutorMessages;
+    else if (tutor && endpoint === 'bloom_growth_ai_settings') {
+      const row = { sharing_consent: true, adult_attested: true };
+      payload = object ? row : [row];
+    } else if (isRpc) payload = responses[endpoint] ?? [];
     else if (endpoint === 'bloom_settings') payload = object ? settings : [settings];
     else if (endpoint === 'bloom_workout_plans') payload = [workout];
     else if (endpoint === 'bloom_growth_items') payload = selected;

@@ -1,6 +1,7 @@
 import { duration, shots, effects } from './edit.mjs';
 
 const W = 1920, H = 1080;
+const studio = new URL(location).searchParams.has('studio');
 const ink = '#15203a', muted = '#4c5977', paper = '#f7f8ff';
 const colors = ['#58b89a', '#579ff0', '#796be7', '#e978a0'];
 const nearWhite = '#fbfcff';
@@ -153,6 +154,40 @@ function opener(t) {
   opacity(move(t, 2.42, .7), () => line(918, 737, 1002, 737, '#a4b5e6', 2));
   opacity(move(t, 4.67, .33), () => rect(0, 0, W, H, '#f1effd'));
 }
+function studioOpener(t) {
+  background('#080c1d', [[1010, 470, 1020, '#252251db'], [1618, 632, 740, '#3c21536d'], [132, 350, 690, '#17427466']]);
+  const entries = [
+    [-84, 298, 650, .20], [880, 215, 450, -.09], [1702, 264, 580, .12],
+    [509, 538, 520, -.11], [1020, 477, 610, .14], [2000, 595, 779, .09],
+    [183, 868, 686, -.09], [916, 890, 543, .15], [1517, 797, 492, -.07],
+  ];
+  entries.forEach(([x, y, width, tilt], i) => {
+    const arrive = out(at(t, effects[i].time, .48));
+    const disperse = move(t, 1.27 + i * .025, .52);
+    if (arrive <= 0 || disperse >= 1) return;
+    c.save();
+    c.translate((x - 960) * ((1 - arrive) * .40 + disperse * .48), (y - 540) * (1 - arrive) * .50);
+    c.translate(x, y); c.scale(mix(1.62, 1, arrive), mix(1.62, 1, arrive)); c.translate(-x, -y);
+    notification(x, y, width, tilt + (1 - arrive) * .16, arrive * (1 - disperse), i);
+    c.restore();
+  });
+  const collapse = move(t, 1.15, .63);
+  const streakAlpha = (1 - move(t, 1.56, .44)) * move(t, .85, .45);
+  opacity(streakAlpha, () => {
+    for (let i = 0; i < 27; i++) {
+      const a = i * 2.39996;
+      const r = (570 + (i % 5) * 125) * (1 - collapse);
+      const end = r + 75 + (i % 4) * 45;
+      line(960 + Math.cos(a) * r, 540 + Math.sin(a) * r * .72,
+        960 + Math.cos(a) * end, 540 + Math.sin(a) * end * .72, colors[i % 4] + '78', 2.4);
+    }
+  });
+  reveal(t, 1.53, .57, () => title('Your time', 960, 473, { color: nearWhite, align: 'center', size: 226 }), 70);
+  reveal(t, 2.045, .57, () => title('deserves better.', 960, 689, { color: '#d8dbff', align: 'center', size: 219, italic: true }), 59);
+  const reset = move(t, 4.68, .32);
+  opacity(reset, () => rect(0, 0, W, H, '#f1effd'));
+}
+
 function petal(i, x, y, size, t) {
   const src = assets.mark, half = src.width / 2;
   const sideX = i % 2 === 0 ? -1 : 1;
@@ -177,6 +212,28 @@ function introduction(t) {
     align: 'center', size: 20, tracking: 4, color: muted,
   }));
 }
+function studioIntroduction(t) {
+  background('#eeedff', [[1602, 324, 773, '#a8caffaf'], [338, 896, 788, '#edbee6af'], [953, 419, 526, '#ffffff']]);
+  const bloom = move(t, .42, 1.0);
+  opacity(.82 - bloom * .36, () => {
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI * (.25 + i / 2) + (1 - bloom) * .44;
+      const x = 960 + Math.cos(a) * (350 + bloom * 48);
+      const y = 402 + Math.sin(a) * (187 + bloom * 38);
+      const radiance = c.createRadialGradient(x, y, 4, x, y, 255);
+      radiance.addColorStop(0, colors[(i + 2) % 4] + '90');
+      radiance.addColorStop(1, colors[(i + 2) % 4] + '00');
+      rect(x - 255, y - 255, 510, 510, radiance);
+    }
+  });
+  orbit(960, 405, 255 + 41 * bloom, '#6069cc27');
+  colors.forEach((_, i) => petal(i, 960, 389, 310, t));
+  reveal(t, 1.27, .68, () => title('Meet Bloom.', 960, 746, { align: 'center', size: 199 }));
+  reveal(t, 1.56, .64, () => label('MAKE TIME FOR WHAT MATTERS', 960, 823, {
+    align: 'center', size: 23, tracking: 5, color: muted,
+  }));
+}
+
 function screenTime(t) {
   background('#eaf1ff', [[1470, 500, 783, '#b9cdfb98'], [255, 289, 750, '#ffffffef']]);
   orbit(1327, 560, 371, '#7693d32a');
@@ -232,6 +289,12 @@ function pillar(t, shot) {
   opacity(p, () => {
     c.translate((1 - p) * 150 - 10 * move(t, 1.6, 2.2), (1 - p) * 95 - 21 * move(t, 1.1, 2.8));
     const x = 840, y = 150, w = 960, h = 830;
+    if (studio) {
+      const zoom = 1 + .055 * move(t, cue - .34, .53) + .035 * move(t, cue + .32, 1.04);
+      c.translate(x + w * .38, y + h * .37);
+      c.scale(zoom, zoom);
+      c.translate(-x - w * .38, -y - h * .37);
+    }
     panel(x, y, w, h, 39);
     clip(x + 2, y + 2, w - 4, h - 4, 37, () => {
       rect(x, y, w, h, '#f6f8ff');
@@ -256,6 +319,48 @@ function pillar(t, shot) {
     }
   });
 }
+function studioStudy(t) {
+  background('#131b3b', [[1550, 310, 825, '#304e9fce'], [394, 827, 950, '#392874a0']]);
+  const pulse = move(t, 1.54, .7);
+  orbit(1440, 613, 325 + pulse * 80, '#adc7ff38');
+  reveal(t, .10, .52, () => label('BLOOM AI STUDY TUTOR', 125, 300, { color: '#acc7ff', size: 25, tracking: 3 }));
+  reveal(t, .18, .56, () => title('Stuck on', 115, 471, { color: nearWhite, size: 155 }));
+  reveal(t, .29, .57, () => title('a concept?', 115, 627, { color: '#dbe3ff', size: 157, italic: true }));
+  reveal(t, .43, .55, () => label('Ask for an explanation you can try.', 124, 718, { color: '#edf1ff', size: 28 }));
+  reveal(t, 1.55, .39, () => label('ILLUSTRATIVE CONVERSATION', 126, 824, { color: '#b5c7f0', size: 23, tracking: 2.9 }), 14);
+
+  const p = out(at(t, .13, .56));
+  opacity(p, () => {
+    const x = 829, y = 254 + (1 - p) * 84, w = 985, h = 539;
+    panel(x, y, w, h, 38, '#f2f5ff', '#c7d8ff', '#080e2e9a');
+    clip(x + 2, y + 2, w - 4, h - 4, 35, () => {
+      rect(x, y, w, 103, '#e3ecff');
+      mark(x + 60, y + 54, 44);
+      label('Study Tutor', x + 103, y + 63, { size: 30, weight: 700 });
+      const sx = x + 37, sy = y + 122, sw = w - 74;
+      const question = assets.tutorQuestion;
+      const answerY = sy + question.height * sw / question.width + 16;
+      const hit = manifest.tutor;
+      if (t < 1.64) {
+        picture('tutorQuestion', sx, sy, sw, 300);
+        const glide = move(t, .86, .66);
+        const cursor = move(t, .78, .25) * (1 - move(t, 1.59, .11));
+        pointer(sx + hit.x * sw + (1 - glide) * 101, sy + hit.y * sw + (1 - glide) * 111, cursor, at(t, 1.54, .29));
+      } else {
+        const answer = assets.tutorAnswer;
+        const oh = answer.height * sw / answer.width;
+        rect(sx, sy + 21, sw, 94, '#e3ebff', 19);
+        label(manifest.tutor.question, sx + 25, sy + 77, { size: 29, weight: 600 });
+        reveal(t, 1.67, .41, () => {
+          const ry = Math.min(answerY, sy + 167);
+          panel(sx, ry, sw, oh, 21, '#ffffff', '#b5caed');
+          clip(sx, ry, sw, oh, 21, () => picture('tutorAnswer', sx, ry, sw, oh));
+        }, 30);
+      }
+    });
+  });
+}
+
 function crossDevice(t) {
   background('#e9edff', [[1140, 600, 800, '#bccbfbad'], [300, 130, 785, '#ffffffdc'], [1740, 840, 658, '#dec0f380']]);
   orbit(1110, 670, 330, '#637ec52f');
@@ -319,7 +424,10 @@ function draw(seconds) {
   const t = Math.max(0, Math.min(duration - .00001, seconds));
   const shot = shots.findLast(entry => t >= entry.start);
   const sceneTime = t - shot.start;
-  if ('index' in shot) pillar(sceneTime, shot);
+  if (studio && shot.id === 'opener') studioOpener(sceneTime);
+  else if (studio && shot.id === 'introduction') studioIntroduction(sceneTime);
+  else if (studio && shot.id === 'study') studioStudy(sceneTime);
+  else if ('index' in shot) pillar(sceneTime, shot);
   else drawById[shot.id](sceneTime);
 }
 

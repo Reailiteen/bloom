@@ -33,3 +33,9 @@ export const effects = [
   { time: 44.38, type: 'scroll', pan: 0 }, { time: 49.61, type: 'air', pan: 0 },
   { time: 50.34, type: 'bloom', pan: 0 }, { time: 51.51, type: 'airyTick', pan: 0 },
 ];
+
+export const studioEffects = [
+  ...effects,
+  { time: 1.445, type: 'impact', pan: 0 },
+  { time: 22.72, type: 'petal', pan: .33 },
+].sort((left, right) => left.time - right.time);

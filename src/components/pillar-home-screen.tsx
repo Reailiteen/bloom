@@ -205,8 +205,6 @@ function ExerciseHomeScreen() {
           {analytics.weekly_workout_target !== null && <ProgressBar value={analytics.workouts_completed / Math.max(1, analytics.weekly_workout_target) * 100} label={`${analytics.workouts_completed} of ${analytics.weekly_workout_target} workouts`} color={colors.accent} />}
           <View style={styles.progressStats}>
             <View style={styles.progressStat}><Heading>{analytics.active_days}</Heading><Body>active days</Body></View>
-          </View>
-          <View style={styles.progressStats}>
             <View style={styles.progressStat}><Label>{analytics.exercise_minutes} min</Label><Body>timed exercise</Body></View>
             <View style={styles.progressStat}><Label>{analytics.distance_km} km</Label><Body>distance</Body></View>
           </View>

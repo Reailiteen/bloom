@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { duration, effects } from './edit.mjs';
+import { duration, effects, studioEffects } from './edit.mjs';
 
 const rate = 48000;
 const length = duration * rate;
@@ -17,6 +17,7 @@ const specs = {
   flip: [.22, .19, 279, .79, .7],
   click: [.13, .25, 1040, .17, 19],
   scroll: [.88, .097, 297, .98, 0],
+  impact: [.47, .34, 73, .16, 0],
 };
 
 function generate(cues) {
@@ -67,11 +68,14 @@ function generate(cues) {
   return wav;
 }
 
-export const soundWav = actions => generate(effects.map(cue =>
+export const soundWav = (actions, studio = false) => generate((studio ? studioEffects : effects).map(cue =>
   cue.id && !actions[cue.id] ? { ...cue, type: 'airyTick' } : cue));
-export const makeSound = (file, actions) => writeFile(file, soundWav(actions));
+export const makeSound = (file, actions, studio) => writeFile(file, soundWav(actions, studio));
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const manifest = JSON.parse(await readFile(new URL('./assets.json', import.meta.url), 'utf8'));
-  await makeSound(resolve(process.argv[2] || 'bloom-sfx.wav'), manifest.actions);
+  const args = process.argv.slice(2);
+  const studio = args.includes('--studio');
+  const [file] = args.filter(arg => arg !== '--studio');
+  await makeSound(resolve(file || (studio ? 'bloom-studio-sfx.wav' : 'bloom-sfx.wav')), manifest.actions, studio);
 }

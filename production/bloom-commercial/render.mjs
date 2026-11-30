@@ -12,7 +12,8 @@ const manifest = JSON.parse(await readFile(new URL('./assets.json', import.meta.
 
 const options = process.argv.slice(2);
 const value = key => options.includes(key) ? options[options.indexOf(key) + 1] : undefined;
-const output = resolve(value('--output') || join(root, 'bloom-commercial.mp4'));
+const studio = options.includes('--studio');
+const output = resolve(value('--output') || join(root, studio ? 'bloom-commercial-studio.mp4' : 'bloom-commercial.mp4'));
 const preview = value('--stills');
 const pages = Number(value('--workers') || 2);
 const benchmarkOnly = options.includes('--benchmark');
@@ -27,14 +28,14 @@ try {
   const workers = await Promise.all(Array.from({ length: pages }, async () => {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     page.on('pageerror', error => console.error(error.message));
-    await page.goto(site.url + '/composition.html');
+    await page.goto(site.url + '/composition.html' + (studio ? '?studio' : ''));
     await page.waitForFunction(() => window.bloomReady, { timeout: 12000 });
     return page;
   }));
 
   if (preview) {
     await mkdir(preview, { recursive: true });
-    const times = [0.95, 3.3, 5.65, 8.4, 13.5, 17.9, 19.3, 21.9, 23.3, 25.9, 27.3, 29.9, 31.3, 38, 44.1, 46.6, 49.2, 51, 52.2, 54.8];
+    const times = [0.32, 0.95, 1.65, 3.3, 5.65, 8.4, 13.5, 17.9, 19.3, 21.9, 22.54, 23.3, 24.6, 25.9, 27.3, 29.9, 31.3, 38, 44.1, 46.6, 49.2, 51, 52.2, 54.8];
     await Promise.all(workers.map(async (page, i) => {
       for (const time of times.filter((_, j) => j % pages === i)) {
         const [base] = await page.evaluate(t => window.renderFrames([t], 'image/png'), time);
@@ -94,7 +95,7 @@ try {
     console.log(`Benchmark: ${benchmark.toFixed(1)} rendered and encoded frames/s. Selected ${fps} FPS.`);
     if (!benchmarkOnly) {
       const soundFile = join(work, 'sound.wav');
-      await makeSound(soundFile, manifest.actions);
+      await makeSound(soundFile, manifest.actions, studio);
       const throughput = await encode(Array.from({ length: duration * fps }, (_, i) => i / fps), fps, soundFile);
       await rename(file, output);
       console.log(`Exported ${output} at ${throughput.toFixed(1)} frames/s.`);

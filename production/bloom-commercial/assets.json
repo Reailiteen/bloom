@@ -60,6 +60,16 @@
     "readAfter": {
       "file": "assets/readAfter.png",
       "source": "Current Expo web export with an isolated Personal Mode fixture"
+    },
+    "tutorQuestion": {
+      "file": "assets/tutorQuestion.png",
+      "source": "Real Bloom Study Tutor UI on the isolated Expo export",
+      "notes": "Synthetic Personal Mode question typed into the actual Study Tutor."
+    },
+    "tutorAnswer": {
+      "file": "assets/tutorAnswer.png",
+      "source": "Real Bloom Study Tutor UI on the isolated Expo export",
+      "notes": "Illustrative reply returned by the local fixture after the real Ask control was clicked."
     }
   },
   "actions": {
@@ -90,5 +100,10 @@
   },
   "site": {
     "scroll": 560
+  },
+  "tutor": {
+    "question": "What is active recall?",
+    "x": 0.5,
+    "y": 0.25298804780876494
   }
 }

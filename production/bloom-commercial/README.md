@@ -34,3 +34,15 @@ In `website/`, run `npm run build` and then `npm run start -- --port 19650`. Wit
 node production/bloom-commercial/capture.mjs \
   --expo /tmp/bloom-commercial-expo --site http://127.0.0.1:19650
 ```
+
+## Studio cut
+
+The Studio cut uses a faster notification sequence, a brighter Bloom reveal, closer camera moves on the pillar interactions, and a short AI Study Tutor example. The tutor shot was captured through Bloom's real Ask control with a synthetic question and a fixture-generated reply. The video labels the conversation as illustrative.
+
+```sh
+node production/bloom-commercial/capture-tutor.mjs /tmp/bloom-commercial-expo
+node production/bloom-commercial/render.mjs --studio
+node production/bloom-commercial/verify.mjs --studio
+```
+
+The Studio render writes `bloom-commercial-studio.mp4`. Add `studio` to the preview query string to see the alternate cut. Use `studio&play` for looping playback.

@@ -67,37 +67,63 @@ export default function CoachScreen() {
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   async function save() {
+    const operationProfileId = profileId;
+    if (!operationProfileId) return;
     const items = equipment.split(',').map((item) => item.trim()).filter(Boolean);
     if (items.length > 20 || items.some((item) => item.length > 60)) { setError('Use up to 20 equipment items of 60 characters each.'); return; }
     setBusy(true); setError(null); setNotice(null);
-    try { await saveCoachPreferences(consent, childProfile ? false : adult, goals, experience, items); await load(); setNotice('Coaching preferences saved.'); }
-    catch { setError('Could not save coaching preferences. Please try again.'); }
-    finally { setBusy(false); }
+    try {
+      await saveCoachPreferences(consent, childProfile ? false : adult, goals, experience, items);
+      await load();
+      if (latestProfileId.current === operationProfileId) setNotice('Coaching preferences saved.');
+    } catch {
+      if (latestProfileId.current === operationProfileId) setError('Could not save coaching preferences. Please try again.');
+    } finally { if (latestProfileId.current === operationProfileId) setBusy(false); }
   }
   async function send(kind: Pending['kind'], text: string) {
+    const operationProfileId = profileId;
+    if (!operationProfileId) return;
     const trimmed = text.trim();
     if (!trimmed || trimmed.length > 2000) { setError('Enter a message of up to 2,000 characters.'); return; }
     const request = pending ?? { id: randomUUID(), kind, prompt: trimmed };
     if (request.kind !== kind || request.prompt !== trimmed) { setError('Retry or clear your previous request first.'); return; }
     setPending(request); setBusy(true); setError(null); setNotice(null);
-    try { await sendCoachRequest(request.id, request.kind, request.prompt); setPending(null); setPrompt(''); await load(); }
-    catch (error) {
-      await load();
-      setError(coachConsentErrorMessage(error instanceof CoachRequestError ? error.code : undefined, childProfile));
+    try {
+      await sendCoachRequest(request.id, request.kind, request.prompt);
+      if (latestProfileId.current !== operationProfileId) return;
+      setPending(null); setPrompt(''); await load();
     }
-    finally { setBusy(false); }
+    catch (error) {
+      if (latestProfileId.current !== operationProfileId) return;
+      await load();
+      if (latestProfileId.current === operationProfileId) setError(coachConsentErrorMessage(error instanceof CoachRequestError ? error.code : undefined, childProfile));
+    }
+    finally { if (latestProfileId.current === operationProfileId) setBusy(false); }
   }
   async function decide(id: string, approve: boolean) {
+    const operationProfileId = profileId;
+    if (!operationProfileId) return;
     setBusy(true); setError(null); setNotice(null);
-    try { await decideCoachProposal(id, approve); await load(); if (approve) await refresh(); setNotice(approve ? 'Workout plan saved.' : 'Proposal rejected.'); }
-    catch { setError('Could not review this proposal. The plan may have changed or consent may have been withdrawn.'); }
-    finally { setBusy(false); }
+    try {
+      await decideCoachProposal(id, approve); await load();
+      if (latestProfileId.current === operationProfileId) {
+        if (approve) await refresh();
+        setNotice(approve ? 'Workout plan saved.' : 'Proposal rejected.');
+      }
+    } catch { if (latestProfileId.current === operationProfileId) setError('Could not review this proposal. The plan may have changed or consent may have been withdrawn.'); }
+    finally { if (latestProfileId.current === operationProfileId) setBusy(false); }
   }
   async function clearConversation() {
+    const operationProfileId = profileId;
+    if (!operationProfileId) return;
     setBusy(true); setError(null); setNotice(null);
-    try { await clearCoachConversation(); setPending(null); setPrompt(''); setConfirmClear(false); await load(); setNotice('Conversation cleared. Your workout proposals are still available.'); }
-    catch { setError('Could not clear the conversation. Wait for any request to finish and try again.'); }
-    finally { setBusy(false); }
+    try {
+      await clearCoachConversation();
+      if (latestProfileId.current !== operationProfileId) return;
+      setPending(null); setPrompt(''); setConfirmClear(false); await load();
+      if (latestProfileId.current === operationProfileId) setNotice('Conversation cleared. Your workout proposals are still available.');
+    } catch { if (latestProfileId.current === operationProfileId) setError('Could not clear the conversation. Wait for any request to finish and try again.'); }
+    finally { if (latestProfileId.current === operationProfileId) setBusy(false); }
   }
 
   return <Screen safeAreaTop={false}>

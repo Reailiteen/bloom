@@ -4,11 +4,14 @@ import { Buffer } from 'node:buffer';
 import { open, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { root } from './runtime.mjs';
-import { duration, effects } from './edit.mjs';
+import { duration, effects, studioEffects } from './edit.mjs';
 import { soundWav } from './sound.mjs';
 
-const videoFile = resolve(process.argv[2] || join(root, 'bloom-commercial.mp4'));
-const fps = process.argv[3] && Number(process.argv[3]);
+const args = process.argv.slice(2);
+const studio = args.includes('--studio');
+const [input, frameRate] = args.filter(arg => arg !== '--studio');
+const videoFile = resolve(input || join(root, studio ? 'bloom-commercial-studio.mp4' : 'bloom-commercial.mp4'));
+const fps = frameRate && Number(frameRate);
 const probe = JSON.parse(execFileSync('ffprobe', [
   '-v', 'error', '-show_format', '-show_streams', '-of', 'json', videoFile,
 ], { encoding: 'utf8' }));
@@ -51,11 +54,12 @@ execFileSync('ffmpeg', ['-hide_banner', '-v', 'error', '-xerror', '-i', videoFil
 console.log(`Verified ${duration}s, 1920×1080, ${parseInt(video.avg_frame_rate, 10)} FPS, H.264, stereo AAC and fast start. Both streams decoded end to end.`);
 
 const manifest = JSON.parse(await readFile(new URL('./assets.json', import.meta.url), 'utf8'));
-const expected = soundWav(manifest.actions).subarray(44);
+const expected = soundWav(manifest.actions, studio).subarray(44);
 const decoded = execFileSync('ffmpeg', ['-hide_banner', '-v', 'error', '-i', videoFile, '-map', '0:a:0',
   '-f', 's16le', '-c:a', 'pcm_s16le', '-'], { maxBuffer: 15_000_000 });
 assert.ok(decoded.length >= expected.length, 'Decoded audio is shorter than the cue sheet.');
-for (const cue of effects) {
+const cues = studio ? studioEffects : effects;
+for (const cue of cues) {
   const start = Math.round(48_000 * cue.time) * 4;
   const end = Math.min(start + 35_200, expected.length);
   let refEnergy = 0, decodedEnergy = 0, dot = 0;
@@ -69,4 +73,4 @@ for (const cue of effects) {
   const alignment = dot / Math.sqrt(refEnergy * decodedEnergy);
   assert.ok(alignment >= .80, `Sound cue at ${cue.time}s is missing or shifted (correlation ${alignment.toFixed(3)}).`);
 }
-console.log(`Verified the timing of all ${effects.length} effects against the shared cue sheet.`);
+console.log(`Verified the timing of all ${cues.length} effects against the shared cue sheet.`);
