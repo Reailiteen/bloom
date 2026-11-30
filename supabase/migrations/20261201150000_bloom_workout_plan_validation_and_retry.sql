@@ -19,7 +19,8 @@ begin
   if new.revision is distinct from old.revision then
     return new;
   end if;
-  if new.title is distinct from old.title or new.scheduled_days is distinct from old.scheduled_days then
+  if new.title is distinct from old.title or new.scheduled_days is distinct from old.scheduled_days
+    or new.updated_at is distinct from old.updated_at then
     new.revision := old.revision + 1;
   else
     new.revision := old.revision;
