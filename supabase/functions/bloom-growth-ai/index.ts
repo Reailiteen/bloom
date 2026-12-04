@@ -1,3 +1,4 @@
+import { captureFireworksGeneration } from '../_shared/ai-observability.ts';
 import { body, preliminary, reply } from '../_shared/child-pairing.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
@@ -91,19 +92,32 @@ Deno.serve(async (request) => {
       await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); started = false;
       return reply(400, { error: 'Remove contact details and unsafe content before requesting a breakdown.' });
     }
+    const systemPrompt = `${instructions}\nSchema: ${JSON.stringify(schema)}`;
+    const startedAt = Date.now();
     const response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
       method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(20000),
       body: JSON.stringify({ model, max_tokens: 900, temperature: 0.25,
         ...(model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
         response_format: { type: 'json_schema', json_schema: { name: 'bloom_task_breakdown', schema } },
-        messages: [{ role: 'system', content: `${instructions}\nSchema: ${JSON.stringify(schema)}` }, { role: 'user', content: userData }],
+        messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userData }],
       }),
     });
     if (!response.ok) throw new Error('Provider unavailable');
-    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
     const choice = payload.choices?.[0];
     if (!choice || choice.finish_reason === 'length' || typeof choice.message?.content !== 'string') throw new Error('Invalid provider response');
+    captureFireworksGeneration({
+      observability: { distinctId: active.user.id, sessionId: `task-breakdown-${itemId}`, traceId: requestId, spanName: 'task_breakdown' },
+      model,
+      input: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userData }],
+      output: choice.message.content,
+      maxTokens: 900,
+      temperature: 0.25,
+      latencySeconds: (Date.now() - startedAt) / 1000,
+      httpStatus: response.status,
+      usage: payload.usage,
+    });
     const result = validateOutput(JSON.parse(choice.message.content));
     const { error: finishError } = await admin.rpc('bloom_finish_task_ai_draft', { p_request: requestId, p_result: result });
     if (finishError) throw new Error('Could not finish the AI request');

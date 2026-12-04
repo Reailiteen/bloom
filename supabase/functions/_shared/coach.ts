@@ -1,3 +1,4 @@
+import type { AiObservabilityContext } from './ai-observability.ts';
 import { body, preliminary, reply } from './child-pairing.ts';
 
 type Item = Record<string, unknown>;
@@ -6,11 +7,11 @@ export type CoachDependencies = {
   enabled: boolean;
   minorsApproved: boolean;
   testDiagnostics?: boolean;
-  authenticate: (token: string) => Promise<boolean>;
+  authenticate: (token: string) => Promise<string | boolean | null>;
   begin: (token: string, id: string, kind: string, prompt: string) => Promise<{ status: string; context?: Context }>;
   finish: (id: string, message: string, proposal: Item | null) => Promise<void>;
   fail: (id: string) => Promise<void>;
-  generate: (input: { context: Item; prompt: string; kind: string }) => Promise<unknown>;
+  generate: (input: { context: Item; prompt: string; kind: string; observability?: AiObservabilityContext }) => Promise<unknown>;
 };
 export type CoachProviderFailure = 'timeout' | 'network' | 'http' | 'response_body' | 'truncated' | 'invalid_content' | 'response_json';
 export class CoachProviderError extends Error {
@@ -135,7 +136,11 @@ export function coachHandler(deps: CoachDependencies) {
     if (!deps.enabled) return reply(503, { error_code: 'service_unavailable', error: 'Coaching is not available yet.' });
     let started = false; let authorized = false; let stage = 'authentication';
     try {
-      if (!await deps.authenticate(token)) return reply(401, { error: 'Sign in required' });
+      const authenticated = await deps.authenticate(token);
+      if (!authenticated) return reply(401, { error: 'Sign in required' });
+      const observability = typeof authenticated === 'string'
+        ? { distinctId: authenticated, sessionId: `coach-${authenticated}`, traceId: id, spanName: `coach_${kind}` }
+        : undefined;
       authorized = true; stage = 'request_setup';
       const startedRequest = await deps.begin(token, id, kind, prompt);
       if (startedRequest.status === 'completed') return reply(200, { status: 'completed' });
@@ -157,7 +162,7 @@ export function coachHandler(deps: CoachDependencies) {
         return reply(200, { status: 'completed' });
       }
       stage = 'provider';
-      const output = await deps.generate({ context: prepared.context, prompt, kind });
+      const output = await deps.generate({ context: prepared.context, prompt, kind, observability });
       stage = 'response_validation';
       const result = normalizeOutput(output, prepared, startedRequest.context.is_child);
       stage = 'save';

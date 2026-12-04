@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { trackEvent } from './analytics';
 import { calculateExerciseStreak, type ExerciseAchievement, type ExercisePersonalBest, type ExerciseStreak } from './exercise-records';
 
 export type Measurement = 'reps_weight' | 'reps_only' | 'time_only' | 'time_distance';
@@ -318,6 +319,7 @@ export async function startWorkout(planId: string): Promise<string> {
   if (error) throw error;
   const id = data?.[0]?.session_id;
   if (typeof id !== 'string') throw new Error('Workout could not be started.');
+  void trackEvent('activity_started', { pillar: 'exercise' });
   return id;
 }
 
@@ -345,6 +347,7 @@ export async function completeWorkout(id: string, results: ExerciseResult[]): Pr
   if (error) throw error;
   const enabled = data?.[0]?.credits_enabled;
   if (typeof enabled !== 'boolean') throw new Error('Workout could not be completed.');
+  void trackEvent('activity_completed', { pillar: 'exercise' });
   return enabled;
 }
 

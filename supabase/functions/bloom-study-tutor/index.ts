@@ -49,7 +49,7 @@ Deno.serve(studyTutorHandler({
   minorsApproved,
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
-    return Boolean(active) && access.permits(active!.user.id);
+    return active && access.permits(active.user.id) ? active.user.id : null;
   },
   async loadSaved(token, requestId, itemId) {
     const { data, error } = await userClient(token).rpc('bloom_load_tutor_answer', {
@@ -90,7 +90,7 @@ Deno.serve(studyTutorHandler({
   async fail(requestId) {
     await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId });
   },
-  async generate(userData, mode) {
+  async generate(userData, mode, observability) {
     const schema = mode === 'plan' ? studyPlanSchema : mode ? studyQuestionSchema : studyTutorSchema;
     const instructions = mode === 'plan' ? studyPlanInstructions : mode ? studyQuestionInstructions : studyTutorInstructions;
     return aiProvider.completeJson({
@@ -100,6 +100,7 @@ Deno.serve(studyTutorHandler({
       userPrompt: userData,
       maxTokens: mode ? 2400 : 1200,
       temperature: 0.25,
+      observability,
     });
   },
 }));

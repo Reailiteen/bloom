@@ -1,3 +1,4 @@
+import type { AiObservabilityContext } from './ai-observability.ts';
 import { body, preliminary, reply } from './child-pairing.ts';
 
 type Item = Record<string, unknown>;
@@ -8,12 +9,12 @@ type BeginResult = { status: string; response?: unknown; is_child?: unknown; rea
 export type ReadReflectionDependencies = {
   enabled: boolean;
   minorsApproved: boolean;
-  authenticate: (token: string) => Promise<boolean>;
+  authenticate: (token: string) => Promise<string | boolean | null>;
   begin: (token: string, requestId: string, itemId: string) => Promise<BeginResult>;
   loadMemory: (token: string) => Promise<unknown>;
   finish: (requestId: string, prompt: string, uncertainty: string) => Promise<unknown>;
   fail: (requestId: string) => Promise<void>;
-  generate: (context: { reading: Context['reading']; shared_memory: Item[] }) => Promise<unknown>;
+  generate: (context: { reading: Context['reading']; shared_memory: Item[] }, observability?: AiObservabilityContext) => Promise<unknown>;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,7 +68,11 @@ export function readReflectionHandler(deps: ReadReflectionDependencies) {
 
     let started = false;
     try {
-      if (!await deps.authenticate(token)) return reply(401, { error: 'Sign in required' });
+      const authenticated = await deps.authenticate(token);
+      if (!authenticated) return reply(401, { error: 'Sign in required' });
+      const observability = typeof authenticated === 'string'
+        ? { distinctId: authenticated, sessionId: `read-reflection-${itemId}`, traceId: requestId, spanName: 'read_reflection' }
+        : undefined;
       const begin = await deps.begin(token, requestId, itemId);
       if (begin.status === 'completed') {
         const cached = validResult(begin.response);
@@ -90,7 +95,7 @@ export function readReflectionHandler(deps: ReadReflectionDependencies) {
         await deps.fail(requestId); started = false;
         return reply(400, { error: 'Remove contact details or sensitive information from reading notes before generating a prompt.' });
       }
-      const generated = object(await deps.generate({ reading: context.reading, shared_memory: memory }));
+      const generated = object(await deps.generate({ reading: context.reading, shared_memory: memory }, observability));
       const result = generated && typeof generated.question === 'string'
         ? validResult({ prompt: generated.question, uncertainty: reflectionUncertainty }) : null;
       if (!result) throw new Error('Invalid reflection prompt');

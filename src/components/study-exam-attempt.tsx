@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { Body, Button, ErrorText, Field, Heading, Label, Panel, sharedStyles } from './bloom-ui';
 import { getCurrentDeviceIdentity } from '../lib/devices';
+import { trackEvent } from '../lib/analytics';
 import { formatElapsed } from '../lib/growth-modules';
 import { createProtectedKeyValueStorage, isProtectedStorageSupported } from '../lib/protected-storage';
 import { getStudyExam, listStudyExamResults, markStudyExam, recoverStudyExamAnswers, saveStudyExam, startStudyExam, studyError, type StudyExamAttempt } from '../lib/study-workspace';
@@ -107,6 +108,7 @@ export function StudyExamAttemptPanel({ profileId, requestedExam, readOnly, onAc
       setBusy(true); setError('');
       try {
         const data = await startStudyExam(requestedExam.id, await getCurrentDeviceIdentity(profileId), requestedExam.operation);
+        if (data) void trackEvent('activity_started', { pillar: 'study' });
         if (active) { setResult(null); setRecovered(null); apply(data); }
       } catch (cause) { if (active) setError(studyError(cause, 'Could not start this exam.')); }
       finally { saving.current = false; if (active) setBusy(false); }
@@ -151,7 +153,10 @@ export function StudyExamAttemptPanel({ profileId, requestedExam, readOnly, onAc
           setRecovered(null);
         }
       } else {
-        if (action === 'submit') setResult(data);
+        if (action === 'submit') {
+          setResult(data);
+          void trackEvent('activity_completed', { pillar: 'study' });
+        }
         const allSaved = JSON.stringify(data.answers) === JSON.stringify(values.answers);
         if (allSaved || action === 'cancel') persistDraft(data.activity.id, null);
         else setRecovered(values);
