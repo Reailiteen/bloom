@@ -1,3 +1,5 @@
+import { captureFireworksGeneration } from './posthog-ai.ts';
+
 export type AiJsonCompletionRequest = {
   schemaName: string;
   schema: Record<string, unknown>;
@@ -6,6 +8,7 @@ export type AiJsonCompletionRequest = {
   maxTokens: number;
   temperature: number;
   timeoutMs?: number;
+  observability?: { distinctId: string; traceId: string; sessionId: string | null; spanName: string };
 };
 
 export interface AiJsonProvider {
@@ -44,6 +47,23 @@ export function createFireworksJsonProvider(options: {
   const fetchImpl = options.fetchImpl ?? fetch;
   return {
     async completeJson(request) {
+      const fireworksPayload = {
+        model: options.model,
+        max_tokens: request.maxTokens,
+        temperature: request.temperature,
+        ...(options.model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b'
+          ? { chat_template_kwargs: { enable_thinking: false } }
+          : {}),
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: request.schemaName, schema: request.schema },
+        },
+        messages: [
+          { role: 'system', content: request.systemPrompt },
+          { role: 'user', content: request.userPrompt },
+        ],
+      };
+      const startedAt = performance.now();
       const response = await fetchImpl('https://api.fireworks.ai/inference/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -51,30 +71,25 @@ export function createFireworksJsonProvider(options: {
           'content-type': 'application/json',
         },
         signal: AbortSignal.timeout(request.timeoutMs ?? 20_000),
-        body: JSON.stringify({
-          model: options.model,
-          max_tokens: request.maxTokens,
-          temperature: request.temperature,
-          ...(options.model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b'
-            ? { chat_template_kwargs: { enable_thinking: false } }
-            : {}),
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name: request.schemaName, schema: request.schema },
-          },
-          messages: [
-            { role: 'system', content: request.systemPrompt },
-            { role: 'user', content: request.userPrompt },
-          ],
-        }),
+        body: JSON.stringify(fireworksPayload),
       });
       if (!response.ok) throw new Error('Provider unavailable');
       const payload = (await readLimitedJson(response)) as {
         choices?: { finish_reason?: string; message?: { content?: unknown } }[];
+        usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
       };
       const choice = payload.choices?.[0];
       if (!choice || choice.finish_reason === 'length' || typeof choice.message?.content !== 'string') {
         throw new Error('Invalid provider response');
+      }
+      if (request.observability) {
+        await captureFireworksGeneration({
+          ...request.observability,
+          model: options.model,
+          request: fireworksPayload,
+          response: payload,
+          latencyMs: performance.now() - startedAt,
+        });
       }
       return JSON.parse(choice.message.content);
     },

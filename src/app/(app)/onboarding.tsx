@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { BloomWordmark, Body, Button, DesktopContent, ErrorText, Heading, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
 import { trackEvent } from '../../lib/analytics';
+import { posthog } from '../../config/posthog';
 import { useAuth } from '../../lib/auth';
 import { isMacDesktop } from '../../lib/macos-blocking';
 import { ONBOARDING_GOAL_OPTIONS, loadOnboardingState, recommendedFirstAction, saveOnboardingState, type OnboardingState } from '../../lib/onboarding';
@@ -40,6 +41,7 @@ export default function OnboardingScreen() {
       await saveOnboardingState(profileId, { ...state, completed: true, completedAt: new Date().toISOString() });
       await refreshProfile();
       void trackEvent('onboarding_completed', { source: goal ?? 'home' });
+      posthog?.capture('onboarding_completed', { source: goal ?? 'home' });
       router.replace(target);
     } catch {
       setError('Could not save your setup. Check your connection and try again.');
@@ -66,6 +68,7 @@ export default function OnboardingScreen() {
                     const next = { ...activeDraft.state, goals: [option.id] };
                     setDraft({ profileId: activeDraft.profileId, state: next });
                     void saveOnboardingState(activeDraft.profileId, next);
+                    posthog?.capture('onboarding_step_completed', { onboarding_step: 'goals', source: option.id });
                   }} />)}
               </View>
             </Panel>

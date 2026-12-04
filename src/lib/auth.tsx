@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { supabase } from './supabase';
 import { loadMyModuleAssignments } from './module-assignments';
 import { resetAnalytics, setAnalyticsIdentity } from './analytics';
+import { posthog } from '../config/posthog';
 import { setSentryUser } from './sentry';
 import type { ModuleKey } from '../theme';
 
@@ -61,7 +62,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<ProfileState | null>(null);
   const profileVersion = useRef(0);
   const lastVerifiedProfile = useRef<ProfileState | null>(null);
+  const identifiedProfileId = useRef<string | null>(null);
   const accountId = session?.user.id;
+  const accountEmail = session?.user.email;
 
   const clearPasswordRecovery = useCallback(() => {
     setPasswordRecovery(false);
@@ -83,6 +86,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
           setPasswordRecovery(false);
           setSentryUser(null);
           resetAnalytics();
+          identifiedProfileId.current = null;
+          posthog?.reset();
         }
       }
     });
@@ -114,6 +119,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setProfile(null);
       setSentryUser(null);
       setAnalyticsIdentity(null);
+      identifiedProfileId.current = null;
+      posthog?.reset();
       return;
     }
     try {
@@ -130,6 +137,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
         void AsyncStorage.setItem(profileCacheKey(accountId), JSON.stringify(next)).catch(() => undefined);
         setSentryUser(data.profile_id, { childProfile: data.child_profile });
         setAnalyticsIdentity(data.profile_id, { childProfile: data.child_profile });
+        if (identifiedProfileId.current !== data.profile_id) {
+          posthog?.identify(data.profile_id, {
+            $set: {
+              child_profile: data.child_profile,
+              ...(accountEmail ? { email: accountEmail } : {}),
+            },
+          });
+          identifiedProfileId.current = data.profile_id;
+        }
       }
     } catch {
       if (profileVersion.current === version) {
@@ -149,7 +165,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setProfile({ ...fallback, error: 'Could not refresh your Bloom profile. Saved views remain available; reconnect to sync changes.' });
       }
     }
-  }, [accountId]);
+  }, [accountEmail, accountId]);
 
   // Profile identity may differ from the Auth account after email linking.
   // eslint-disable-next-line react-hooks/set-state-in-effect

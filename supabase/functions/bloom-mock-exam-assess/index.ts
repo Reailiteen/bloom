@@ -1,6 +1,7 @@
 import { body, preliminary, reply } from '../_shared/child-pairing.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
-import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
+import { captureFireworksGeneration } from '../_shared/posthog-ai.ts';
+import { admin, authenticateActiveProfile, userClient } from '../_shared/supabase.ts';
 
 const model = Deno.env.get('FIREWORKS_MODEL') ?? '';
 const apiKey = Deno.env.get('FIREWORKS_API_KEY') ?? '';
@@ -71,7 +72,7 @@ Deno.serve(async (request) => {
   if (!access.enabled) return reply(503, { error: 'AI assessment is not available yet.' });
   let started = false; let authorized = false;
   try {
-    const active = await authenticateActiveUser(token);
+    const active = await authenticateActiveProfile(token);
     if (!active || !access.permits(active.user.id)) return reply(401, { error: 'Sign in required' });
     authorized = true;
     const { data: context, error: beginError } = await userClient(token).rpc('bloom_begin_mock_exam_assessment', {
@@ -104,19 +105,31 @@ Deno.serve(async (request) => {
       await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); started = false;
       return reply(400, { error: 'Remove contact details and unsafe content before assessing this attempt.' });
     }
+    const fireworksPayload = { model, max_tokens: 1600, temperature: 0.1,
+      ...(model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+      response_format: { type: 'json_schema', json_schema: { name: 'bloom_mock_exam_assessment', schema } },
+      messages: [{ role: 'system', content: `${instructions}\nSchema: ${JSON.stringify(schema)}` }, { role: 'user', content: userData }],
+    };
+    const generationStartedAt = performance.now();
     const response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
       method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(20000),
-      body: JSON.stringify({ model, max_tokens: 1600, temperature: 0.1,
-        ...(model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-        response_format: { type: 'json_schema', json_schema: { name: 'bloom_mock_exam_assessment', schema } },
-        messages: [{ role: 'system', content: `${instructions}\nSchema: ${JSON.stringify(schema)}` }, { role: 'user', content: userData }],
-      }),
+      body: JSON.stringify(fireworksPayload),
     });
     if (!response.ok) throw new Error('Provider unavailable');
-    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
     const choice = payload.choices?.[0];
     if (!choice || choice.finish_reason === 'length' || typeof choice.message?.content !== 'string') throw new Error('Invalid provider response');
+    await captureFireworksGeneration({
+      distinctId: active.profileId,
+      traceId: requestId,
+      sessionId: null,
+      spanName: 'bloom_mock_exam_assessment',
+      model,
+      request: fireworksPayload,
+      response: payload,
+      latencyMs: performance.now() - generationStartedAt,
+    });
     const assessments = validateAssessments(JSON.parse(choice.message.content), ids);
     const { data: result, error: finishError } = await admin.rpc('bloom_finish_mock_exam_assessment', {
       p_request_id: requestId, p_assessments: assessments, p_duration_seconds: duration,

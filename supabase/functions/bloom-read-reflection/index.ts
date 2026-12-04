@@ -1,6 +1,7 @@
 import { coachAccess } from '../_shared/coach-access.ts';
+import { captureFireworksGeneration } from '../_shared/posthog-ai.ts';
 import { readReflectionHandler } from '../_shared/read-reflection.ts';
-import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
+import { admin, authenticateActiveProfile, userClient } from '../_shared/supabase.ts';
 
 const model = Deno.env.get('FIREWORKS_MODEL') ?? '';
 const apiKey = Deno.env.get('FIREWORKS_API_KEY') ?? '';
@@ -34,8 +35,8 @@ const handler = readReflectionHandler({
   enabled: access.enabled,
   minorsApproved,
   async authenticate(token) {
-    const active = await authenticateActiveUser(token);
-    return Boolean(active && access.permits(active.user.id));
+    const active = await authenticateActiveProfile(token);
+    return active && access.permits(active.user.id) ? active.profileId : false;
   },
   async begin(token, requestId, itemId) {
     const { data, error } = await userClient(token).rpc('bloom_begin_read_reflection_request', {
@@ -57,26 +58,31 @@ const handler = readReflectionHandler({
     return data;
   },
   async fail(requestId) { await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); },
-  async generate(context) {
+  async generate({ observability, ...context }) {
+    const fireworksPayload = { model, max_tokens: 350, temperature: 0.35,
+      ...(model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+      response_format: { type: 'json_schema', json_schema: { name: 'bloom_read_reflection', schema } },
+      messages: [
+        { role: 'system', content: `${instructions}\nSchema: ${JSON.stringify(schema)}` },
+        { role: 'user', content: JSON.stringify(context) },
+      ],
+    };
+    const startedAt = performance.now();
     let response: Response;
     try {
       response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
         method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
         signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({ model, max_tokens: 350, temperature: 0.35,
-          ...(model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-          response_format: { type: 'json_schema', json_schema: { name: 'bloom_read_reflection', schema } },
-          messages: [
-            { role: 'system', content: `${instructions}\nSchema: ${JSON.stringify(schema)}` },
-            { role: 'user', content: JSON.stringify(context) },
-          ],
-        }),
+        body: JSON.stringify(fireworksPayload),
       });
     } catch { throw new Error('Provider unavailable'); }
     if (!response.ok) throw new Error('Provider unavailable');
-    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
     const choice = payload.choices?.[0];
     if (!choice || choice.finish_reason === 'length' || typeof choice.message?.content !== 'string') throw new Error('Invalid provider response');
+    if (observability) {
+      await captureFireworksGeneration({ ...observability, model, request: fireworksPayload, response: payload, latencyMs: performance.now() - startedAt });
+    }
     return JSON.parse(choice.message.content);
   },
 });
