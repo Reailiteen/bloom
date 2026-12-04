@@ -7,6 +7,7 @@ import { CreditRulesEditor } from '../../../components/credit-rules-editor';
 import { GrowthRewardControls } from '../../../components/growth-reward-controls';
 import { GrowthMemoryControls } from '../../../components/growth-memory-controls';
 import { DatabaseDiagnostics } from '../../../components/database-diagnostics';
+import { RewardOfferAdminControl } from '../../../components/reward-offer-admin-control';
 import { useBloom } from '../../../lib/bloom-context';
 import { resetAnalytics, trackEvent } from '../../../lib/analytics';
 import { supabase } from '../../../lib/supabase';
@@ -254,6 +255,7 @@ export default function SettingsScreen() {
           <Switch accessibilityLabel="Earn screen-time credits" value={creditsEnabled} onValueChange={(value) => void changeCredits(value)} disabled={saving || managedChild} trackColor={{ false: theme.colors.border, true: theme.colors.action }} />
         </View>
         <Body>Study and Read rewards require the minimum session time shown in their rules. A Task reward is considered when you complete the task. Daily and weekly caps may limit the amount added.</Body>
+        <RewardOfferAdminControl />
         {rewardPillars.map((pillar) => <Pressable key={pillar.id} accessibilityRole="button" accessibilityLabel={`${pillar.title} reward settings`} accessibilityState={{ expanded: rewardSection === pillar.id }} onPress={() => {
           setVisitedRewards((current) => current.includes(pillar.id) ? current : [...current, pillar.id]);
           setRewardSection((current) => current === pillar.id ? null : pillar.id);

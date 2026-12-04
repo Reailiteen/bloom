@@ -39,6 +39,11 @@ import Foundation
     let monitor = MacHostsRecoveryCoordinator(recover: {}, reconcile: { tick.signal() })
     monitor.startMonitoring()
     precondition(tick.wait(timeout: .now() + 5) == .success)
+    let shutdownDone = DispatchSemaphore(value: 0)
+    var purged = false
+    monitor.shutdown(purgeIfNeeded: { purged = true }, completion: { shutdownDone.signal() })
+    precondition(shutdownDone.wait(timeout: .now() + 5) == .success)
+    precondition(purged)
     print("macOS hosts recovery coordination checks passed")
   }
 }

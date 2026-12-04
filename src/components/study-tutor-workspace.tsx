@@ -8,7 +8,8 @@ import { UsageButton } from './usage-action';
 import { useUsageRequest } from '../lib/usage-request';
 import { getCurrentDeviceIdentity } from '../lib/devices';
 import { useAuth } from '../lib/auth';
-import type { GrowthDocument, GrowthItem } from '../lib/growth-modules';
+import { useBloom } from '../lib/bloom-context';
+import { growthRewardOutcome, type GrowthDocument, type GrowthItem } from '../lib/growth-modules';
 import { loadGrowthAiPreferences, loadStudyTutorMessages, requestStudyTutor, saveGrowthAiPreferences,
   type GrowthAiPreferences, type StudyTutorMessage } from '../lib/growth-ai';
 import { deleteStudyConversation, finishStudyTutoring, getStudyTutoring, listStudyConversations, loadStudyWorkspace, saveStudyConversation, startStudyTutoring, studyError,
@@ -18,6 +19,7 @@ export function StudyTutorWorkspace({ profileId, subjects, documents, initialIte
   profileId: string; subjects: GrowthItem[]; documents: GrowthDocument[]; initialItemId?: string; readOnly: boolean;
 }) {
   const { childProfile } = useAuth();
+  const { creditsEnabled } = useBloom();
   const [conversations, setConversations] = useState<StudyConversation[]>([]);
   const [preferences, setPreferences] = useState<GrowthAiPreferences | null>(null);
   const [selected, setSelected] = useState('');
@@ -102,8 +104,8 @@ export function StudyTutorWorkspace({ profileId, subjects, documents, initialIte
           disabled={busy} onPress={() => select(activity.conversationId!)} />}
         <Button label="Finish tutoring" disabled={disabled || activity.exchanges < 1} onPress={() => void act(async () => {
           const finished = await finishStudyTutoring(activity, false);
-          setActivityNotice(finished.reward?.status === 'awarded' ? finished.reward.minutes + ' minutes of screen time earned.'
-            : finished.reward?.status === 'pending' ? 'Screen-time reward is pending approval.' : 'Tutoring saved to activity history.');
+          const rewardStatus = finished.reward?.status ?? (creditsEnabled ? 'not_eligible' : 'credits_disabled');
+          setActivityNotice(`Tutoring saved. ${growthRewardOutcome(rewardStatus, finished.reward?.minutes ?? 0)}`);
           await refresh();
         })} />
         <Button label="Cancel tutoring" variant="tertiary" disabled={disabled} onPress={() => void act(async () => {

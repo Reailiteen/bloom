@@ -55,6 +55,39 @@ private final class MacPolicyBrokerSession: NSObject, MacPolicyBrokerXPCProtocol
     }
   }
 
+  func purgeHostsForUninstall(_ authorization: Data, reply: @escaping (String) -> Void) {
+    let peerUID = UInt32(connection.effectiveUserIdentifier)
+    let peer = peerIdentifier
+    recovery.update({
+      guard MacPolicyBrokerAccessPolicy.mayRequestHostsCleanup(peerIdentifier: peer, peerUID: peerUID),
+            authorization.count == 32, MacHostsAdminGrant.validate(authorization) else { return "denied" }
+      do {
+        try MacHostsTransaction(directory: URL(fileURLWithPath: "/private/etc", isDirectory: true), expectedOwner: 0)
+          .purgeForUninstall()
+        return "updated"
+      } catch MacHostsPolicy.Failure.invalidDomain {
+        return "invalid"
+      } catch MacHostsPolicy.Failure.conflict, MacHostsPolicy.Failure.damagedBlock, MacHostsTransaction.Failure.changed {
+        return "conflict"
+      } catch MacHostsPolicy.Failure.invalidFile, MacHostsPolicy.Failure.tooLarge,
+              MacHostsTransaction.Failure.unsafeDirectory, MacHostsTransaction.Failure.unsafeFile {
+        return "unsafe"
+      } catch MacHostsTransaction.Failure.stale {
+        return "stale"
+      } catch MacHostsTransaction.Failure.busy {
+        return "busy"
+      } catch MacHostsTransaction.Failure.commitUncertain {
+        return "uncertain"
+      } catch MacHostsTransaction.Failure.recoveryRequired {
+        return "recoveryRequired"
+      } catch {
+        return "unavailable"
+      }
+    }, reply: { result in
+      reply(result == "updated" ? "cleaned" : result)
+    })
+  }
+
   func hostsCleanupNeeded(reply: @escaping (String) -> Void) {
     guard MacPolicyBrokerAccessPolicy.mayRequestHostsCleanup(peerIdentifier: peerIdentifier,
       peerUID: UInt32(connection.effectiveUserIdentifier)) else { reply("unavailable"); return }
@@ -273,6 +306,7 @@ private final class MacPolicyBrokerListener: NSObject, NSXPCListenerDelegate {
 
 @main struct BloomPolicyBroker {
   fileprivate static let installation = MacInstallationPresence(team: BloomPolicyBrokerBuildIdentity.teamIdentifier)
+  private static var sigtermSource: DispatchSourceSignal?
   static func main() {
     let logger = Logger(subsystem: "com.focusflow.focusFlowFlutter.policy-broker", category: "lifecycle")
     let team = BloomPolicyBrokerBuildIdentity.teamIdentifier
@@ -282,18 +316,36 @@ private final class MacPolicyBrokerListener: NSObject, NSXPCListenerDelegate {
     }
     let listener = NSXPCListener(machServiceName: "\(team).com.nashaat.bloomexercise.policy")
     let transaction = MacHostsTransaction(directory: URL(fileURLWithPath: "/private/etc", isDirectory: true), expectedOwner: 0)
-    var lastPresent: Double?
+    var absentSince: Double?
     let recovery = MacHostsRecoveryCoordinator(recover: { try transaction.recoverInterruptedTransactions() },
       reconcile: {
         let now = FilterCreditClock.nowMillis()
-        guard try transaction.hasPersistentPolicy() else { return }
         if installation.installed {
-          lastPresent = now
+          absentSince = nil
+          guard try transaction.hasPersistentPolicy() else { return }
           try transaction.reconcilePersistentDomains(now: now, boot: FilterCreditClock.boot())
-        } else if let lastPresent, now - lastPresent >= 30_000, installation.confirmedAbsent {
-          try transaction.setPersistentDomains([])
+        } else {
+          let since = absentSince ?? { absentSince = now; return now }()
+          if now - since >= 30_000, installation.confirmedAbsent {
+            try transaction.purgeForUninstall()
+            absentSince = nil
+          }
         }
       })
+    signal(SIGTERM, SIG_IGN)
+    let sigterm = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global(qos: .userInitiated))
+    sigterm.setEventHandler {
+      DispatchQueue.global().asyncAfter(deadline: .now() + 5) { exit(0) }
+      recovery.shutdown(purgeIfNeeded: {
+        if installation.confirmedAbsent {
+          try? transaction.purgeForUninstall()
+        }
+      }, completion: {
+        exit(0)
+      })
+    }
+    sigtermSource = sigterm
+    sigterm.resume()
     recovery.restore { status in
       if status != "clear" { logger.notice("hosts recovery check requires attention") }
     }

@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
 import { json, providerFetch, record, requiredEnv, secureMatch, str, uuid } from '../_shared/billing.ts';
 import { billingSandbox, claimBillingWebhooks, finishBillingWebhook, queueBillingWebhook, type BillingWebhook } from '../_shared/billing-webhooks.ts';
@@ -120,7 +121,7 @@ async function runWorker() {
   };
 }
 
-Deno.serve(async request => {
+Deno.serve(captureEdgeErrors('bloom-tap', async request => {
   const actionPath = new URL(request.url).pathname.split('/').pop();
   const bearer = request.headers.get('authorization') ?? '';
   const origin = request.headers.get('origin');
@@ -189,4 +190,4 @@ Deno.serve(async request => {
       ? reply({ error: str(value.message) }, 409)
       : reply({ error: 'Billing is temporarily unavailable' }, 503);
   }
-});
+}));

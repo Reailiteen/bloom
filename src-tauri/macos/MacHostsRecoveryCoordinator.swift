@@ -82,4 +82,13 @@ final class MacHostsRecoveryCoordinator {
       reply(status == "clear" ? self.restoreStatus : status)
     }
   }
+
+  func shutdown(purgeIfNeeded: @escaping () -> Void, completion: @escaping () -> Void) {
+    queue.async {
+      self.timer?.cancel()
+      self.timer = nil
+      purgeIfNeeded()
+      completion()
+    }
+  }
 }

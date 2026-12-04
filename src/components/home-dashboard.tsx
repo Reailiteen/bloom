@@ -1,4 +1,4 @@
-import { getAppLocale } from '../lib/locale-context';
+import { getAppLocale, useLocale } from '../lib/locale-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { router, type Href } from 'expo-router';
 import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -47,7 +47,8 @@ export function HomeDashboard({
   const { activeWorkout, creditsEnabled, creditBalance, creditSettings, loading, walletError, refresh, workoutAnalytics } = useBloom();
   const { childProfile, assignedModules } = useAuth();
   const { visibleModules } = useModuleVisibility();
-  const { theme } = useBloomTheme();
+  const { theme, mode } = useBloomTheme();
+  const { isRTL } = useLocale();
   const desktop = useIsDesktopLayout();
   const { width } = useWindowDimensions();
   const desktopColumns = desktop && width >= 1100;
@@ -60,18 +61,18 @@ export function HomeDashboard({
   return <Screen safeAreaTop={false}>
     <View style={styles.content}>
       <ImageBackground source={bloomHomeImage} resizeMode="cover" style={[styles.hero, desktopColumns && styles.desktopHero]} imageStyle={styles.heroImage}>
-        <View style={styles.heroOverlay} />
+        <View style={[styles.heroOverlay, { backgroundColor: mode === 'dark' ? 'rgba(10,16,12,0.6)' : mode === 'highContrast' ? 'rgba(0,0,0,0.62)' : 'rgba(25,34,26,0.4)' }]} />
         <View style={styles.heroCopy}>
-          <Text style={styles.heroEyebrow}>TODAY</Text>
-          <Text accessibilityRole="header" style={styles.heroHeading}>{childProfile ? 'A day at your pace.' : 'A more balanced day.'}</Text>
+          <Text style={[styles.heroEyebrow, { letterSpacing: isRTL ? 0 : 1.05 }]}>TODAY</Text>
+          <Text accessibilityRole="header" style={[styles.heroHeading, { letterSpacing: isRTL ? 0 : -0.6 }]}>{childProfile ? 'A day at your pace.' : 'A more balanced day.'}</Text>
         </View>
         <Pressable accessibilityRole="button"
           accessibilityLabel={activeWorkout ? 'Resume your workout' : 'Open your weekly plan'}
           onPress={() => activeWorkout
             ? router.push({ pathname: '/session', params: { id: activeWorkout.id } })
             : router.push('/progress')}
-          style={({ pressed }) => [styles.heroAction, pressed && styles.pressed]}>
-          <MaterialIcons name="play-arrow" size={28} color="#17203B" />
+          style={({ pressed }) => [styles.heroAction, { backgroundColor: theme.colors.surface, shadowColor: theme.shadows.raised.color }, pressed && styles.pressed]}>
+          <MaterialIcons name="play-arrow" size={28} color={theme.colors.ink} />
         </Pressable>
       </ImageBackground>
 
@@ -82,7 +83,7 @@ export function HomeDashboard({
           </View>
           <View style={styles.activeSessionCopy}>
             <Eyebrow>Active session</Eyebrow>
-            <Text style={[styles.panelTitle, { color: theme.colors.ink }]}>Your workout is ready to continue</Text>
+            <Text style={[styles.panelTitle, { color: theme.colors.ink, letterSpacing: isRTL ? 0 : -0.3 }]}>Your workout is ready to continue</Text>
           </View>
           <Button label="Resume" variant="secondary" onPress={() => router.push({ pathname: '/session', params: { id: activeWorkout.id } })} />
         </View>
@@ -111,7 +112,7 @@ export function HomeDashboard({
 
       {pillars.length > 0 ? <View style={styles.pillarsSection}>
         <View style={styles.sectionHeading}>
-          <Text accessibilityRole="header" style={[styles.sectionHeadingText, { color: theme.colors.ink }]}>Your pillars</Text>
+          <Text accessibilityRole="header" style={[styles.sectionHeadingText, { color: theme.colors.ink, letterSpacing: isRTL ? 0 : -0.5 }]}>Your pillars</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="See all Bloom pillars" onPress={() => router.push('/apps')}
             style={({ pressed }) => [styles.seeAllButton, pressed && styles.pressed]}>
             <Text style={[styles.seeAllText, { color: theme.colors.inkMuted }]}>See all</Text>
@@ -137,12 +138,13 @@ function TodayPillarsPanel({ progress, loading, error, onRetry }: {
   onRetry: () => void;
 }) {
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   const completedCount = progress.filter((pillar) => pillar.complete).length;
 
   return <Panel>
     <View style={styles.panelHeading}>
       <Eyebrow>Today’s plan</Eyebrow>
-      <Text accessibilityRole="header" style={[styles.panelTitle, { color: theme.colors.ink }]}>{progress.length > 0 ? `${completedCount} of ${progress.length} done` : 'No plan'}</Text>
+      <Text accessibilityRole="header" style={[styles.panelTitle, { color: theme.colors.ink, letterSpacing: isRTL ? 0 : -0.3 }]}>{progress.length > 0 ? `${completedCount} of ${progress.length} done` : 'No plan'}</Text>
     </View>
     {loading ? <ActivityIndicator color={theme.colors.action} /> : error ? <>
       <Body>Today’s pillar plan could not be loaded.</Body>
@@ -202,6 +204,7 @@ function WeeklyScreenTimePanel({ totals, loading, error, onRetry }: {
   onRetry: () => void;
 }) {
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   const weekMinutes = totals?.reduce((total, day) => total + day.minutes, 0) ?? 0;
   const peak = Math.max(0, ...(totals?.map((day) => day.minutes) ?? []));
 
@@ -209,7 +212,7 @@ function WeeklyScreenTimePanel({ totals, loading, error, onRetry }: {
     <View style={styles.screenTimeHeader}>
       <View style={styles.panelHeading}>
         <Eyebrow>Screen time</Eyebrow>
-        <Text accessibilityRole="header" style={[styles.panelTitle, { color: theme.colors.ink }]}>This week</Text>
+        <Text accessibilityRole="header" style={[styles.panelTitle, { color: theme.colors.ink, letterSpacing: isRTL ? 0 : -0.3 }]}>This week</Text>
       </View>
       {!loading && !error && totals && <Text accessibilityLabel={`${formatCreditDuration(weekMinutes)} screen time used this week`} style={[styles.trendAmount, { color: theme.colors.ink }]}>{formatCreditDuration(weekMinutes)}</Text>}
     </View>
@@ -337,11 +340,11 @@ const styles = StyleSheet.create({
   hero: { minHeight: 194, overflow: 'hidden', justifyContent: 'flex-end', borderRadius: 27, padding: 20 },
   desktopHero: { minHeight: 274, padding: 30 },
   heroImage: { borderRadius: 27 },
-  heroOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(17, 27, 53, 0.39)' },
+  heroOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   heroCopy: { flex: 1, justifyContent: 'flex-end', paddingEnd: 62, gap: 5 },
-  heroEyebrow: { color: 'rgba(255, 255, 255, 0.96)', fontSize: 13, fontWeight: '700', letterSpacing: 1.05 },
-  heroHeading: { color: '#FFFFFF', fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: -0.6 },
-  heroAction: { position: 'absolute', right: 17, bottom: 17, width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, backgroundColor: '#FFFFFF', shadowColor: '#141B35', shadowOpacity: 0.12, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8, elevation: 3 },
+  heroEyebrow: { color: 'rgba(255, 255, 255, 0.96)', fontSize: 13, fontWeight: '700' },
+  heroHeading: { color: '#FFFFFF', fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  heroAction: { position: 'absolute', right: 17, bottom: 17, width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, shadowOpacity: 0.12, shadowOffset: { width: 0, height: 3 }, shadowRadius: 8, elevation: 3 },
   balanceGoalsRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
   balanceGoalsStacked: { flexDirection: 'column' },
   activeSessionHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -353,7 +356,7 @@ const styles = StyleSheet.create({
   insightColumnsStacked: { flexDirection: 'column' },
   desktopColumn: { flex: 1, minWidth: 0 },
   panelHeading: { gap: 2 },
-  panelTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', letterSpacing: -0.3 },
+  panelTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
   todayPillarList: { gap: 8 },
   todayPillarRow: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 7 },
   todayPillarName: { flex: 1, minWidth: 0, fontSize: 13, lineHeight: 18, fontWeight: '600' },
@@ -383,7 +386,7 @@ const styles = StyleSheet.create({
   insightCaption: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
   pillarsSection: { gap: 11, paddingTop: 1 },
   sectionHeading: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  sectionHeadingText: { fontSize: 22, lineHeight: 27, fontWeight: '700', letterSpacing: -0.5 },
+  sectionHeadingText: { fontSize: 22, lineHeight: 27, fontWeight: '700' },
   seeAllButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 2 },
   seeAllText: { fontSize: 14, fontWeight: '600' },
   pillarsGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 12 },

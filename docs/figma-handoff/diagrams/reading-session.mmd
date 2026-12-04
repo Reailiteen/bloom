@@ -1,0 +1,14 @@
+flowchart TD
+ A[Reading Library] --> B[Open or add item]
+ B --> C[Item detail]
+ C --> D{Reader supported here?}
+ D -->|PDF/EPUB on web/macOS| E[Private reader]
+ D -->|Native/unsupported| F[Explain reader limit]
+ E --> G[Save position/bookmark]
+ C --> H[Start session]
+ F --> H
+ H --> I[Finish session]
+ I --> J[Completion and reward state]
+ J --> K{Add reflection?}
+ K -->|Yes| L[Notes/reflection]
+ K -->|No| M[Today/progress]

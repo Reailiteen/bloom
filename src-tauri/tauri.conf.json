@@ -23,7 +23,7 @@
     ],
     "security": {
       "dangerousDisableAssetCspModification": ["style-src"],
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self' asset: http://asset.localhost data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data: blob:; font-src 'self' asset: http://asset.localhost data:; connect-src 'self' ipc: http://ipc.localhost https://o4512545187299328.ingest.de.sentry.io; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"
     }
   },
   "bundle": {
@@ -47,6 +47,8 @@
         "Resources/BloomMark.png": "../assets/images/bloom-v3-assets/bloom-logo-trimmed.png",
         "MacOS/BloomPolicyBroker": "macos/build/BloomPolicyBroker",
         "MacOS/BloomBrowserBridge": "macos/build/BloomBrowserBridge",
+        "MacOS/BloomTrashWatcher": "macos/build/BloomTrashWatcher",
+        "Resources/BloomUninstaller.zip": "macos/build/BloomUninstaller.zip",
         "Library/LaunchAgents/com.focusflow.focusFlowFlutter.monitor.plist": "macos/build/com.focusflow.focusFlowFlutter.monitor.plist",
         "Library/LaunchDaemons/com.focusflow.focusFlowFlutter.policy-broker.plist": "macos/build/com.focusflow.focusFlowFlutter.policy-broker.plist",
         "Library/SystemExtensions/com.focusflow.focusFlowFlutter.filter.systemextension/Contents/Info.plist": "macos/build/com.focusflow.focusFlowFlutter.filter.systemextension/Contents/Info.plist",

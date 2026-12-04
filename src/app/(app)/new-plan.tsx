@@ -487,7 +487,7 @@ export default function NewPlanScreen() {
     </>}
 
     <Modal visible={filtersOpen} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setFiltersOpen(false)} statusBarTranslucent>
-      <View style={[styles.modalFrame, desktop && styles.desktopModalFrame]}>
+      <View style={[styles.modalFrame, desktop && styles.desktopModalFrame, { backgroundColor: theme.colors.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close exercise filters" style={StyleSheet.absoluteFill} onPress={() => setFiltersOpen(false)} />
         <View style={[styles.filterSheet, desktop && styles.filterDialog, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
           <View style={styles.sheetHeader}>
@@ -530,7 +530,7 @@ export default function NewPlanScreen() {
     </Modal>
 
     <Modal visible={infoExercise !== null} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setInfoExercise(null)}>
-      <View style={styles.infoModalFrame}>
+      <View style={[styles.infoModalFrame, { backgroundColor: theme.colors.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close exercise information" style={StyleSheet.absoluteFill} onPress={() => setInfoExercise(null)} />
         <View style={[styles.infoDialog, desktop && styles.infoDialogDesktop, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
           <ScrollView contentContainerStyle={styles.infoContent}>
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
   addMarker: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 13 },
   searchInput: { minHeight: 48, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 16 },
   footerActions: { gap: 8 },
-  modalFrame: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(9, 17, 32, 0.46)' },
+  modalFrame: { flex: 1, justifyContent: 'flex-end' },
   desktopModalFrame: { justifyContent: 'center', alignItems: 'center', padding: 24 },
   filterSheet: { maxHeight: '88%', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 26, gap: 18 },
   filterDialog: { width: '100%', maxWidth: 560, maxHeight: '86%', borderRadius: 26 },
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   filterChipText: { fontSize: 13, fontWeight: '700' },
   sheetFooter: { gap: 8, paddingTop: 10 },
   sheetFooterDesktop: { flexDirection: 'row', justifyContent: 'flex-end' },
-  infoModalFrame: { flex: 1, justifyContent: 'center', padding: 18, backgroundColor: 'rgba(9, 17, 32, 0.54)' },
+  infoModalFrame: { flex: 1, justifyContent: 'center', padding: 18 },
   infoDialog: { maxHeight: '90%', borderWidth: 1, borderRadius: 26, padding: 16, gap: 14 },
   infoDialogDesktop: { width: '100%', maxWidth: 620, alignSelf: 'center' },
   infoContent: { gap: 16, paddingBottom: 8 },

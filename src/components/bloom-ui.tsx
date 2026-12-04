@@ -48,12 +48,15 @@ export function Screen({ children, safeAreaTop = true, safeAreaBottom = false, b
 }>) {
   const { theme } = useBloomTheme();
   const desktop = useIsDesktopLayout();
+  const { width } = useWindowDimensions();
   const immersiveBrand = useContext(BloomImmersiveBrandContext);
+  const horizontalPadding = desktop ? 40 : width < 420 ? spacing.space4 : spacing.space6;
+  const contentWidth = desktop ? 1200 : width < 650 ? 640 : 880;
   return <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.canvas }]}
     edges={{ top: safeAreaTop ? 'additive' : 'off', bottom: safeAreaBottom ? 'additive' : 'off' }}>
-    {header && <View style={[styles.screenHeader, { borderBottomColor: theme.colors.border }]}>{header}</View>}
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.outer, desktop && styles.desktopOuter]}>
-      <View style={[styles.content, desktop && styles.desktopContent]}>
+    {header && <View style={[styles.screenHeader, { borderBottomColor: theme.colors.border, paddingHorizontal: horizontalPadding }]}>{header}</View>}
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.outer, { paddingHorizontal: horizontalPadding }, desktop && styles.desktopOuter]}>
+      <View style={[styles.content, { maxWidth: contentWidth, gap: desktop ? spacing.space6 : spacing.space5 }, desktop && styles.desktopContent]}>
         {(branded || (immersiveBrand && !header)) && <BloomWordmark size={22} />}
         {children}
       </View>
@@ -105,12 +108,14 @@ export function Panel({ children }: PropsWithChildren) {
 
 export function Eyebrow({ children }: PropsWithChildren) {
   const { theme } = useBloomTheme();
-  return <LocalizedText style={[styles.eyebrow, { color: theme.colors.inkMuted }]}>{children}</LocalizedText>;
+  const { isRTL } = useLocale();
+  return <LocalizedText style={[styles.eyebrow, { color: theme.colors.inkMuted, letterSpacing: isRTL ? 0 : 0.9 }]}>{children}</LocalizedText>;
 }
 
 export function Heading({ children }: PropsWithChildren) {
   const { theme } = useBloomTheme();
-  return <LocalizedText style={[styles.heading, { color: theme.colors.ink }]} accessibilityRole="header">{children}</LocalizedText>;
+  const { isRTL } = useLocale();
+  return <LocalizedText style={[styles.heading, { color: theme.colors.ink, letterSpacing: isRTL ? 0 : -0.45 }]} accessibilityRole="header">{children}</LocalizedText>;
 }
 
 export function Label({ children }: PropsWithChildren) {
@@ -358,30 +363,30 @@ const styles = StyleSheet.create({
   rtlText: { writingDirection: 'rtl', textAlign: 'right' },
   rtlTextInput: { writingDirection: 'rtl', textAlign: 'right' },
   safe: { flex: 1 },
-  screenHeader: { paddingHorizontal: spacing.space5, paddingVertical: spacing.space2, borderBottomWidth: StyleSheet.hairlineWidth },
-  outer: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.space5, paddingTop: spacing.space4, paddingBottom: spacing.space8 },
-  desktopOuter: { paddingHorizontal: 40, paddingTop: 28, paddingBottom: 40 },
-  content: { width: '100%', maxWidth: 740, gap: spacing.space4 },
+  screenHeader: { paddingHorizontal: spacing.space5, paddingVertical: spacing.space3, borderBottomWidth: StyleSheet.hairlineWidth },
+  outer: { flexGrow: 1, alignItems: 'center', paddingHorizontal: spacing.space4, paddingTop: spacing.space5, paddingBottom: spacing.space10 },
+  desktopOuter: { paddingHorizontal: 40, paddingTop: 32, paddingBottom: 48 },
+  content: { width: '100%', maxWidth: 880, gap: spacing.space5 },
   desktopContent: { maxWidth: 1200, gap: spacing.space6 },
-  panel: { borderRadius: radii.card, borderWidth: 1, padding: spacing.space5, gap: spacing.space3 },
-  eyebrow: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', writingDirection: 'auto' },
-  heading: { fontSize: typeScale.page.fontSize, lineHeight: typeScale.page.lineHeight, fontWeight: '800', letterSpacing: -0.5, writingDirection: 'auto' },
+  panel: { borderRadius: radii.card, borderWidth: 1, padding: spacing.space5, gap: spacing.space4 },
+  eyebrow: { fontSize: typeScale.caption.fontSize, lineHeight: typeScale.caption.lineHeight, fontWeight: '700', textTransform: 'uppercase', writingDirection: 'auto' },
+  heading: { fontSize: typeScale.page.fontSize, lineHeight: typeScale.page.lineHeight, fontWeight: '700', writingDirection: 'auto' },
   label: { fontSize: 16, lineHeight: 23, fontWeight: '700', writingDirection: 'auto' },
   body: { fontSize: typeScale.body.fontSize, lineHeight: typeScale.body.lineHeight, writingDirection: 'auto' },
   error: { fontSize: typeScale.supporting.fontSize, lineHeight: typeScale.supporting.lineHeight, writingDirection: 'auto' },
-  button: { minHeight: 48, borderRadius: radii.input, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space4 },
+  button: { minHeight: 50, borderRadius: radii.input, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.space4 },
   tertiaryButton: { borderWidth: 0 },
   focused: { borderWidth: 2 },
   hovered: { opacity: 0.94 },
   disabled: { opacity: 0.48 },
   pressed: { opacity: 0.82 },
-  buttonText: { fontSize: 15, lineHeight: 20, fontWeight: '700', textAlign: 'center', writingDirection: 'auto' },
+  buttonText: { fontSize: 16, lineHeight: 22, fontWeight: '700', textAlign: 'center', writingDirection: 'auto' },
   focusedInput: { borderWidth: 2 },
   field: { gap: spacing.space2 },
   fieldLabel: { fontSize: typeScale.supporting.fontSize, lineHeight: typeScale.supporting.lineHeight, fontWeight: '700', writingDirection: 'auto' },
-  input: { minHeight: 48, borderWidth: 1, borderRadius: radii.input, paddingHorizontal: spacing.space3, fontSize: 16, writingDirection: 'auto' },
+  input: { minHeight: 52, borderWidth: 1, borderRadius: radii.input, paddingHorizontal: spacing.space4, fontSize: 16, writingDirection: 'auto' },
   fieldHelp: { fontSize: typeScale.supporting.fontSize, lineHeight: typeScale.supporting.lineHeight, writingDirection: 'auto' },
-  moduleTile: { minHeight: 148, borderWidth: 1, borderRadius: radii.card, padding: spacing.space4, gap: spacing.space2 },
+  moduleTile: { minHeight: 156, borderWidth: 1, borderRadius: radii.card, padding: spacing.space4, gap: spacing.space2 },
   moduleTileDense: { minHeight: 108, padding: spacing.space3, gap: 4 },
   moduleTileDisabled: { opacity: 0.82 },
   moduleSelected: { borderWidth: 2 },
@@ -391,7 +396,7 @@ const styles = StyleSheet.create({
   moduleTitleDense: { fontSize: 15, lineHeight: 20 },
   moduleSubtitle: { fontSize: 13, lineHeight: 18, writingDirection: 'auto' },
   moduleSubtitleDense: { fontSize: 11, lineHeight: 15 },
-  featureTile: { flexGrow: 1, minHeight: 132, borderWidth: 1, borderRadius: radii.card, padding: spacing.space4, gap: spacing.space2 },
+  featureTile: { flexGrow: 1, minHeight: 140, borderWidth: 1, borderRadius: radii.card, padding: spacing.space4, gap: spacing.space2 },
   featureTileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   featureIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   featureTitle: { fontSize: 15, lineHeight: 20, fontWeight: '800', writingDirection: 'auto' },

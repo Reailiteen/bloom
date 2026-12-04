@@ -1,0 +1,10 @@
+flowchart TD
+ A[Public waitlist] --> B[Enter email/device interest and consent]
+ B --> C{Validation/rate limit}
+ C -->|Invalid/limited| D[Inline error and edit]
+ C -->|Accepted| E[Pending confirmation email]
+ E --> F[Open confirmation link]
+ F --> G{Token valid?}
+ G -->|Yes| H[Confirmed]
+ G -->|No| I[Recover/request new link]
+ H --> J[Manage preferences/unsubscribe]

@@ -1,0 +1,12 @@
+{
+  "workspace": [
+    "./bloom-*"
+  ],
+  "imports": {
+    "@sentry/deno": "npm:@sentry/deno@11.23.0"
+  },
+  "nodeModulesDir": "auto",
+  "lock": {
+    "path": "./deno.lock"
+  }
+}

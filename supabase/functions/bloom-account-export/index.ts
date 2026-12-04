@@ -1,7 +1,8 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { accountExportHandler } from '../_shared/account-controls.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
 
-Deno.serve(accountExportHandler({
+Deno.serve(captureEdgeErrors('bloom-account-export', accountExportHandler({
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
     if (!active) return null;
@@ -34,4 +35,4 @@ Deno.serve(accountExportHandler({
     if (error || !data?.signedUrl) throw new Error('Signed URL unavailable');
     return data.signedUrl;
   },
-}));
+})));

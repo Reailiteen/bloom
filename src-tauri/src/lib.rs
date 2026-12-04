@@ -210,18 +210,55 @@ async fn macos_blocking_status(action: String, usage: Option<serde_json::Value>)
 }
 
 #[cfg(target_os = "macos")]
+fn finalize_uninstall_and_exit(app: &tauri::AppHandle) {
+  if let Some(home) = std::env::var_os("HOME") {
+    let home = std::path::PathBuf::from(home);
+    let targets = [
+      home.join("Library/WebKit/com.focusflow.focusFlowFlutter"),
+      home.join("Library/WebKit/Bloom"),
+      home.join("Library/Caches/com.focusflow.focusFlowFlutter"),
+      home.join("Library/HTTPStorages/com.focusflow.focusFlowFlutter"),
+      home.join("Library/Saved Application State/com.focusflow.focusFlowFlutter.savedState"),
+      home.join("Library/Application Support/com.focusflow.focusFlowFlutter"),
+      home.join("Library/Application Support/Bloom"),
+      home.join("Library/Preferences/com.focusflow.focusFlowFlutter.plist"),
+    ];
+    let _ = std::process::Command::new("/bin/sh")
+      .arg("-c")
+      .arg("sleep 1; rm -rf -- \"$@\"")
+      .arg("--")
+      .args(&targets)
+      .stdin(std::process::Stdio::null())
+      .stdout(std::process::Stdio::null())
+      .stderr(std::process::Stdio::null())
+      .spawn();
+  }
+  app.exit(0);
+}
+
+#[cfg(target_os = "macos")]
 #[tauri::command]
 async fn macos_manage_website_rules(
+  app: tauri::AppHandle,
   action: String,
   domains: Option<Vec<String>>,
   usage: Option<serde_json::Value>,
   account_id: Option<String>,
   strict: Option<bool>,
 ) -> Result<serde_json::Value, String> {
-  if !matches!(action.as_str(), "activate" | "start" | "stop" | "clearManualDomains" | "cleanupHosts" | "syncHostsManaged" | "enrollHosts" | "installBrowserBridge" | "installBrowserProtection" | "openBrowserPolicyProfile" | "syncManagedRules") {
+  if !matches!(action.as_str(), "uninstall" | "activate" | "start" | "stop" | "clearManualDomains" | "cleanupHosts" | "syncHostsManaged" | "enrollHosts" | "installBrowserBridge" | "installBrowserProtection" | "openBrowserPolicyProfile" | "syncManagedRules") {
     return Err("Invalid website rule operation.".into());
   }
-  dispatch_filter_request(action, domains, None, None, None, usage, account_id, strict, None, None, None).await
+  let is_uninstall = action == "uninstall";
+  let result = dispatch_filter_request(action, domains, None, None, None, usage, account_id, strict, None, None, None).await?;
+  if is_uninstall && result.get("status").and_then(|v| v.as_str()) == Some("trashed") {
+    let app = app.clone();
+    std::thread::spawn(move || {
+      std::thread::sleep(std::time::Duration::from_millis(100));
+      finalize_uninstall_and_exit(&app);
+    });
+  }
+  Ok(result)
 }
 
 #[cfg(target_os = "macos")]
@@ -489,8 +526,48 @@ mod deep_link_tests {
   }
 }
 
+fn sanitize_sentry_message(value: &str) -> String {
+  let lower = value.to_ascii_lowercase();
+  let contains_sensitive_data = lower.contains('@')
+    || lower.contains("bearer ")
+    || ["password", "token", "secret", "authorization", "cookie", "credential", "api_key", "prompt", "email"]
+      .iter()
+      .any(|needle| lower.contains(needle));
+  if contains_sensitive_data {
+    return "[REDACTED_ERROR_MESSAGE]".to_string();
+  }
+  value.chars().take(500).collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  let _sentry_guard = sentry::init(
+    sentry::ClientOptions::new()
+      .dsn(option_env!("SENTRY_DSN").unwrap_or("https://2d5d274afa907461c8eba2afdd2b2884@o4512545187299328.ingest.de.sentry.io/4512545511833680"))
+      .maybe_release(sentry::release_name!())
+      .send_default_pii(false)
+      .before_send(|mut event| {
+        event.user = None;
+        event.request = None;
+        event.breadcrumbs.values.clear();
+        event.contexts.clear();
+        event.transaction = None;
+        event.culprit = None;
+        event.server_name = None;
+        event.extra.clear();
+        event.tags.clear();
+        event.logentry = None;
+        if let Some(message) = event.message.as_mut() {
+          *message = sanitize_sentry_message(message);
+        }
+        for exception in &mut event.exception.values {
+          if let Some(value) = exception.value.as_mut() {
+            *value = sanitize_sentry_message(value);
+          }
+        }
+        Some(event)
+      }),
+  );
   let builder = tauri::Builder::default();
   #[cfg(target_os = "macos")]
   let builder = builder
@@ -509,7 +586,7 @@ pub fn run() {
       tauri::async_runtime::spawn(async move {
         let result = dispatch_filter_request("uninstall".into(), None, None, None, None, None, None, None, None, None, None).await;
         if result.ok().and_then(|value| value.get("status")?.as_str().map(str::to_owned)).as_deref() == Some("trashed") {
-          app.exit(0);
+          finalize_uninstall_and_exit(&app);
         }
       });
     })

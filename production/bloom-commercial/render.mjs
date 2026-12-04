@@ -46,7 +46,7 @@ try {
     const encoders = execFileSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' });
     const useHardware = process.platform === 'darwin' && encoders.includes('h264_videotoolbox');
     const h264 = useHardware
-      ? ['-c:v', 'h264_videotoolbox', '-b:v', '18M', '-maxrate', '25M', '-bufsize', '36M', '-profile:v', 'high']
+      ? ['-c:v', 'h264_videotoolbox', '-b:v', '8M', '-maxrate', '11M', '-bufsize', '16M', '-profile:v', 'high']
       : ['-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast'];
     const commonVideo = [...h264, '-g', '120', '-pix_fmt', 'yuv420p',
       '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709',

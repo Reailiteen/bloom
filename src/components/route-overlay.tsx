@@ -39,7 +39,7 @@ export function BloomOverlay({ children, title, visible, onClose, sidePanel = fa
   return <Modal visible={visible} transparent animationType={reduceMotion ? 'none' : 'fade'}
     statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.backdrop, desktop && (panel ? styles.panelBackdrop : styles.dialogBackdrop),
+      style={[styles.backdrop, desktop && (panel ? styles.panelBackdrop : styles.dialogBackdrop), { backgroundColor: theme.colors.overlay },
         { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
         desktop && { paddingBottom: insets.bottom }]}>
       <Pressable accessible={false} tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} disabled={busy} />
@@ -63,7 +63,7 @@ export function BloomOverlay({ children, title, visible, onClose, sidePanel = fa
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(9, 17, 32, 0.54)' },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
   dialogBackdrop: { alignItems: 'center', justifyContent: 'center' },
   panelBackdrop: { alignItems: 'flex-end', justifyContent: 'flex-start' },
   surface: { maxHeight: '92%', borderTopStartRadius: 24, borderTopEndRadius: 24, overflow: 'hidden' },

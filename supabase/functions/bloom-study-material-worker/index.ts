@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { admin } from '../_shared/supabase.ts';
 import {
   extractDocxSections, extractPdfBatch, extractPptxBatch, type ExtractionBatch,
@@ -25,7 +26,7 @@ async function checkpoint(job: Job, batch: ExtractionBatch | null) {
   if (error) throw error;
 }
 
-Deno.serve(async (request) => {
+Deno.serve(captureEdgeErrors('bloom-study-material-worker', async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   if (!await authorized(request)) return new Response(null, { status: 401 });
 
@@ -65,4 +66,4 @@ Deno.serve(async (request) => {
     try { await checkpoint(job, null); } catch { return new Response(null, { status: 503 }); }
     return new Response(null, { status: 204 });
   }
-});
+}));

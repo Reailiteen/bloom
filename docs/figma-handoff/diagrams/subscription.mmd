@@ -1,0 +1,13 @@
+flowchart TD
+ A[Subscription and usage] --> B{Role/payer?}
+ B -->|Child| C[Show parent-managed state]
+ B -->|Account holder| D[Show server plan/catalog]
+ D --> E{Provider configured?}
+ E -->|Mobile store| F[Store checkout/restore]
+ E -->|Web provider| G[Web checkout]
+ E -->|Unavailable| H[Explain unavailable]
+ F --> I[Provider result and entitlement refresh]
+ G --> I
+ I --> J{Confirmed?}
+ J -->|Yes| K[Show plan/usage]
+ J -->|Pending/error| L[Keep current entitlement; retry]

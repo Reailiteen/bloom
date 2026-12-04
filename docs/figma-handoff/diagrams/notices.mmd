@@ -1,0 +1,10 @@
+flowchart TD
+ A[Home/app header] --> B[Open notices popover]
+ B --> C{In-app content?}
+ C -->|Study reminder| D[Open Study destination]
+ C -->|Account/device notice| E[Open Focus/settings context]
+ C -->|None| F[Show empty state]
+ D --> G[Close or navigate]
+ E --> G
+ F --> H[Close by button/backdrop]
+ B -.-> I[Push delivery is not wired in current UI]

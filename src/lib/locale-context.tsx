@@ -13,6 +13,11 @@ const arabic: Record<string, string> = {
   'Courses': 'المقررات', 'Tools': 'الأدوات', 'Progress': 'التقدم', 'Library': 'المكتبة', 'Reading list': 'قائمة القراءة',
   'Discover': 'اكتشف', 'More': 'المزيد', 'Activity': 'النشاط', 'Devices': 'الأجهزة', 'Your spaces': 'مساحاتك',
   'Account': 'الحساب', 'My Space': 'مساحتي', 'Open Library': 'افتح المكتبة', 'Choose a space': 'اختر مساحة',
+  'Insights': 'الإحصاءات', 'Focus routines': 'جداول التركيز', 'Explore pillars': 'استكشف المجالات', 'Switch profile': 'تبديل الملف الشخصي',
+  'Subscription': 'الاشتراك', 'Open More menu': 'فتح قائمة المزيد', 'Close More menu': 'إغلاق قائمة المزيد',
+  'Shortcuts to the rest of Bloom.': 'اختصارات إلى بقية بلوم.',
+  'Bloom · the shared visual language': 'بلوم · لغة بصرية موحدة', 'Design system gallery': 'معرض نظام التصميم',
+  'Warm, quiet surfaces keep the four pillars easy to tell apart. Values here are design samples, not account data.': 'تحافظ الأسطح الدافئة والهادئة على وضوح المجالات الأربعة. القيم هنا أمثلة تصميمية وليست بيانات حساب.',
   'Appearance': 'المظهر', 'Choose a theme': 'اختر سمة العرض',
   'Light': 'فاتح', 'Dark': 'داكن', 'High contrast': 'تباين عالٍ', 'Text size': 'حجم النص', 'Standard': 'عادي',
   'Large': 'كبير', 'Largest': 'الأكبر', 'Save': 'حفظ', 'Cancel': 'إلغاء', 'Close': 'إغلاق', 'Back': 'رجوع',
@@ -92,6 +97,14 @@ const arabic: Record<string, string> = {
 };
 
 const arabicExtra: Record<string, string> = {
+  'Already have an account? Sign in': 'لديك حساب بالفعل؟ سجّل الدخول',
+  'Create account': 'إنشاء حساب',
+  'Forgot password?': 'هل نسيت كلمة المرور؟',
+  'New to Bloom? Create an account': 'جديد في Bloom؟ أنشئ حساباً',
+  'Password recovery': 'استعادة كلمة المرور',
+  'Enter your account email and we will send a password reset link.': 'أدخل البريد الإلكتروني لحسابك وسنرسل إليك رابطاً لإعادة تعيين كلمة المرور.',
+  'Send reset link': 'إرسال رابط إعادة التعيين',
+  'Privacy Policy & Terms': 'سياسة الخصوصية والشروط',
   'A QUIET MOMENT FOR IDEAS': 'لحظة هادئة للأفكار', 'A Study session is in progress. Open Today to finish it.': 'هناك جلسة دراسة جارية. افتح «اليوم» لإنهائها.',
   'A few pages can change your perspective.': 'قد تغيّر بضع صفحات نظرتك للأمور.', 'A larger outcome': 'نتيجة أكبر', 'A moment well spent.': 'لحظة استُثمرت جيداً.',
   'A parent must approve sharing and confirm eligibility. Children also need to agree before a request is sent.': 'يجب أن يوافق ولي الأمر على المشاركة ويؤكد الأهلية. كما يجب أن يوافق الطفل قبل إرسال الطلب.',

@@ -8,8 +8,9 @@ import { isTauri } from '@tauri-apps/api/core';
 import { Body, Button, ErrorText, Eyebrow, Field, Heading, Label, Panel, Screen, sharedStyles } from '../../../../../../components/bloom-ui';
 import { returnToPrevious } from '../../../../../../lib/app-navigation';
 import { useAuth } from '../../../../../../lib/auth';
+import { useBloom } from '../../../../../../lib/bloom-context';
 import { createGrowthDocumentUrl, deleteGrowthRecord, finishGrowthSession, loadDocumentReaderRecords, loadGrowthDocumentById,
-  loadGrowthItemById, loadGrowthModule, loadReaderPosition, saveGrowthRecord, startGrowthSession, cancelGrowthSession, upsertReaderPosition,
+  growthRewardOutcome, loadGrowthItemById, loadGrowthModule, loadGrowthRewardEvent, loadGrowthRewardRuleEnabled, loadReaderPosition, saveGrowthRecord, startGrowthSession, cancelGrowthSession, upsertReaderPosition,
   type GrowthDocument, type GrowthItem, type GrowthRecord, type GrowthSession } from '../../../../../../lib/growth-modules';
 import { getCurrentDeviceIdentity } from '../../../../../../lib/devices';
 import { useBloomTheme } from '../../../../../../lib/theme-context';
@@ -41,6 +42,7 @@ function parseLocation(record?: GrowthRecord | null): Location | null {
 export default function IntegratedReaderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profileId } = useAuth();
+  const { creditsEnabled } = useBloom();
   const { theme } = useBloomTheme();
   const [document, setDocument] = useState<(GrowthDocument & { format: 'pdf' | 'epub' }) | null>(null);
   const [item, setItem] = useState<GrowthItem | null>(null);
@@ -200,7 +202,21 @@ export default function IntegratedReaderScreen() {
     setBusy(true); setError(null);
     try {
       if (cancel) { await cancelGrowthSession(session.id); setNotice('Reading session cancelled.'); }
-      else { const result = await finishGrowthSession(session.id); setNotice('Reading session saved · ' + Math.floor(result.durationSeconds / 60) + ' min.'); }
+      else {
+        const result = await finishGrowthSession(session.id);
+        let status = 'unavailable';
+        let minutes = 0;
+        if (profileId) {
+          try {
+            const event = await loadGrowthRewardEvent(profileId, 'read', session.id);
+            if (event) { status = event.status; minutes = event.awarded_minutes; }
+            else if (!creditsEnabled) status = 'credits_disabled';
+            else if (await loadGrowthRewardRuleEnabled(profileId, 'read') === false) status = 'rewards_disabled';
+            else status = 'not_eligible';
+          } catch { /* Keep the server-confirmed session even if reward status is temporarily unavailable. */ }
+        }
+        setNotice(`Reading session saved · ${Math.floor(result.durationSeconds / 60)} min. · ${growthRewardOutcome(status, minutes)}`);
+      }
       setSession(null);
     } catch (cause) {
       if (!cancel && profileId && isTransientNetworkError(cause)) {

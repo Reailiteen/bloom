@@ -58,6 +58,7 @@ export function MacosFocus({ initialSection, openEarned = false, sharedWebsiteCo
     ? websiteSettingsOverride.expanded : initialSection === 'websites' || initialSection === 'rules';
   const [showWebsiteDetails, setShowWebsiteDetails] = useState(false);
   const [showHostsAdvanced, setShowHostsAdvanced] = useState(false);
+  const [showUninstall, setShowUninstall] = useState(false);
   const [earnedOverride, setEarnedOverride] = useState<boolean | null>(null);
   const showEarnedAccess = earnedOverride ?? (openEarned || initialSection === 'earned');
   const [companionSuggestions, setCompanionSuggestions] = useState<string[]>([]);
@@ -487,6 +488,20 @@ export function MacosFocus({ initialSection, openEarned = false, sharedWebsiteCo
     finally { setBusy(false); void refreshHostsRecovery(); void refreshHostsPolicy(); }
   }
 
+  async function uninstallBloom() {
+    setBusy(true); setError(null); setMessage(null);
+    try {
+      const result = await macosFilter('uninstall');
+      if (result.status === 'cancelled') {
+        setMessage('Uninstall cancelled.');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not uninstall Bloom from this Mac.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function enrollHosts() {
     const account = profileId;
     const accessToken = session?.access_token;
@@ -839,6 +854,13 @@ export function MacosFocus({ initialSection, openEarned = false, sharedWebsiteCo
           <Body>{accountError ?? 'Enable credits in account settings to use earned minutes.'}</Body>
           {!loading && <Button label="Try again" variant="secondary" onPress={() => void refresh()} />}
         </>}
+      </View>}
+    </MacFocusDisclosure>
+
+    <MacFocusDisclosure title="Uninstall Bloom" summary="Remove Mac filters, services, browser bridges, and local data" expanded={showUninstall} onPress={() => setShowUninstall((open) => !open)}>
+      {showUninstall && <View style={focusStyles.disclosureBody}>
+        <Body>Removes Bloom’s macOS network filter, system extension, background services, hosts entries, browser bridges, saved credentials, and local app data, then moves Bloom to Trash.</Body>
+        <Button label="Uninstall Bloom from this Mac…" variant="secondary" onPress={() => void uninstallBloom()} busy={busy} />
       </View>}
     </MacFocusDisclosure>
   </Screen>;

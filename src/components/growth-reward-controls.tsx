@@ -29,12 +29,14 @@ export function GrowthRewardControls({
   approvalByDefault = false,
   allowedModules = allModules,
   heading = 'Study, Read & Tasks rewards',
+  onRewardChanged,
 }: {
   profileId: string;
   editable: boolean;
   approvalByDefault?: boolean;
   allowedModules?: GrowthModuleId[];
   heading?: string;
+  onRewardChanged?: () => Promise<void>;
 }) {
   const { theme } = useBloomTheme();
   const [savedRules, setSavedRules] = useState<GrowthRewardRule[]>([]);
@@ -147,6 +149,7 @@ export function GrowthRewardControls({
         ? awarded > 0 ? `Reward approved: ${awarded} screen-time minutes added.` : 'No credit was added; current rules, approval status, or caps did not allow it.'
         : 'Reward declined.');
       await refresh();
+      await onRewardChanged?.();
     } catch {
       setError('Could not review this reward. Refresh the family profile and try again.');
     } finally {
@@ -206,7 +209,7 @@ export function GrowthRewardControls({
       <Eyebrow>Pending reward reviews</Eyebrow>
       {pendingEvents.filter((event) => modules.includes(event.module_id)).map((event) => <View key={event.id} style={sharedStyles.column}>
         <Body>{moduleLabels[event.module_id]} · {event.source_type === 'session' ? 'completed session' : 'completed task'} · {event.status === 'awarded'
-          ? `+${event.awarded_minutes} min` : event.status.replaceAll('_', ' ')}</Body>
+          ? `+${event.awarded_minutes} min${event.offer_bonus_minutes > 0 ? ` · ${event.offer_bonus_minutes} offer` : ''}` : event.status.replaceAll('_', ' ')}</Body>
         <Body>{new Date(event.created_at).toLocaleString(getAppLocale())}</Body>
         {editable && approvalByDefault && event.status === 'pending' && <View style={sharedStyles.row}>
           <Button label="Approve" disabled={reviewing !== null} busy={reviewing === event.id} onPress={() => void review(event, true)} />
@@ -220,7 +223,7 @@ export function GrowthRewardControls({
       <Eyebrow>Recent eligible completions</Eyebrow>
       {recentEvents.filter((event) => modules.includes(event.module_id)).map((event) => <View key={event.id} style={sharedStyles.column}>
         <Body>{moduleLabels[event.module_id]} · {event.source_type === 'session' ? 'completed session' : 'completed task'} · {event.status === 'awarded'
-          ? `+${event.awarded_minutes} min` : event.status.replaceAll('_', ' ')}</Body>
+          ? `+${event.awarded_minutes} min${event.offer_bonus_minutes > 0 ? ` · ${event.offer_bonus_minutes} offer` : ''}` : event.status.replaceAll('_', ' ')}</Body>
         <Body>{new Date(event.created_at).toLocaleString(getAppLocale())}</Body>
       </View>)}
     </View>}

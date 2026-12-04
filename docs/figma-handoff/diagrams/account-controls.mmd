@@ -1,0 +1,10 @@
+flowchart TD
+ A[Account controls] --> B{Action}
+ B -->|Export| C[Confirm export scope]
+ B -->|Delete| D[Review consequence and confirm]
+ C --> E{Authenticated/accepted?}
+ D --> E
+ E -->|No| F[Re-auth/retry]
+ E -->|Yes| G[Create server request/job]
+ G --> H[Show pending/complete/error]
+ D -->|Cancel| I[Return without changes]

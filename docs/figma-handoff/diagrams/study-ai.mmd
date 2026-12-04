@@ -1,0 +1,13 @@
+flowchart TD
+ A[Study Tutor] --> B{Consent and eligibility?}
+ B -->|No| C[Show required controls]
+ B -->|Yes| D[Submit question]
+ D --> E{Provider/quota/network?}
+ E -->|OK| F[Show response]
+ E -->|Error| G[Retry or new request]
+ F --> H{Next action?}
+ H -->|Practice| I[Practice and review]
+ H -->|Plan| J[Weekly plan]
+ H -->|Exam| K[Mock exams]
+ H -->|Document| L[Document help]
+ A --> M[Clear confirmation]

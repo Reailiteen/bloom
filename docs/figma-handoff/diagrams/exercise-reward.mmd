@@ -1,0 +1,16 @@
+flowchart TD
+ A[Exercise Home] --> B{Plan exists?}
+ B -->|No| C[Create plan]
+ C --> D[Select exercises and targets]
+ D --> E[Save plan]
+ B -->|Yes| F[Start or resume workout]
+ E --> F
+ F --> G[Log results]
+ G --> H{Finish or cancel?}
+ H -->|Cancel| I[Confirm cancel / keep or discard]
+ H -->|Finish| J[Server validates completion]
+ J --> K{Accepted?}
+ K -->|Yes| L[Show reward outcome]
+ K -->|Offline| M[Pending sync; no spend authority]
+ K -->|Error/conflict| N[Retry / review results]
+ L --> O[Progress / credit history]

@@ -1,11 +1,11 @@
+import { captureEdgeErrors, reportEdgeException } from '../_shared/sentry.ts';
 import { authenticateActiveUser, userClient } from '../_shared/supabase.ts';
 import { json, record, requiredEnv, secureMatch, str, uuid } from '../_shared/billing.ts';
 import { billingSandbox, queueBillingWebhook } from '../_shared/billing-webhooks.ts';
 import { revenueCatProfiles } from '../_shared/revenuecat-billing.ts';
-import { reportEdgeException } from '../_shared/sentry.ts';
 import { syncRevenueCat } from '../_shared/revenuecat-sync.ts';
 
-Deno.serve(async request => {
+Deno.serve(captureEdgeErrors('bloom-revenuecat', async request => {
   if (request.method !== 'POST') return json({ error: 'Method unavailable' }, 405);
   const action = new URL(request.url).pathname.split('/').pop();
   const bearer = request.headers.get('authorization') ?? '';
@@ -41,4 +41,4 @@ Deno.serve(async request => {
     await reportEdgeException('bloom-revenuecat', error, { action });
     return json({ error: 'Subscription verification is temporarily unavailable' }, 503);
   }
-});
+}));

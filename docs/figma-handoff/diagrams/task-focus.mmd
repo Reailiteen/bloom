@@ -1,0 +1,16 @@
+flowchart TD
+ A[Tasks Today] --> B[Create/select task]
+ B --> C{AI breakdown?}
+ C -->|Yes| D[Generate editable draft]
+ D --> E{Accept draft?}
+ E -->|Yes| B
+ E -->|No| B
+ C -->|No| F[Start task-linked Focus]
+ B --> F
+ F --> G[Finish Focus]
+ G --> H[Complete task]
+ H --> I{Online/revision current?}
+ I -->|Yes| J[Server completion and reward result]
+ I -->|Offline| K[Pending sync; no reward yet]
+ I -->|Conflict| L[Review current task]
+ J --> M[Task list / ledger]

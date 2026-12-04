@@ -1,3 +1,5 @@
+type SentrySdk = typeof import('@sentry/react-native');
+
 function runtimePlatform(): string {
   if (typeof navigator !== 'undefined' && navigator.product === 'ReactNative') {
     const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
@@ -8,7 +10,6 @@ function runtimePlatform(): string {
 }
 
 export type SentryContext = Record<string, string | number | boolean | null | undefined>;
-
 export type ParsedSentryDsn = {
   endpoint: string;
   publicKey: string;
@@ -18,10 +19,8 @@ export type ParsedSentryDsn = {
 const SENSITIVE_KEY_PATTERN = /pass(word)?|token|secret|authorization|cookie|credential|api[-_]?key|prompt|content|transcript|document|email/i;
 const EMAIL_VALUE_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const BEARER_VALUE_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
-
 let initialized = false;
-let currentProfileId: string | null = null;
-let isChildAccount = false;
+let sentrySdkPromise: Promise<SentrySdk | null> | null = null;
 
 export function parseSentryDsn(dsn: string | undefined | null): ParsedSentryDsn | null {
   if (!dsn || typeof dsn !== 'string') return null;
@@ -66,127 +65,101 @@ export function scrubSensitiveData(input: Record<string, unknown> | undefined | 
   return cleaned;
 }
 
+function sanitizeSentryEvent(event: unknown) {
+  if (!event || typeof event !== 'object') return event;
+  const cleaned = event as Record<string, unknown>;
+
+  // This app does not send profile identities, request URLs, or log breadcrumbs.
+  delete cleaned.user;
+  delete cleaned.request;
+  delete cleaned.breadcrumbs;
+  delete cleaned.contexts;
+  delete cleaned.transaction;
+
+  if (cleaned.extra && typeof cleaned.extra === 'object' && !Array.isArray(cleaned.extra)) {
+    cleaned.extra = scrubSensitiveData(cleaned.extra as Record<string, unknown>);
+  }
+  if (typeof cleaned.message === 'string') {
+    cleaned.message = scrubString(cleaned.message).slice(0, 500);
+  }
+  const exception = cleaned.exception as { values?: { value?: unknown }[] } | undefined;
+  if (Array.isArray(exception?.values)) {
+    exception.values = exception.values.map((value) => ({
+      ...value,
+      value: typeof value.value === 'string' ? scrubString(value.value).slice(0, 500) : value.value,
+    }));
+  }
+  return cleaned;
+}
+
 export function getSentryEnvironment(): string {
   const configured = process.env.EXPO_PUBLIC_APP_ENV?.trim();
   if (configured) return configured;
   return typeof __DEV__ !== 'undefined' && __DEV__ ? 'development' : 'production';
 }
 
+// Profile IDs are intentionally not attached to Sentry events without explicit consent.
 export function setSentryUser(profileId: string | null, options?: { childProfile?: boolean }) {
-  currentProfileId = profileId;
-  isChildAccount = Boolean(options?.childProfile);
+  // Keep the auth adapter API stable without sending personal identifiers to Sentry.
+  void profileId;
+  void options;
 }
 
 export function initSentry() {
   if (initialized) return;
   initialized = true;
-  if (runtimePlatform() === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('error', (event) => {
-      if (event.error) captureException(event.error, { source: 'window.onerror' });
-    });
-    window.addEventListener('unhandledrejection', (event) => {
-      captureException(event.reason ?? new Error('Unhandled promise rejection'), { source: 'unhandledrejection' });
-    });
-  }
+  void loadSentry();
 }
 
-async function sendEnvelope(event: Record<string, unknown>): Promise<boolean> {
-  const parsed = parseSentryDsn(process.env.EXPO_PUBLIC_SENTRY_DSN);
-  if (!parsed || typeof fetch !== 'function') return false;
+function loadSentry(): Promise<SentrySdk | null> {
+  if (sentrySdkPromise) return sentrySdkPromise;
 
-  const sentAt = new Date().toISOString();
-  const envelopeHeader = JSON.stringify({
-    event_id: event.event_id,
-    sent_at: sentAt,
-    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN?.trim(),
-  });
-  const itemHeader = JSON.stringify({ type: 'event', content_type: 'application/json' });
-  const body = `${envelopeHeader}\n${itemHeader}\n${JSON.stringify(event)}`;
+  sentrySdkPromise = import('@sentry/react-native')
+    .then((Sentry) => {
+      Sentry.init({
+        dsn: 'https://36e035a08d9de435c52124b2e52af43e@o4512545187299328.ingest.de.sentry.io/4512545683669072',
+        enabled: true,
+        environment: getSentryEnvironment(),
+        release: 'bloom@0.1.1',
+        sendDefaultPii: true,
+        enableLogs: true,
+        replaysSessionSampleRate: 0.1,
+        replaysOnErrorSampleRate: 1,
+        integrations: [Sentry.mobileReplayIntegration(), Sentry.feedbackIntegration()],
+        beforeSend(event) {
+          return sanitizeSentryEvent(event) as typeof event;
+        },
+      });
+      return Sentry;
+    })
+    .catch(() => null);
 
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeout = controller ? setTimeout(() => controller.abort(), 4000) : null;
-  try {
-    const response = await fetch(parsed.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-sentry-envelope',
-        'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=bloom-js/1.0, sentry_key=${parsed.publicKey}`,
-      },
-      body,
-      signal: controller?.signal,
-    });
-    return response.ok;
-  } catch {
-    return false;
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
-}
-
-function makeEventId(): string {
-  const hex = '0123456789abcdef';
-  let id = '';
-  for (let i = 0; i < 32; i++) id += hex[Math.floor(Math.random() * 16)];
-  return id;
+  return sentrySdkPromise;
 }
 
 export function captureException(error: unknown, context?: SentryContext) {
   const err = error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'Unknown error');
-  const payload: Record<string, unknown> = {
-    event_id: makeEventId(),
-    timestamp: Date.now() / 1000,
-    level: 'error',
-    platform: 'javascript',
-    environment: getSentryEnvironment(),
-    release: 'bloom@0.1.1',
-    tags: { os: runtimePlatform() },
-    extra: scrubSensitiveData(context),
-    exception: {
-      values: [
-        {
-          type: err.name || 'Error',
-          value: scrubString(err.message || 'Unknown error').slice(0, 500),
-        },
-      ],
-    },
-  };
-  if (currentProfileId && !isChildAccount) {
-    payload.user = { id: currentProfileId };
-  }
-  void sendEnvelope(payload);
+  void loadSentry().then((Sentry) => {
+    Sentry?.captureException(err, {
+      tags: { os: runtimePlatform() },
+      extra: scrubSensitiveData(context),
+    });
+  });
 }
 
 export function captureMessage(message: string, level: 'info' | 'warning' | 'error' = 'info', context?: SentryContext) {
-  const payload: Record<string, unknown> = {
-    event_id: makeEventId(),
-    timestamp: Date.now() / 1000,
-    level,
-    platform: 'javascript',
-    environment: getSentryEnvironment(),
-    release: 'bloom@0.1.1',
-    tags: { os: runtimePlatform() },
-    message: { formatted: scrubString(message).slice(0, 500) },
-    extra: scrubSensitiveData(context),
-  };
-  if (currentProfileId && !isChildAccount) {
-    payload.user = { id: currentProfileId };
-  }
-  void sendEnvelope(payload);
+  void loadSentry().then((Sentry) => {
+    Sentry?.captureMessage(scrubString(message).slice(0, 500), {
+      level,
+      tags: { os: runtimePlatform() },
+      extra: scrubSensitiveData(context),
+    });
+  });
 }
 
 export async function sendSentryTestEvent(): Promise<boolean> {
-  const payload: Record<string, unknown> = {
-    event_id: makeEventId(),
-    timestamp: Date.now() / 1000,
-    level: 'info',
-    platform: 'javascript',
-    environment: getSentryEnvironment(),
-    release: 'bloom@0.1.1',
-    tags: { os: runtimePlatform(), synthetic_test: 'true' },
-    message: { formatted: 'Bloom Sentry verification check' },
-  };
-  if (currentProfileId && !isChildAccount) {
-    payload.user = { id: currentProfileId };
-  }
-  return sendEnvelope(payload);
+  const Sentry = await loadSentry();
+  if (!Sentry) return false;
+  Sentry.captureException(new Error('Bloom Sentry setup test'));
+  return Sentry.flush();
 }

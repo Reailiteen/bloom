@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { createFireworksJsonProvider } from '../_shared/ai-provider.ts';
 import { body, preliminary, reply } from '../_shared/child-pairing.ts';
 import { validateDocumentAnswer } from '../_shared/document-help-validation.ts';
@@ -36,7 +37,7 @@ async function limitedJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-Deno.serve(async (request) => {
+Deno.serve(captureEdgeErrors('bloom-study-document-help', async (request) => {
   const early = preliminary(request); if (early) return early;
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
   if (!token) return reply(401, { error: 'Sign in required' });
@@ -109,4 +110,4 @@ Deno.serve(async (request) => {
     if (started) { try { await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); } catch { /* Document text and questions are not logged. */ } }
     return reply(503, { error: authorized ? 'Could not prepare a source-aware answer. Try another question or document.' : 'Sign in required' });
   }
-});
+}));

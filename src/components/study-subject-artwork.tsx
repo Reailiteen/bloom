@@ -1,5 +1,6 @@
 import { Image, StyleSheet, View } from 'react-native';
 import { studySubjectArtworks } from '../lib/study-subject-artworks';
+import { useBloomTheme } from '../lib/theme-context';
 
 const atlas = require('../assets/images/study-subjects-atlas.png');
 const gridSize = 5;
@@ -24,9 +25,10 @@ export function suggestStudySubjectArtwork(title: string) {
 }
 
 export function SubjectArtwork({ artworkId, size = 68 }: { artworkId: string; size?: number }) {
+  const { theme } = useBloomTheme();
   const artwork = studySubjectArtworks.find((item) => item.id === artworkId) ?? studySubjectArtworks[8];
   return <View accessible accessibilityRole="image" accessibilityLabel={`${artwork.label} subject artwork`}
-    style={[styles.crop, { width: size, height: size, borderRadius: size * 0.22 }]}>
+    style={[styles.crop, { width: size, height: size, borderRadius: size * 0.22, backgroundColor: theme.colors.surfaceSoft }]}>
     <Image source={atlas} resizeMode="stretch" accessible={false} style={{
       position: 'absolute', width: size * gridSize, height: size * gridSize,
       left: -artwork.column * size, top: -artwork.row * size,
@@ -34,4 +36,4 @@ export function SubjectArtwork({ artworkId, size = 68 }: { artworkId: string; si
   </View>;
 }
 
-const styles = StyleSheet.create({ crop: { overflow: 'hidden', backgroundColor: '#F6F8FC' } });
+const styles = StyleSheet.create({ crop: { overflow: 'hidden' } });

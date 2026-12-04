@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { coachHandler, CoachProviderError, CoachRequestError } from '../_shared/coach.ts';
 import { fireworksRequest } from '../_shared/fireworks-request.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
@@ -27,7 +28,7 @@ async function limitedJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-Deno.serve(coachHandler({
+Deno.serve(captureEdgeErrors('bloom-coach', coachHandler({
   enabled: access.enabled, minorsApproved, testDiagnostics: testMode,
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
@@ -79,4 +80,4 @@ Deno.serve(coachHandler({
     try { return JSON.parse(choice.message.content); }
     catch { throw new CoachProviderError('response_json'); }
   },
-}));
+})));

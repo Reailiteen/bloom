@@ -35,13 +35,20 @@ import Foundation
 
     let home = tempDir.resolvingSymlinksInPath()
     let chromeHosts = home.appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts")
+    let chromeExt = home.appendingPathComponent("Library/Application Support/Google/Chrome/External Extensions")
     _ = try MacBrowserBridgeInstaller.install(
-      bridgePath: "/Applications/Bloom.app/Contents/MacOS/BloomBrowserBridge", directories: [chromeHosts])
+      bridgePath: "/Applications/Bloom.app/Contents/MacOS/BloomBrowserBridge",
+      directories: [chromeHosts],
+      extensionIds: [storeId, MacBrowserBridgeInstaller.devExtensionId]
+    )
+    _ = try MacBrowserBridgeInstaller.installExternalExtensions(extensionId: storeId, directories: [chromeExt])
     let owned = chromeHosts.appendingPathComponent("\(MacBrowserBridgeInstaller.hostName).json")
+    let ownedExt = chromeExt.appendingPathComponent("\(storeId).json")
     let other = chromeHosts.appendingPathComponent("another.extension.json")
     try Data("unrelated".utf8).write(to: other)
     try MacBrowserBridgeInstaller.removeOwnedRegistrations(homeDirectory: home)
     precondition(!FileManager.default.fileExists(atPath: owned.path))
+    precondition(!FileManager.default.fileExists(atPath: ownedExt.path))
     precondition(FileManager.default.fileExists(atPath: other.path))
     try MacBrowserBridgeInstaller.removeOwnedRegistrations(homeDirectory: home)
 

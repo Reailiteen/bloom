@@ -332,11 +332,11 @@ export default function SubscriptionScreen() {
       })} />
     </Panel>
     {cancelledNotice && <Panel><Body>{local('Purchase cancelled. No charge was made.', 'تم إلغاء الشراء. لم يتم خصم أي مبلغ.')}</Body></Panel>}
-    {status && <Panel><Body>{status === 'captured' ? local('Payment confirmed and account access is active.', 'تم تأكيد الدفعة وتفعيل الوصول إلى الحساب.')
+    {Boolean(status) && <Panel><Body>{status === 'captured' ? local('Payment confirmed and account access is active.', 'تم تأكيد الدفعة وتفعيل الوصول إلى الحساب.')
       : status === 'access_pending' ? local('Payment was received. Bloom is still syncing account access; refresh shortly to check again.', 'تم استلام الدفعة. لا يزال Bloom يزامن الوصول إلى الحساب؛ حدّث الصفحة بعد قليل للتحقق.')
       : status === 'declined' ? local('The payment was not completed.', 'لم تكتمل عملية الدفع.')
       : local('Payment verification in progress.', 'جارٍ التحقق من الدفعة.')}</Body></Panel>}
-    {error && <ErrorText>{error}</ErrorText>}
+    {Boolean(error) && <ErrorText>{error}</ErrorText>}
 
     {!childProfile && storeProviders.map(storeProvider => <Panel key={storeProvider}>
       <Label>{providers[storeProvider]}</Label>

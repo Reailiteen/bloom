@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { studyQuestionInstructions, studyQuestionSchema } from '../_shared/study-assessment-ai.ts';
 import { createFireworksJsonProvider } from '../_shared/ai-provider.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
@@ -44,7 +45,7 @@ async function limitedJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-Deno.serve(studyTutorHandler({
+Deno.serve(captureEdgeErrors('bloom-study-tutor', studyTutorHandler({
   enabled: access.enabled,
   minorsApproved,
   async authenticate(token) {
@@ -102,4 +103,4 @@ Deno.serve(studyTutorHandler({
       temperature: 0.25,
     });
   },
-}));
+})));

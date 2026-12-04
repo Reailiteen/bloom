@@ -78,6 +78,7 @@ export function macCreditMarker(userId: string) { return `bloom-mac-active:${use
 export function macUsageKey(userId: string) { return `bloom-mac-usage:${userId}`; }
 
 export type MacosFilterAction =
+  | 'uninstall'
   | 'activate'
   | 'start'
   | 'stop'
@@ -126,6 +127,7 @@ function typedCommandForAction(action: MacosFilterAction): string {
     case 'browserProtectionStatus':
     case 'selfCheck':
       return 'macos_blocking_status';
+    case 'uninstall':
     case 'activate':
     case 'start':
     case 'stop':

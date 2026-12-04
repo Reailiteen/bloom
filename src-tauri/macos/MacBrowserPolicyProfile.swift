@@ -100,4 +100,31 @@ enum MacBrowserPolicyProfile {
     }
     return result
   }
+
+  static let profileIdentifiers: Set<String> = [
+    "com.focusflow.focusFlowFlutter.browser-policy.standard",
+    "com.focusflow.focusFlowFlutter.browser-policy.strict",
+  ]
+
+  static func hasAnyEnforcedPolicy(extensionIds: [String] = []) -> Bool {
+    let key = "ExtensionInstallForcelist" as CFString
+    let validIds = Set(extensionIds.filter(isValidExtensionId))
+    for target in targets {
+      let appId = target.bundleIdentifier as CFString
+      guard CFPreferencesAppValueIsForced(key, appId),
+            let value = CFPreferencesCopyAppValue(key, appId) as? [String] else {
+        continue
+      }
+      if validIds.isEmpty {
+        if value.contains(where: { $0.contains(chromeWebStoreUpdateURL) }) {
+          return true
+        }
+      } else if value.contains(where: { entry in
+        validIds.contains { id in entry == id || entry.hasPrefix("\(id);") }
+      }) {
+        return true
+      }
+    }
+    return false
+  }
 }

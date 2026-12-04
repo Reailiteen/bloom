@@ -1,7 +1,8 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { revokeDeviceHandler } from '../_shared/session-revocation.ts';
 import { authenticateActiveUser, invalidateAuthSession, userClient } from '../_shared/supabase.ts';
 
-Deno.serve(revokeDeviceHandler({
+Deno.serve(captureEdgeErrors('bloom-revoke-device', revokeDeviceHandler({
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
     return active ? { userId: active.user.id } : null;
@@ -13,4 +14,4 @@ Deno.serve(revokeDeviceHandler({
     return { sessionId: typeof row.session_id === 'string' ? row.session_id : null };
   },
   invalidateAuthSession,
-}));
+})));

@@ -121,6 +121,8 @@ docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d
 docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
   < "$bloom_dir/tests/selected-growth-scope.sql" >/dev/null
 docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
+  < "$bloom_dir/tests/reward-floor-offer.sql" >/dev/null
+docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
   < "$bloom_dir/tests/mock-exams-documents.sql" >/dev/null
 docker exec -i "$bloom_test_container" psql -q -v ON_ERROR_STOP=1 -U postgres -d postgres \
   < "$bloom_dir/tests/read-reflection-memory.sql" >/dev/null
@@ -161,5 +163,6 @@ python3 "$bloom_dir/tests/profile-concurrency.py" "$bloom_test_container"
 python3 "$bloom_dir/tests/competition-concurrency.py" "$bloom_test_container"
 python3 "$bloom_dir/tests/study-tutor-concurrency.py" "$bloom_test_container"
 python3 "$bloom_dir/tests/weekly-cap-concurrency.py" "$bloom_test_container"
+python3 "$bloom_dir/tests/reward-floor-concurrency.py" "$bloom_test_container"
 python3 "$bloom_dir/tests/billing-concurrency.py" "$bloom_test_container"
 echo 'Bloom schema and access checks passed.'

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { requestWalletRefresh } from './wallet-refresh-signal';
 import { calculateExerciseStreak, type ExerciseAchievement, type ExercisePersonalBest, type ExerciseStreak } from './exercise-records';
 
 export type Measurement = 'reps_weight' | 'reps_only' | 'time_only' | 'time_distance';
@@ -87,6 +88,7 @@ export type CreditLedgerEntry = {
   workout_session_id: string | null;
   growth_module_id: 'study' | 'read' | 'tasks' | null;
   growth_source_type: 'session' | 'task' | null;
+  offer_bonus_minutes: number;
 };
 export const SCHEDULE_DAYS = [
   { label: 'Sun', iso: 7 }, { label: 'Mon', iso: 1 }, { label: 'Tue', iso: 2 },
@@ -307,10 +309,11 @@ export async function loadBloomData(userId: string) {
 
 export async function loadCreditLedger(): Promise<CreditLedgerEntry[]> {
   const { data, error } = await client().from('bloom_credit_ledger')
-    .select('id,amount_minutes,entry_type,expires_at,created_at,workout_session_id,growth_module_id,growth_source_type').neq('entry_type', 'usage')
+    .select('id,amount_minutes,entry_type,expires_at,created_at,workout_session_id,growth_module_id,growth_source_type,offer_bonus_minutes').neq('entry_type', 'usage')
     .order('created_at', { ascending: false }).limit(100);
   if (error) throw error;
-  return (data ?? []).map((row) => ({ ...row, amount_minutes: Number(row.amount_minutes) })) as CreditLedgerEntry[];
+  return (data ?? []).map((row) => ({ ...row, amount_minutes: Number(row.amount_minutes),
+    offer_bonus_minutes: Number(row.offer_bonus_minutes) })) as CreditLedgerEntry[];
 }
 
 export async function startWorkout(planId: string): Promise<string> {
@@ -345,6 +348,7 @@ export async function completeWorkout(id: string, results: ExerciseResult[]): Pr
   if (error) throw error;
   const enabled = data?.[0]?.credits_enabled;
   if (typeof enabled !== 'boolean') throw new Error('Workout could not be completed.');
+  await requestWalletRefresh();
   return enabled;
 }
 

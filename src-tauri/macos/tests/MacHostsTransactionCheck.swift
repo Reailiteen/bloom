@@ -205,6 +205,41 @@ import Foundation
     try FileManager.default.createSymbolicLink(at: path, withDestinationURL: elsewhere)
     do { try store.apply(domains: ["example.com"]); preconditionFailure("symlink accepted") } catch MacHostsTransaction.Failure.unsafeFile {}
     precondition((try? Data(contentsOf: elsewhere)) == original)
+    try FileManager.default.removeItem(at: path)
+
+    // purgeForUninstall tests
+    try original.write(to: path)
+    try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path.path)
+    // (a) active persistent policy -> restores hosts byte-for-byte and removes .bloom-hosts
+    try store.setPersistentDomains(["youtube.com"])
+    precondition(FileManager.default.fileExists(atPath: staging.path))
+    precondition((try? Data(contentsOf: path)) != original)
+    try store.purgeForUninstall()
+    precondition((try? Data(contentsOf: path)) == original)
+    precondition(!FileManager.default.fileExists(atPath: staging.path))
+    // (b) clean directory -> no-op without creating .bloom-hosts
+    try store.purgeForUninstall()
+    precondition((try? Data(contentsOf: path)) == original)
+    precondition(!FileManager.default.fileExists(atPath: staging.path))
+    // (c) managed block in hosts without .bloom-hosts -> strips block and leaves no .bloom-hosts
+    let manualBlock = try MacHostsPolicy.transform(original, domains: ["youtube.com"])
+    try manualBlock.write(to: path)
+    try store.purgeForUninstall()
+    precondition((try? Data(contentsOf: path)) == original)
+    precondition(!FileManager.default.fileExists(atPath: staging.path))
+    // (d) conflict-*.hosts present -> throws recoveryRequired and preserves .bloom-hosts
+    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let conflict = staging.appendingPathComponent("conflict-\(UUID().uuidString.lowercased()).hosts")
+    try original.write(to: conflict)
+    do {
+      try store.purgeForUninstall()
+      preconditionFailure("purgeForUninstall succeeded despite conflict")
+    } catch MacHostsTransaction.Failure.recoveryRequired {}
+    precondition(FileManager.default.fileExists(atPath: staging.path))
+    try FileManager.default.removeItem(at: conflict)
+    try store.purgeForUninstall()
+    precondition(!FileManager.default.fileExists(atPath: staging.path))
+
     print("macOS hosts transaction checks passed")
   }
 }

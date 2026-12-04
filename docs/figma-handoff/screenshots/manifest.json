@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "1.0",
+  "auditDate": "2026-12-04",
+  "currentCapture": {
+    "attempted": true,
+    "target": "Expo iOS simulator and standalone Expo web app in local headless Chromium",
+    "appServer": "Native Debug build served by local Expo Metro; web served from localhost and isolated Chromium",
+    "privacyReview": "Reviewed each captured image: anonymous app state, blank credentials, and fictional reset-link text only; no account, family, or child data is visible.",
+    "capturedFiles": [
+      {
+        "path": "AUTH-SIGN-IN/ios-simulator/AUTH-SIGN-IN--AUTH-SIGN-IN--V01.png",
+        "screenId": "AUTH-SIGN-IN",
+        "variantId": "AUTH-SIGN-IN::V01",
+        "captured": "2026-12-04",
+        "theme": "light",
+        "locale": "English",
+        "role": "anonymous",
+        "platform": "iPhone 17 Pro simulator, iOS 26.2"
+      },
+      {
+        "path": "AUTH-PASSWORD-RESET/ios-simulator/AUTH-PASSWORD-RESET--AUTH-PASSWORD-RESET--V03.png",
+        "screenId": "AUTH-PASSWORD-RESET",
+        "variantId": "AUTH-PASSWORD-RESET::V03",
+        "captured": "2026-12-04",
+        "theme": "light",
+        "locale": "English",
+        "role": "anonymous with fictional invalid-link message",
+        "platform": "iPhone 17 Pro simulator, iOS 26.2"
+      },
+      {
+        "path": "LEGAL-APP/ios-simulator/LEGAL-APP--baseline.png",
+        "screenId": "LEGAL-APP",
+        "captured": "2026-12-04",
+        "theme": "light",
+        "locale": "English",
+        "role": "anonymous",
+        "platform": "iPhone 17 Pro simulator, iOS 26.2"
+      },
+      {
+        "path": "DESIGN-GALLERY/ios-simulator/DESIGN-GALLERY--DESIGN-GALLERY--V01.png",
+        "screenId": "DESIGN-GALLERY",
+        "variantId": "DESIGN-GALLERY::V01",
+        "captured": "2026-12-04",
+        "theme": "light",
+        "locale": "English",
+        "role": "development-only gallery with sample data",
+        "platform": "iPhone 17 Pro simulator, iOS 26.2"
+      },
+      {
+        "path": "AUTH-SIGN-IN/web-desktop/AUTH-SIGN-IN--V01--light-en-1440x1000.png",
+        "screenId": "AUTH-SIGN-IN",
+        "variantId": "AUTH-SIGN-IN::V01",
+        "captured": "2026-12-04",
+        "theme": "light",
+        "locale": "English",
+        "role": "anonymous",
+        "platform": "standalone web, Chromium",
+        "viewport": "1440x1000"
+      },
+      {
+        "path": "AUTH-SIGN-IN/web-desktop/AUTH-SIGN-IN--V01--dark-en-1440x1000.png",
+        "screenId": "AUTH-SIGN-IN",
+        "variantId": "AUTH-SIGN-IN::V01",
+        "captured": "2026-12-04",
+        "theme": "dark",
+        "locale": "English",
+        "role": "anonymous",
+        "platform": "standalone web, Chromium",
+        "viewport": "1440x1000"
+      },
+      {
+        "path": "AUTH-SIGN-IN/web-desktop/AUTH-SIGN-IN--V01--high-contrast-ar-1.3-1440x1000.png",
+        "screenId": "AUTH-SIGN-IN",
+        "variantId": "AUTH-SIGN-IN::V01",
+        "captured": "2026-12-04",
+        "theme": "highContrast",
+        "locale": "Arabic RTL",
+        "displayScale": 1.3,
+        "role": "anonymous",
+        "platform": "standalone web, Chromium",
+        "viewport": "1440x1000"
+      },
+      {
+        "path": "AUTH-SIGN-IN/web-mobile/AUTH-SIGN-IN--V01--high-contrast-ar-1.3-390x844.png",
+        "screenId": "AUTH-SIGN-IN",
+        "variantId": "AUTH-SIGN-IN::V01",
+        "captured": "2026-12-04",
+        "theme": "highContrast",
+        "locale": "Arabic RTL",
+        "displayScale": 1.3,
+        "role": "anonymous",
+        "platform": "standalone web, Chromium",
+        "viewport": "390x844"
+      },
+      {
+        "path": "DESIGN-GALLERY/web-desktop/DESIGN-GALLERY--V01--light-en-1440x1000.png",
+        "screenId": "DESIGN-GALLERY",
+        "variantId": "DESIGN-GALLERY::V01",
+        "captured": "2026-12-04",
+        "theme": "light",
+        "locale": "English",
+        "role": "development-only gallery with sample data",
+        "platform": "standalone web, Chromium",
+        "viewport": "1440x1000"
+      },
+      {
+        "path": "DESIGN-GALLERY/web-desktop/DESIGN-GALLERY--V02--dark-en-1440x1000.png",
+        "screenId": "DESIGN-GALLERY",
+        "variantId": "DESIGN-GALLERY::V02",
+        "captured": "2026-12-04",
+        "theme": "dark",
+        "locale": "English",
+        "role": "development-only gallery with sample data",
+        "platform": "standalone web, Chromium",
+        "viewport": "1440x1000"
+      },
+      {
+        "path": "DESIGN-GALLERY/web-desktop/DESIGN-GALLERY--V03--high-contrast-en-1440x1000.png",
+        "screenId": "DESIGN-GALLERY",
+        "variantId": "DESIGN-GALLERY::V03",
+        "captured": "2026-12-04",
+        "theme": "highContrast",
+        "locale": "English",
+        "role": "development-only gallery with sample data",
+        "platform": "standalone web, Chromium",
+        "viewport": "1440x1000"
+      },
+      {
+        "path": "DESIGN-GALLERY/web-mobile/DESIGN-GALLERY--V03--high-contrast-ar-1.3-390x844.png",
+        "screenId": "DESIGN-GALLERY",
+        "variantId": "DESIGN-GALLERY::V03",
+        "captured": "2026-12-04",
+        "theme": "highContrast",
+        "locale": "Arabic RTL",
+        "displayScale": 1.3,
+        "role": "development-only gallery with sample data",
+        "platform": "standalone web, Chromium",
+        "viewport": "390x844"
+      }
+    ],
+    "blocker": "These are focused visual captures, not a complete route/state review. Authenticated roles and feature workflows were not captured. Physical iOS/Android/macOS Focus permission and enforcement checks remain open; no Android emulator is installed."
+  },
+  "historicalReferences": [
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-home-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-apps-study-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-apps-read-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-apps-tasks-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-activity-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-devices-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-family-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-focus-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-focus-dark-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-progress-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-settings-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-settings-dark-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" },
+    { "path": ".design/bloom-superapp-redesign/screenshots/review-settings-high-contrast-mobile-iphone17pro.png", "captured": "2026-11-21", "status": "historical; provenance not confirmed; not copied" }
+  ]
+}

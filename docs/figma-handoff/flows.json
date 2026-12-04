@@ -1,0 +1,1786 @@
+{
+  "schemaVersion": "1.0",
+  "auditDate": "2026-12-02",
+  "counts": {
+    "flows": 20
+  },
+  "flows": [
+    {
+      "flowId": "FLOW-AUTH-ONBOARD",
+      "name": "Authenticate and choose a first intention",
+      "userObjective": "Create/sign into an account, recover access if needed and reach the appropriate first app destination.",
+      "userRoles": [
+        "Anonymous adult",
+        "Returning adult",
+        "Child device"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "No active session for account creation; email confirmation may be configured.",
+      "startingScreenId": "AUTH-SIGN-IN",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Enter credentials or choose create account",
+          "destinationScreenId": "AUTH-SIGN-IN",
+          "expectedOutcome": "Local form validates; request is pending."
+        },
+        {
+          "step": 2,
+          "interaction": "Confirm email if prompted, then sign in",
+          "destinationScreenId": "ONBOARDING",
+          "expectedOutcome": "Auth and active profile resolve."
+        },
+        {
+          "step": 3,
+          "interaction": "Choose an activity intention or Explore on my own",
+          "destinationScreenId": "HOME",
+          "expectedOutcome": "Onboarding completion sync is attempted; local completion remains usable offline."
+        },
+        {
+          "step": 4,
+          "interaction": "Open suggested pillar or Home",
+          "destinationScreenId": "EXERCISE-HOME",
+          "expectedOutcome": "Shell applies role and module visibility."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is this a child-managed device?",
+          "options": [
+            "Pair/restore child",
+            "Personal sign-in"
+          ],
+          "outcomes": [
+            "Child opens scoped Child Home",
+            "Adult follows onboarding gate"
+          ]
+        },
+        {
+          "question": "Does email confirmation/reset succeed?",
+          "options": [
+            "Confirmed/valid",
+            "Expired/error"
+          ],
+          "outcomes": [
+            "Continue",
+            "Show recoverable inline error"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "AUTH-SIGN-IN",
+        "AUTH-PASSWORD-RESET",
+        "ONBOARDING",
+        "HOME",
+        "EXERCISE-HOME",
+        "STUDY-TODAY",
+        "READ-TODAY",
+        "TASKS-TODAY"
+      ],
+      "expectedStateChanges": "Auth/profile established; onboarding completion recorded when accepted; no credit state changes.",
+      "completionCriteria": "User reaches Home or intended pillar with the right profile.",
+      "alternativeOutcomes": [
+        "Invalid credentials",
+        "Email confirmation pending",
+        "Password reset",
+        "Pair/link error",
+        "Network failure",
+        "Explore on my own"
+      ],
+      "sourceCodePaths": [
+        "src/app/sign-in.tsx",
+        "src/app/reset-password.tsx",
+        "src/app/(app)/onboarding.tsx",
+        "src/app/(app)/_layout.tsx"
+      ],
+      "mermaidDiagramPath": "diagrams/auth-onboarding.mmd"
+    },
+    {
+      "flowId": "FLOW-EXERCISE-REWARD",
+      "name": "Build and complete an Exercise workout",
+      "userObjective": "Choose/create a plan, log results and inspect the server-confirmed credit outcome.",
+      "userRoles": [
+        "Personal adult",
+        "Child with assigned Exercise"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Authenticated profile; Exercise available; plan/catalog exists or can be created.",
+      "startingScreenId": "EXERCISE-HOME",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Open Plans or create/edit workout plan",
+          "destinationScreenId": "WORKOUT-PLAN-EDITOR",
+          "expectedOutcome": "Draft holds name, schedule and exercises."
+        },
+        {
+          "step": 2,
+          "interaction": "Save plan",
+          "destinationScreenId": "EXERCISE-WORKOUTS",
+          "expectedOutcome": "Server persists plan revision."
+        },
+        {
+          "step": 3,
+          "interaction": "Start or resume workout",
+          "destinationScreenId": "WORKOUT-SESSION",
+          "expectedOutcome": "Server creates/resumes session."
+        },
+        {
+          "step": 4,
+          "interaction": "Log results and finish",
+          "destinationScreenId": "EXERCISE-WORKOUTS",
+          "expectedOutcome": "Server validates and settles one idempotent reward."
+        },
+        {
+          "step": 5,
+          "interaction": "Review progress and ledger",
+          "destinationScreenId": "PROGRESS",
+          "expectedOutcome": "History and result refresh."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Does a valid plan exist?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Start/resume",
+            "Build first"
+          ]
+        },
+        {
+          "question": "Was completion accepted?",
+          "options": [
+            "Accepted",
+            "Offline",
+            "Validation/revision failure"
+          ],
+          "outcomes": [
+            "Show reward result",
+            "Queue pending; no spending authority",
+            "Keep reviewable results and show error"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "EXERCISE-HOME",
+        "WORKOUT-PLAN-EDITOR",
+        "EXERCISE-WORKOUTS",
+        "WORKOUT-SESSION",
+        "PROGRESS",
+        "CREDIT-HISTORY"
+      ],
+      "expectedStateChanges": "Session completes once; ledger result is server-owned; progress refreshes.",
+      "completionCriteria": "Completed workout appears in history with exact reward state.",
+      "alternativeOutcomes": [
+        "Edit/cancel plan",
+        "No catalog results",
+        "Leave/discard confirmation",
+        "Offline/conflict",
+        "Credits disabled/capped/pending guardian approval"
+      ],
+      "sourceCodePaths": [
+        "src/components/pillar-home-screen.tsx",
+        "src/app/(app)/new-plan.tsx",
+        "src/app/(app)/session.tsx",
+        "src/lib/bloom.ts",
+        "src/lib/offline-activity-queue.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/exercise-reward.mmd"
+    },
+    {
+      "flowId": "FLOW-STUDY-SESSION",
+      "name": "Complete focused Study and optionally verify learning",
+      "userObjective": "Start Study against a subject, finish it and optionally save a learning check.",
+      "userRoles": [
+        "Personal adult",
+        "Child with Study assignment"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Study assigned/visible; starting a server-timed session requires connectivity.",
+      "startingScreenId": "STUDY-TODAY",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Select subject/topic and start independent Study",
+          "destinationScreenId": "STUDY-ACTIVE-SESSION",
+          "expectedOutcome": "Server-timed session begins."
+        },
+        {
+          "step": 2,
+          "interaction": "Pause/resume then finish",
+          "destinationScreenId": "STUDY-SESSION-COMPLETE",
+          "expectedOutcome": "Server settles time and returns reward status."
+        },
+        {
+          "step": 3,
+          "interaction": "Optionally complete Learning check",
+          "destinationScreenId": "STUDY-LEARNING-CHECK",
+          "expectedOutcome": "Reflection/verification is saved but is not treated as proof of time."
+        },
+        {
+          "step": 4,
+          "interaction": "Return to Today or progress",
+          "destinationScreenId": "STUDY-PROGRESS",
+          "expectedOutcome": "Summary refreshes."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is modern workspace flag enabled?",
+          "options": [
+            "Modern",
+            "Legacy"
+          ],
+          "outcomes": [
+            "Modern section navigation",
+            "Legacy section layout"
+          ]
+        },
+        {
+          "question": "Is session start online?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Start server session",
+            "No new server-timed session; no offline spending"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "STUDY-TODAY",
+        "STUDY-ACTIVE-SESSION",
+        "STUDY-SESSION-COMPLETE",
+        "STUDY-LEARNING-CHECK",
+        "STUDY-PROGRESS",
+        "CREDIT-HISTORY"
+      ],
+      "expectedStateChanges": "Session status/duration update; optional learning record; reward may be awarded, pending, capped or ineligible.",
+      "completionCriteria": "Completed session appears in Study history with correct result.",
+      "alternativeOutcomes": [
+        "Pause/recover",
+        "Cancel",
+        "No subject",
+        "Legacy UI",
+        "Network loss",
+        "Guardian approval pending",
+        "Save error"
+      ],
+      "sourceCodePaths": [
+        "src/components/growth-module-screen.tsx",
+        "src/components/independent-study-panel.tsx",
+        "src/components/study-workflow-config.ts",
+        "src/lib/study-workspace.ts",
+        "src/lib/growth-modules.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/study-session.mmd"
+    },
+    {
+      "flowId": "FLOW-STUDY-AI",
+      "name": "Ask the Study tutor",
+      "userObjective": "Get a consent-eligible tutor explanation and continue with a study action.",
+      "userRoles": [
+        "Personal adult",
+        "Child within guardian AI controls"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Tutor service configured; required consent/age/quota checks pass.",
+      "startingScreenId": "STUDY-TUTOR",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Review consent and tutor settings",
+          "destinationScreenId": "STUDY-TUTOR",
+          "expectedOutcome": "Preference is saved or consent-required state remains."
+        },
+        {
+          "step": 2,
+          "interaction": "Ask and wait for response",
+          "destinationScreenId": "STUDY-TUTOR",
+          "expectedOutcome": "Conversation is saved; provider/quota may fail."
+        },
+        {
+          "step": 3,
+          "interaction": "Choose practice, plan, exam or document help",
+          "destinationScreenId": "STUDY-PRACTICE",
+          "expectedOutcome": "Context carries subject/item where available."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is consent/eligibility present?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Submit request",
+            "Explain control required; do not submit"
+          ]
+        },
+        {
+          "question": "Did provider/quota/network accept?",
+          "options": [
+            "Answer",
+            "Recoverable error"
+          ],
+          "outcomes": [
+            "Show response and next actions",
+            "Offer retry/new request"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "STUDY-TUTOR",
+        "STUDY-DOCUMENT-HELP",
+        "STUDY-PRACTICE",
+        "STUDY-WEEKLY-PLAN",
+        "STUDY-MOCK-EXAMS"
+      ],
+      "expectedStateChanges": "Conversation messages and usage update; plan/exam changes require separate user action.",
+      "completionCriteria": "Response is visible and can be resumed or cleared.",
+      "alternativeOutcomes": [
+        "Consent declined",
+        "Child controls deny",
+        "Quota exceeded",
+        "Provider/network error",
+        "Clear confirmation"
+      ],
+      "sourceCodePaths": [
+        "src/components/study-tutor-workspace.tsx",
+        "src/lib/growth-ai.ts",
+        "supabase/functions/bloom-study-tutor/index.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/study-ai.mmd"
+    },
+    {
+      "flowId": "FLOW-DOCUMENT-HELP",
+      "name": "Ask a question about a private Study document",
+      "userObjective": "Upload an authorized course document, complete processing and ask a question with source references.",
+      "userRoles": [
+        "Personal adult",
+        "Child subject to document AI controls"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Supported file and Study item; storage and processing configured.",
+      "startingScreenId": "STUDY-DOCUMENTS",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Select/upload file and associate with subject",
+          "destinationScreenId": "STUDY-DOCUMENTS",
+          "expectedOutcome": "Private document enters processing."
+        },
+        {
+          "step": 2,
+          "interaction": "Wait for ready/partial/failed status",
+          "destinationScreenId": "STUDY-DOCUMENT-HELP",
+          "expectedOutcome": "Only available readable text can answer."
+        },
+        {
+          "step": 3,
+          "interaction": "Review consent/eligibility and ask",
+          "destinationScreenId": "STUDY-DOCUMENT-HELP",
+          "expectedOutcome": "Server returns cited answer where supported."
+        },
+        {
+          "step": 4,
+          "interaction": "Open source or continue in tutor",
+          "destinationScreenId": "STUDY-TUTOR",
+          "expectedOutcome": "Keep learning context."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is processing ready?",
+          "options": [
+            "Ready/partial",
+            "Failed/no text"
+          ],
+          "outcomes": [
+            "Continue with available text",
+            "Explain issue and retry/remove"
+          ]
+        },
+        {
+          "question": "Is document help allowed?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Submit",
+            "Show required privacy control"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "STUDY-DOCUMENTS",
+        "STUDY-DOCUMENT-HELP",
+        "STUDY-TUTOR",
+        "STUDY-SUBJECT-WORKSPACE"
+      ],
+      "expectedStateChanges": "Private document lifecycle and answer/citation history update.",
+      "completionCriteria": "Supported question returns answer with available citations.",
+      "alternativeOutcomes": [
+        "Unsupported file",
+        "Picker cancelled",
+        "Processing failed",
+        "Consent off",
+        "Child restriction",
+        "Provider error"
+      ],
+      "sourceCodePaths": [
+        "src/components/growth-document-panels.tsx",
+        "src/lib/growth-document-upload.ts",
+        "supabase/functions/bloom-study-document-help/index.ts",
+        "supabase/functions/bloom-study-material-worker/index.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/document-help.mmd"
+    },
+    {
+      "flowId": "FLOW-READ-SESSION",
+      "name": "Read, save position and reflect",
+      "userObjective": "Select a book/article, run a reading session, preserve location and optionally add notes.",
+      "userRoles": [
+        "Personal adult",
+        "Child with Read assignment"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Reading item exists or can be added; embedded file reader supported only on web/macOS.",
+      "startingScreenId": "READ-LIBRARY",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Open item or add book/article",
+          "destinationScreenId": "READ-ITEM-DETAIL",
+          "expectedOutcome": "Item status/progress visible."
+        },
+        {
+          "step": 2,
+          "interaction": "Start session and read",
+          "destinationScreenId": "READ-SESSION",
+          "expectedOutcome": "Server-timed session linked to item."
+        },
+        {
+          "step": 3,
+          "interaction": "Save position/bookmark in supported reader",
+          "destinationScreenId": "READ-PRIVATE-READER",
+          "expectedOutcome": "Position/bookmark synchronized."
+        },
+        {
+          "step": 4,
+          "interaction": "Finish; optionally write reflection",
+          "destinationScreenId": "READ-SESSION-COMPLETE",
+          "expectedOutcome": "Completion/reward and notes are available."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is format/platform supported?",
+          "options": [
+            "PDF/EPUB web/macOS",
+            "Native/unsupported"
+          ],
+          "outcomes": [
+            "Open private reader",
+            "Explain limit; keep tracking/session"
+          ]
+        },
+        {
+          "question": "Was completion accepted?",
+          "options": [
+            "Accepted",
+            "Pending/capped/error"
+          ],
+          "outcomes": [
+            "Show completion",
+            "Preserve pending/error and retry"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "READ-LIBRARY",
+        "READ-ITEM-FORM",
+        "READ-ITEM-DETAIL",
+        "READ-PRIVATE-READER",
+        "READ-SESSION",
+        "READ-SESSION-COMPLETE",
+        "READ-NOTES",
+        "READ-PROGRESS"
+      ],
+      "expectedStateChanges": "Item progress, reader position and session update; AI reflection optional and consent-dependent.",
+      "completionCriteria": "Session and last location save with explicit reward state.",
+      "alternativeOutcomes": [
+        "No items",
+        "Add cancelled",
+        "Unsupported device/format",
+        "Reader error",
+        "Session cancelled",
+        "Offline pending",
+        "Reward pending/capped"
+      ],
+      "sourceCodePaths": [
+        "src/components/read-module-screen.tsx",
+        "src/app/(app)/(tabs)/apps/read/reader/[id].tsx",
+        "src/components/reading-document-view.web.tsx",
+        "src/components/reading-document-view.native.tsx",
+        "src/lib/growth-modules.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/reading-session.mmd"
+    },
+    {
+      "flowId": "FLOW-TASK-FOCUS",
+      "name": "Capture and complete a focused task",
+      "userObjective": "Create a task, focus on it and complete it with explicit credit status.",
+      "userRoles": [
+        "Personal adult",
+        "Child with Tasks assignment"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Tasks assigned; completion can reach server or enter supported offline queue.",
+      "startingScreenId": "TASKS-TODAY",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Create/edit task and optional project/date/priority",
+          "destinationScreenId": "TASKS-TODAY",
+          "expectedOutcome": "Task record/revision saved."
+        },
+        {
+          "step": 2,
+          "interaction": "Optionally create and accept AI breakdown draft",
+          "destinationScreenId": "TASKS-BREAKDOWN",
+          "expectedOutcome": "Draft applied only after acceptance."
+        },
+        {
+          "step": 3,
+          "interaction": "Start task-linked Focus",
+          "destinationScreenId": "TASKS-FOCUS",
+          "expectedOutcome": "Focus session linked to task."
+        },
+        {
+          "step": 4,
+          "interaction": "Finish Focus and mark task complete",
+          "destinationScreenId": "TASKS-TODAY",
+          "expectedOutcome": "Completion evaluated once against reward rules."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Use AI breakdown?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Edit/accept draft",
+            "Continue directly"
+          ]
+        },
+        {
+          "question": "Can completion reach server?",
+          "options": [
+            "Online",
+            "Offline",
+            "Revision conflict"
+          ],
+          "outcomes": [
+            "Server completes/evaluates reward",
+            "Pending; no offline reward",
+            "Show current record and resolve"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "TASKS-TODAY",
+        "TASKS-PROJECTS",
+        "TASKS-BREAKDOWN",
+        "TASKS-FOCUS",
+        "CREDIT-HISTORY"
+      ],
+      "expectedStateChanges": "Task revision/state, focus time and reward update; Focus does not award a second activity reward.",
+      "completionCriteria": "Task is visibly complete and reward status is specific.",
+      "alternativeOutcomes": [
+        "Postpone/archive",
+        "Focus cancelled",
+        "AI declined/error",
+        "Offline pending",
+        "Conflict",
+        "Reward capped/pending"
+      ],
+      "sourceCodePaths": [
+        "src/components/growth-module-screen.tsx",
+        "src/components/growth-feature-panels.tsx",
+        "src/lib/growth-modules.ts",
+        "src/lib/offline-activity-queue.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/task-focus.mmd"
+    },
+    {
+      "flowId": "FLOW-CREDIT-EARN",
+      "name": "Earn credits across a pillar",
+      "userObjective": "Complete an eligible activity and see server-calculated credit state.",
+      "userRoles": [
+        "Personal adult",
+        "Child where guardian rules permit"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Credits/rule enabled and event meets server eligibility.",
+      "startingScreenId": "EXERCISE-HOME",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Complete activity in a pillar",
+          "destinationScreenId": "PROGRESS",
+          "expectedOutcome": "Submit stable activity ID."
+        },
+        {
+          "step": 2,
+          "interaction": "Server checks rule, minimum, caps and approval",
+          "destinationScreenId": "CREDIT-HISTORY",
+          "expectedOutcome": "Record exactly one result or a reason."
+        },
+        {
+          "step": 3,
+          "interaction": "Refresh balance/history",
+          "destinationScreenId": "FOCUS-HOME",
+          "expectedOutcome": "Shared server balance updates."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is activity eligible?",
+          "options": [
+            "Yes",
+            "No/rule off/credits off"
+          ],
+          "outcomes": [
+            "Award or pending approval",
+            "Show zero-award reason"
+          ]
+        },
+        {
+          "question": "Is an earning cap reached?",
+          "options": [
+            "No",
+            "Yes"
+          ],
+          "outcomes": [
+            "Show eligible amount",
+            "Show capped outcome"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "EXERCISE-HOME",
+        "STUDY-SESSION-COMPLETE",
+        "READ-SESSION-COMPLETE",
+        "TASKS-TODAY",
+        "PROGRESS",
+        "CREDIT-HISTORY",
+        "FOCUS-HOME"
+      ],
+      "expectedStateChanges": "One server ledger remains authoritative; Focus cannot create a duplicate reward.",
+      "completionCriteria": "Displayed result matches server response, including zero-award reasons.",
+      "alternativeOutcomes": [
+        "Offline pending",
+        "Duplicate retry",
+        "Guardian decision pending",
+        "Daily/weekly cap",
+        "Reward offer bonus respects existing rules"
+      ],
+      "sourceCodePaths": [
+        "src/lib/bloom.ts",
+        "src/lib/growth-modules.ts",
+        "supabase/migrations/20261127000002_bloom_weekly_earning_cap.sql",
+        "supabase/migrations/20261202000000_bloom_reward_floor_offer.sql"
+      ],
+      "mermaidDiagramPath": "diagrams/credit-earning.mmd"
+    },
+    {
+      "flowId": "FLOW-CREDIT-SPEND",
+      "name": "Spend credits for timed access",
+      "userObjective": "Reserve shared minutes for selected device targets and use confirmed access.",
+      "userRoles": [
+        "Personal adult",
+        "Child if guardian allows"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)"
+      ],
+      "preconditions": "Balance confirmed; targets and permissions belong to current device.",
+      "startingScreenId": "FOCUS-HOME",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Select local targets and confirm readiness",
+          "destinationScreenId": "FOCUS-HOME",
+          "expectedOutcome": "Selection remains distinct from active enforcement."
+        },
+        {
+          "step": 2,
+          "interaction": "Enter minutes and request access",
+          "destinationScreenId": "FOCUS-HOME",
+          "expectedOutcome": "Server reserves before native state changes."
+        },
+        {
+          "step": 3,
+          "interaction": "Native adapter confirms window",
+          "destinationScreenId": "DEVICE-INVENTORY",
+          "expectedOutcome": "Only confirmed state is shown active."
+        },
+        {
+          "step": 4,
+          "interaction": "Finish/expire and settle usage",
+          "destinationScreenId": "CREDIT-HISTORY",
+          "expectedOutcome": "Actual usage is settled."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is balance confirmed?",
+          "options": [
+            "Yes",
+            "Offline/unknown"
+          ],
+          "outcomes": [
+            "Request bounded spend",
+            "Disable spend; refresh balance"
+          ]
+        },
+        {
+          "question": "Did native adapter confirm?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Show active countdown",
+            "Show unavailable/recovery; never claim active"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "FOCUS-HOME",
+        "DEVICE-INVENTORY",
+        "CREDIT-HISTORY"
+      ],
+      "expectedStateChanges": "Reservation and settlement are server-side; device enforcement status refreshes independently.",
+      "completionCriteria": "Confirmed access window and matching ledger settlement are visible.",
+      "alternativeOutcomes": [
+        "Insufficient balance",
+        "Cancelled request",
+        "Active window",
+        "App idle timer",
+        "Permission revoked",
+        "Network timeout",
+        "Unsupported web/Windows"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/focus.tsx",
+        "src/components/macos-focus.tsx",
+        "src/components/ios-focus-settings.tsx",
+        "src/components/android-focus-settings.tsx",
+        "src/lib/usage-request.ts",
+        "src/lib/credit-session-lifecycle.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/credit-spend.mmd"
+    },
+    {
+      "flowId": "FLOW-FOCUS-SETUP",
+      "name": "Enable platform-specific Focus protection",
+      "userObjective": "Select targets, grant OS access and confirm actual enforcement readiness.",
+      "userRoles": [
+        "Personal adult",
+        "Guardian-managed child device"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Supported OS/client installed; permission action is user-controlled.",
+      "startingScreenId": "FOCUS-HOME",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Open current platform status/setup",
+          "destinationScreenId": "FOCUS-HOME",
+          "expectedOutcome": "Show permission, service, targets and sync freshness."
+        },
+        {
+          "step": 2,
+          "interaction": "Choose device-specific targets",
+          "destinationScreenId": "FOCUS-HOME",
+          "expectedOutcome": "Keep targets local when OS requires it."
+        },
+        {
+          "step": 3,
+          "interaction": "Grant permission and return",
+          "destinationScreenId": "DEVICE-INVENTORY",
+          "expectedOutcome": "Re-read native state; selection alone is not enforcement."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Which platform?",
+          "options": [
+            "iOS",
+            "Android",
+            "macOS",
+            "Web/Windows"
+          ],
+          "outcomes": [
+            "Family Controls/Safari extension",
+            "Usage Access/Accessibility",
+            "Accessibility/System Extension/Login Items",
+            "Blocking unsupported"
+          ]
+        },
+        {
+          "question": "Did OS report ready?",
+          "options": [
+            "Ready",
+            "Denied/revoked/unavailable"
+          ],
+          "outcomes": [
+            "Show actual state",
+            "Show platform recovery; keep protection off"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "FOCUS-HOME",
+        "DEVICE-INVENTORY"
+      ],
+      "expectedStateChanges": "Native status changes only after adapter confirms; stale sync is a distinct state.",
+      "completionCriteria": "Device says protection is ready only when adapter confirms it.",
+      "alternativeOutcomes": [
+        "Permission denied",
+        "Extension restart/approval",
+        "Unsupported target/browser",
+        "No target",
+        "Sync error",
+        "App restart"
+      ],
+      "sourceCodePaths": [
+        "src/lib/device-support-matrix.ts",
+        "modules/bloom-blocking/src/BloomBlockingModule.ts",
+        "native/ios/",
+        "src-tauri/src/lib.rs",
+        "src/components/ios-focus-settings.tsx",
+        "src/components/android-focus-settings.tsx",
+        "src/components/macos-focus.tsx"
+      ],
+      "mermaidDiagramPath": "diagrams/focus-permissions.mmd"
+    },
+    {
+      "flowId": "FLOW-FOCUS-ROUTINE",
+      "name": "Schedule recurring Focus on mobile",
+      "userObjective": "Create a local weekly routine and verify its current state.",
+      "userRoles": [
+        "Personal adult",
+        "Guardian-managed child device"
+      ],
+      "platforms": [
+        "iOS",
+        "Android"
+      ],
+      "preconditions": "Mobile Focus permission/service is ready.",
+      "startingScreenId": "FOCUS-ROUTINES",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Add routine and choose days/times",
+          "destinationScreenId": "FOCUS-ROUTINES",
+          "expectedOutcome": "Editable draft."
+        },
+        {
+          "step": 2,
+          "interaction": "Choose target set and save",
+          "destinationScreenId": "FOCUS-ROUTINES",
+          "expectedOutcome": "Device-local schedule persists."
+        },
+        {
+          "step": 3,
+          "interaction": "Review enabled/active status",
+          "destinationScreenId": "FOCUS-HOME",
+          "expectedOutcome": "Status remains native-reported."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Platform and authorization supported?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Allow routine management",
+            "Explain setup/unavailable"
+          ]
+        },
+        {
+          "question": "Does save succeed?",
+          "options": [
+            "Saved",
+            "Error"
+          ],
+          "outcomes": [
+            "Show enabled routine",
+            "Retain retry state"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "FOCUS-ROUTINES",
+        "FOCUS-HOME"
+      ],
+      "expectedStateChanges": "Device routine data and enforcement state update.",
+      "completionCriteria": "Routine saved; status does not claim active blocking outside its schedule.",
+      "alternativeOutcomes": [
+        "Cancel/delete",
+        "Permission revoked",
+        "Invalid schedule",
+        "Save error"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/focus-routines.tsx",
+        "modules/bloom-blocking/android/src/main/java/expo/modules/bloomblocking/FocusSchedule.kt",
+        "src/lib/macos-blocking.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/focus-routines.mmd"
+    },
+    {
+      "flowId": "FLOW-FAMILY-PAIR",
+      "name": "Create family and pair child device",
+      "userObjective": "Create optional household, child profile and device link.",
+      "userRoles": [
+        "Guardian",
+        "Child device"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Guardian authenticated; server pairing/provisioning available.",
+      "startingScreenId": "FAMILY-OVERVIEW",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Create/join Family Space and create child profile",
+          "destinationScreenId": "FAMILY-CHILD",
+          "expectedOutcome": "Separate child profile/wallet context."
+        },
+        {
+          "step": 2,
+          "interaction": "Create a short-lived pairing/link code",
+          "destinationScreenId": "AUTH-SIGN-IN",
+          "expectedOutcome": "Guardian shares a test code outside prototype."
+        },
+        {
+          "step": 3,
+          "interaction": "Child enters code or links eligible account",
+          "destinationScreenId": "HOME",
+          "expectedOutcome": "Child session/profile is established."
+        },
+        {
+          "step": 4,
+          "interaction": "Assign modules and review permissions",
+          "destinationScreenId": "FAMILY-CHILD",
+          "expectedOutcome": "Child sees only assigned modules."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Household available?",
+          "options": [
+            "Create",
+            "Join"
+          ],
+          "outcomes": [
+            "Create household",
+            "Accept invite"
+          ]
+        },
+        {
+          "question": "Pairing code valid?",
+          "options": [
+            "Yes",
+            "Expired/invalid"
+          ],
+          "outcomes": [
+            "Pair device",
+            "Ask guardian for new code"
+          ]
+        },
+        {
+          "question": "Any module assigned?",
+          "options": [
+            "Yes",
+            "None"
+          ],
+          "outcomes": [
+            "Show selected modules",
+            "Child Home with no pillar access"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "FAMILY-OVERVIEW",
+        "FAMILY-CHILD",
+        "AUTH-SIGN-IN",
+        "HOME",
+        "PROFILE-SWITCH"
+      ],
+      "expectedStateChanges": "Child has separate profile/wallet; assignment and pairing saved server-side.",
+      "completionCriteria": "Child device opens scoped profile and assigned module set.",
+      "alternativeOutcomes": [
+        "Invite rejected",
+        "Code expired",
+        "Email unconfirmed",
+        "Network error",
+        "Parent PIN/session boundary"
+      ],
+      "sourceCodePaths": [
+        "src/lib/family.ts",
+        "src/app/(app)/(tabs)/family.tsx",
+        "src/app/(app)/(tabs)/family-child.tsx",
+        "src/app/sign-in.tsx",
+        "supabase/functions/bloom-pair-child/index.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/family-pairing.mmd"
+    },
+    {
+      "flowId": "FLOW-GUARDIAN-REVIEW",
+      "name": "Manage child setting or review pending request",
+      "userObjective": "Make a scoped guardian decision and refresh child state.",
+      "userRoles": [
+        "Authorized guardian"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Guardian and child authorization verified server-side.",
+      "startingScreenId": "FAMILY-CHILD",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Choose rule/module/credit/request",
+          "destinationScreenId": "FAMILY-CHILD",
+          "expectedOutcome": "Review names affected child and change."
+        },
+        {
+          "step": 2,
+          "interaction": "Confirm or cancel",
+          "destinationScreenId": "CHILD-COACHING",
+          "expectedOutcome": "Protected operation accepts/denies; cancel has no effect."
+        },
+        {
+          "step": 3,
+          "interaction": "Refresh family/child view",
+          "destinationScreenId": "HOME",
+          "expectedOutcome": "Child sees only permitted settings; wallet stays separate."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Guardian authorized and request current?",
+          "options": [
+            "Yes",
+            "No/stale"
+          ],
+          "outcomes": [
+            "Show scoped controls",
+            "Hide/deny; refresh/re-auth"
+          ]
+        },
+        {
+          "question": "Did guardian confirm?",
+          "options": [
+            "Confirm",
+            "Cancel"
+          ],
+          "outcomes": [
+            "Apply server change",
+            "Keep previous state"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "FAMILY-CHILD",
+        "CHILD-COACHING",
+        "CHILD-COMPETITIONS",
+        "HOME"
+      ],
+      "expectedStateChanges": "Assignment/approval/rule saved once; separate child wallet remains unchanged by unrelated family state.",
+      "completionCriteria": "Decision persists and authorized views show result.",
+      "alternativeOutcomes": [
+        "Stale request",
+        "Duplicate submit",
+        "Session expired",
+        "Network failure",
+        "Child opens guardian route"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/(tabs)/family-child.tsx",
+        "src/app/(app)/child-coaching.tsx",
+        "src/app/(app)/child-competitions.tsx",
+        "src/lib/family.ts",
+        "src/lib/module-assignments.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/guardian-controls.mmd"
+    },
+    {
+      "flowId": "FLOW-OFFLINE-SYNC",
+      "name": "Reconcile activity after reconnect",
+      "userObjective": "Preserve eligible work locally until accepted and resolve conflicts explicitly.",
+      "userRoles": [
+        "Personal adult",
+        "Child profile"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Activity type supports queue; same profile/device scope is restored.",
+      "startingScreenId": "ACTIVITY",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Complete eligible activity while offline",
+          "destinationScreenId": "ACTIVITY",
+          "expectedOutcome": "Stable ID and payload stored locally."
+        },
+        {
+          "step": 2,
+          "interaction": "Show pending banner and retry after reconnect",
+          "destinationScreenId": "ACTIVITY",
+          "expectedOutcome": "No cached balance authorizes spending."
+        },
+        {
+          "step": 3,
+          "interaction": "Server accepts, archives or conflicts",
+          "destinationScreenId": "TASKS-TODAY",
+          "expectedOutcome": "Remove accepted item or keep explicit conflict."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Server response?",
+          "options": [
+            "Accepted",
+            "Archived duplicate",
+            "Conflict",
+            "Transient failure"
+          ],
+          "outcomes": [
+            "Update once",
+            "Remove local duplicate",
+            "Show current record and resolution",
+            "Keep pending"
+          ]
+        },
+        {
+          "question": "Trying to spend credits offline?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Block until balance confirmed",
+            "Allow pending activity only"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "ACTIVITY",
+        "EXERCISE-WORKOUTS",
+        "STUDY-PROGRESS",
+        "READ-TODAY",
+        "TASKS-TODAY",
+        "FOCUS-HOME",
+        "CREDIT-HISTORY"
+      ],
+      "expectedStateChanges": "Queue empties only after accepted/archived or user-resolved; wallet never increases from pending completion.",
+      "completionCriteria": "Pending count and server activity/reward state match.",
+      "alternativeOutcomes": [
+        "Wrong profile/device",
+        "Revision conflict",
+        "Repeated sync",
+        "Network lost during retry",
+        "Remove conflict"
+      ],
+      "sourceCodePaths": [
+        "src/lib/offline-activity-queue.ts",
+        "src/lib/offline-sync-service.ts",
+        "src/components/offline-pending-banner.tsx",
+        "src/app/(app)/_layout.tsx"
+      ],
+      "mermaidDiagramPath": "diagrams/offline-sync.mmd"
+    },
+    {
+      "flowId": "FLOW-BILLING",
+      "name": "Review plan and complete configured checkout",
+      "userObjective": "Inspect entitlement/usage and use the supported provider path.",
+      "userRoles": [
+        "Account holder",
+        "Guardian/payer",
+        "Child restricted"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Server billing summary and current catalog configured.",
+      "startingScreenId": "SUBSCRIPTION",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Open subscription/usage summary",
+          "destinationScreenId": "SUBSCRIPTION",
+          "expectedOutcome": "Plan and usage load from server."
+        },
+        {
+          "step": 2,
+          "interaction": "Choose product or restore/manage purchase",
+          "destinationScreenId": "SUBSCRIPTION",
+          "expectedOutcome": "Mobile store or configured web provider owns checkout."
+        },
+        {
+          "step": 3,
+          "interaction": "Return and refresh entitlement",
+          "destinationScreenId": "HOME",
+          "expectedOutcome": "Show confirmed, pending or failed state."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is current user payer?",
+          "options": [
+            "Yes",
+            "Parent manages child account"
+          ],
+          "outcomes": [
+            "Show authorized actions",
+            "Show payer-managed status"
+          ]
+        },
+        {
+          "question": "Provider path configured?",
+          "options": [
+            "Mobile store",
+            "Web provider",
+            "Unavailable"
+          ],
+          "outcomes": [
+            "Store checkout",
+            "Web checkout",
+            "Explain unavailable; no invented price"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "SUBSCRIPTION",
+        "HOME",
+        "LEGAL-APP"
+      ],
+      "expectedStateChanges": "Entitlement changes only after provider/server confirmation.",
+      "completionCriteria": "Confirmed result reflected, or recoverable pending/error shown.",
+      "alternativeOutcomes": [
+        "Cancel",
+        "Payment declined",
+        "Callback delayed",
+        "Provider unavailable",
+        "Child payer-managed",
+        "Restore finds no purchase"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/subscription.tsx",
+        "src/lib/billing.ts",
+        "src/lib/payments/registry.ts",
+        "supabase/functions/bloom-billing/index.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/subscription.mmd"
+    },
+    {
+      "flowId": "FLOW-COACH",
+      "name": "Ask movement coach and review plan proposal",
+      "userObjective": "Set consent/preferences, ask coach and decide on a workout-plan proposal.",
+      "userRoles": [
+        "Personal adult",
+        "Child with guardian consent"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "AI provider configured; consent/age requirements met.",
+      "startingScreenId": "MOVEMENT-COACH",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Set consent, eligibility and preferences",
+          "destinationScreenId": "MOVEMENT-COACH",
+          "expectedOutcome": "Preferences saved before personal context is used."
+        },
+        {
+          "step": 2,
+          "interaction": "Send coaching request",
+          "destinationScreenId": "MOVEMENT-COACH",
+          "expectedOutcome": "Response/proposal stored."
+        },
+        {
+          "step": 3,
+          "interaction": "Review and approve/reject proposal",
+          "destinationScreenId": "EXERCISE-WORKOUTS",
+          "expectedOutcome": "Only approval changes workout plan."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Eligible to use coaching?",
+          "options": [
+            "Yes",
+            "Missing consent/age/guardian"
+          ],
+          "outcomes": [
+            "Enable request",
+            "Explain missing control"
+          ]
+        },
+        {
+          "question": "Accept plan proposal?",
+          "options": [
+            "Approve",
+            "Reject"
+          ],
+          "outcomes": [
+            "Save plan",
+            "Keep existing plan"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "MOVEMENT-COACH",
+        "EXERCISE-WORKOUTS",
+        "FAMILY-CHILD"
+      ],
+      "expectedStateChanges": "Consent/request state persists; proposed plan changes only after explicit approval.",
+      "completionCriteria": "Response shown and plan change has authorized decision.",
+      "alternativeOutcomes": [
+        "Provider/quota error",
+        "Retry same request",
+        "Clear confirmation",
+        "Proposal stale",
+        "Child approval pending"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/coach.tsx",
+        "src/lib/coach.ts",
+        "supabase/functions/bloom-coach/index.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/coach-proposal.mmd"
+    },
+    {
+      "flowId": "FLOW-COMPETITION",
+      "name": "Create or join competition",
+      "userObjective": "Manage display-name friends, create/accept event and inspect results.",
+      "userRoles": [
+        "Personal adult",
+        "Child with parent approval"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Competition service enabled; participation awards recognition, not credits.",
+      "startingScreenId": "COMPETITIONS",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Set display-name/search privacy",
+          "destinationScreenId": "PRIVACY",
+          "expectedOutcome": "Discovery remains optional."
+        },
+        {
+          "step": 2,
+          "interaction": "Create private event or public draft",
+          "destinationScreenId": "COMPETITIONS",
+          "expectedOutcome": "Dates/capacity/metric validate."
+        },
+        {
+          "step": 3,
+          "interaction": "Join by invite/code/link",
+          "destinationScreenId": "COMPETITION-INVITE",
+          "expectedOutcome": "Child request waits for guardian."
+        },
+        {
+          "step": 4,
+          "interaction": "View standings/results",
+          "destinationScreenId": "COMPETITIONS",
+          "expectedOutcome": "Results reflect event lifecycle."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is display name configured?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Create private event",
+            "Open privacy settings"
+          ]
+        },
+        {
+          "question": "Is participant child?",
+          "options": [
+            "No",
+            "Yes"
+          ],
+          "outcomes": [
+            "Join if eligible",
+            "Require parent approval"
+          ]
+        },
+        {
+          "question": "Is public draft published?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Allow join",
+            "Admin reviews first"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "COMPETITIONS",
+        "PRIVACY",
+        "COMPETITION-INVITE",
+        "CHILD-COMPETITIONS"
+      ],
+      "expectedStateChanges": "Membership/results update; competitions do not create screen-time credits.",
+      "completionCriteria": "Membership/approval and results visible to authorized user.",
+      "alternativeOutcomes": [
+        "Invite rejected",
+        "Invalid code",
+        "Event full/ended",
+        "Friend request declined",
+        "Privacy search off"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/competitions.tsx",
+        "src/app/competition-invite.tsx",
+        "src/lib/competitions.ts",
+        "supabase/migrations/20261112185651_bloom_competitions.sql"
+      ],
+      "mermaidDiagramPath": "diagrams/competition.mmd"
+    },
+    {
+      "flowId": "FLOW-WAITLIST",
+      "name": "Join and manage public launch list",
+      "userObjective": "Submit public-site interest form, confirm email and manage preferences.",
+      "userRoles": [
+        "Public visitor"
+      ],
+      "platforms": [
+        "Public web"
+      ],
+      "preconditions": "Website API, email delivery and waitlist backend configured.",
+      "startingScreenId": "WEBSITE-WAITLIST",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Complete and submit waitlist form",
+          "destinationScreenId": "WEBSITE-WAITLIST",
+          "expectedOutcome": "Validation/rate-limit precedes request."
+        },
+        {
+          "step": 2,
+          "interaction": "Open confirmation link",
+          "destinationScreenId": "WEBSITE-WAITLIST-VERIFY",
+          "expectedOutcome": "Token verified and result shown."
+        },
+        {
+          "step": 3,
+          "interaction": "Manage preferences if desired",
+          "destinationScreenId": "WEBSITE-WAITLIST-MANAGEMENT",
+          "expectedOutcome": "Signed-link preferences update."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Is form valid/rate-limit available?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Create pending record/send confirmation",
+            "Show field/rate-limit feedback"
+          ]
+        },
+        {
+          "question": "Is token valid?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "Mark confirmed",
+            "Offer recovery"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "WEBSITE-WAITLIST",
+        "WEBSITE-WAITLIST-VERIFY",
+        "WEBSITE-WAITLIST-MANAGEMENT"
+      ],
+      "expectedStateChanges": "Waitlist state changes; it does not create a Bloom account.",
+      "completionCriteria": "Visitor sees confirmation or recoverable error.",
+      "alternativeOutcomes": [
+        "Email delayed",
+        "API failure",
+        "Duplicate address",
+        "Rate limit",
+        "Unsubscribe"
+      ],
+      "sourceCodePaths": [
+        "website/app/waitlist/page.tsx",
+        "website/app/ios/verify/page.tsx",
+        "website/app/ios/manage/page.tsx",
+        "website/app/api/waitlist/route.ts"
+      ],
+      "mermaidDiagramPath": "diagrams/waitlist.mmd"
+    },
+    {
+      "flowId": "FLOW-ACCOUNT-CONTROLS",
+      "name": "Export data or request deletion",
+      "userObjective": "Review account data controls and submit an authenticated export/deletion request.",
+      "userRoles": [
+        "Account holder",
+        "Guardian for own account"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app",
+        "Public web"
+      ],
+      "preconditions": "Identity/re-auth available; request is scoped to current account.",
+      "startingScreenId": "ACCOUNT",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Open account data controls",
+          "destinationScreenId": "WEBSITE-DELETE-ACCOUNT",
+          "expectedOutcome": "Explain scope and verification."
+        },
+        {
+          "step": 2,
+          "interaction": "Choose export/delete and confirm",
+          "destinationScreenId": "WEBSITE-DELETE-ACCOUNT",
+          "expectedOutcome": "Server creates scoped job/request."
+        },
+        {
+          "step": 3,
+          "interaction": "Review request status or recover",
+          "destinationScreenId": "ACCOUNT",
+          "expectedOutcome": "Show pending/complete/error without exposing another household member."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Export or delete?",
+          "options": [
+            "Export",
+            "Delete"
+          ],
+          "outcomes": [
+            "Create export job",
+            "Review consequence; require explicit confirmation"
+          ]
+        },
+        {
+          "question": "Request accepted?",
+          "options": [
+            "Yes",
+            "No/re-auth"
+          ],
+          "outcomes": [
+            "Show status",
+            "Re-auth/retry"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "ACCOUNT",
+        "WEBSITE-DELETE-ACCOUNT",
+        "AUTH-SIGN-IN",
+        "WEBSITE-PRIVACY"
+      ],
+      "expectedStateChanges": "Account-scoped request status recorded; no household data is combined implicitly.",
+      "completionCriteria": "User sees server-confirmed request status.",
+      "alternativeOutcomes": [
+        "Cancel deletion",
+        "Re-auth",
+        "Failed job",
+        "Account closed",
+        "Wrong account"
+      ],
+      "sourceCodePaths": [
+        "src/app/(app)/account.tsx",
+        "src/lib/account-controls.ts",
+        "supabase/functions/bloom-account-export/index.ts",
+        "supabase/functions/bloom-account-delete/index.ts",
+        "website/app/delete-account/page.tsx"
+      ],
+      "mermaidDiagramPath": "diagrams/account-controls.mmd"
+    },
+    {
+      "flowId": "FLOW-NOTICES",
+      "name": "Review reminder or account notice",
+      "userObjective": "Open notices popover and follow a reminder or close it.",
+      "userRoles": [
+        "Personal adult",
+        "Child with Study assignment"
+      ],
+      "platforms": [
+        "iOS",
+        "Android",
+        "macOS (Tauri)",
+        "Web app"
+      ],
+      "preconditions": "Authenticated profile; Study reminders require Study visibility/assignment.",
+      "startingScreenId": "HOME",
+      "sequentialInteractions": [
+        {
+          "step": 1,
+          "interaction": "Open header notices control",
+          "destinationScreenId": "NOTIFICATIONS-POPOVER",
+          "expectedOutcome": "Show account/blocking notice and/or Study reminder list."
+        },
+        {
+          "step": 2,
+          "interaction": "Open reminder or close popover",
+          "destinationScreenId": "STUDY-TODAY",
+          "expectedOutcome": "Navigate to Study or return to current view."
+        }
+      ],
+      "decisionPoints": [
+        {
+          "question": "Are in-app notices available?",
+          "options": [
+            "Study reminder",
+            "No notices",
+            "Load issue"
+          ],
+          "outcomes": [
+            "Show upcoming reminder",
+            "Show empty state",
+            "Keep recoverable status"
+          ]
+        },
+        {
+          "question": "Is this a push notification?",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "outcomes": [
+            "No push flow is wired in current UI",
+            "Render current in-app reminder/notice only"
+          ]
+        }
+      ],
+      "destinationScreenIds": [
+        "HOME",
+        "NOTIFICATIONS-POPOVER",
+        "STUDY-TODAY",
+        "FOCUS-HOME",
+        "SETTINGS"
+      ],
+      "expectedStateChanges": "Popover open/closed; reminder navigation does not change credits.",
+      "completionCriteria": "User can identify a notice or empty state and exit cleanly.",
+      "alternativeOutcomes": [
+        "No reminders",
+        "Child lacks Study assignment",
+        "Backdrop close",
+        "Account/device notice",
+        "Legacy notification record not consumed"
+      ],
+      "sourceCodePaths": [
+        "src/components/app-shell.tsx",
+        "supabase/migrations/20260416000000_initial_schema.sql"
+      ],
+      "mermaidDiagramPath": "diagrams/notices.mmd"
+    }
+  ]
+}
