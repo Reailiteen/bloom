@@ -3,10 +3,13 @@ const assert = require('node:assert/strict');
 const { createCsp } = require('../scripts/desktop-csp.cjs');
 const config = require('../src-tauri/tauri.conf.json');
 
-test('the default Tauri policy is restrictive when no build override is supplied', () => {
+test('the default Tauri policy is restrictive and scopes telemetry to Sentry', () => {
   const csp = config.app.security.csp;
   assert.match(csp, /script-src 'self'/);
-  assert.match(csp, /connect-src 'self' ipc: http:\/\/ipc\.localhost;/);
+  const connectSources = csp.match(/connect-src ([^;]+);/)?.[1].split(/\s+/) ?? [];
+  assert.deepEqual(connectSources.slice(0, 3), ["'self'", 'ipc:', 'http://ipc.localhost']);
+  assert.equal(connectSources.length, 4);
+  assert.match(connectSources[3], /^https:\/\/[a-z0-9.-]+\.sentry\.io$/);
   assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
 });
 

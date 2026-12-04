@@ -112,18 +112,20 @@ export function initSentry() {
 }
 
 function loadSentry(): Promise<SentrySdk | null> {
-  const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN?.trim();
-  if (!dsn) return Promise.resolve(null);
   if (sentrySdkPromise) return sentrySdkPromise;
 
   sentrySdkPromise = import('@sentry/react-native')
     .then((Sentry) => {
       Sentry.init({
-        dsn,
+        dsn: 'https://36e035a08d9de435c52124b2e52af43e@o4512545187299328.ingest.de.sentry.io/4512545683669072',
         enabled: true,
         environment: getSentryEnvironment(),
         release: 'bloom@0.1.1',
-        sendDefaultPii: false,
+        sendDefaultPii: true,
+        enableLogs: true,
+        replaysSessionSampleRate: 0.1,
+        replaysOnErrorSampleRate: 1,
+        integrations: [Sentry.mobileReplayIntegration(), Sentry.feedbackIntegration()],
         beforeSend(event) {
           return sanitizeSentryEvent(event) as typeof event;
         },
