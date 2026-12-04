@@ -1,3 +1,5 @@
+import { posthog, posthogLogger } from './posthog';
+
 function runtimePlatform(): string {
   if (typeof navigator !== 'undefined' && navigator.product === 'ReactNative') {
     const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
@@ -51,23 +53,39 @@ export type AnalyticsProperties = {
 };
 
 let currentUserId: string | null = null;
+let identifiedPostHogProfileId: string | null = null;
 let trackingSuppressedForChild = false;
 const emittedOnceKeys = new Set<string>();
 
 export function setAnalyticsIdentity(profileId: string | null, options?: { childProfile?: boolean }) {
   if (options?.childProfile) {
+    const wasTrackingSuppressedForChild = trackingSuppressedForChild;
     currentUserId = null;
     trackingSuppressedForChild = true;
+    if (!wasTrackingSuppressedForChild) posthog?.reset();
+    identifiedPostHogProfileId = null;
     return;
   }
   trackingSuppressedForChild = false;
   currentUserId = profileId;
+  if (profileId && identifiedPostHogProfileId !== profileId) {
+    posthog?.identify(profileId, {
+      $set: { child_profile: false },
+    });
+    posthogLogger.info('bloom_profile_identified', { child_profile: false });
+    identifiedPostHogProfileId = profileId;
+  } else if (!profileId && identifiedPostHogProfileId) {
+    posthog?.reset();
+    identifiedPostHogProfileId = null;
+  }
 }
 
 export function resetAnalytics() {
   currentUserId = null;
   trackingSuppressedForChild = false;
   emittedOnceKeys.clear();
+  posthog?.reset();
+  identifiedPostHogProfileId = null;
 }
 
 export function sanitizeAnalyticsProperties(props?: AnalyticsProperties): Record<string, string> {
@@ -101,6 +119,11 @@ export async function trackEvent(
     emittedOnceKeys.add(options.onceKey);
   }
 
+  const eventProperties = sanitizeAnalyticsProperties(properties);
+  // The shared client retains the authenticated profile identity, so captures here are
+  // attributed without passing identifiers through individual product flows.
+  posthog?.capture(eventType, eventProperties);
+
   const apiKey = process.env.EXPO_PUBLIC_AMPLITUDE_API_KEY?.trim();
   if (!apiKey || typeof fetch !== 'function') return false;
 
@@ -110,7 +133,7 @@ export async function trackEvent(
     time: Date.now(),
     platform: runtimePlatform(),
     app_version: '0.1.1',
-    event_properties: sanitizeAnalyticsProperties(properties),
+    event_properties: eventProperties,
   };
   if (currentUserId) {
     event.user_id = currentUserId;

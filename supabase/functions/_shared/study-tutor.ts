@@ -1,3 +1,4 @@
+import type { AiObservabilityContext } from './ai-observability.ts';
 import { validateGeneratedQuestions, type StudyGenerationMode } from './study-assessment-ai.ts';
 import { body, preliminary, reply } from './child-pairing.ts';
 
@@ -9,7 +10,7 @@ type FinishResult = { status?: unknown };
 export type StudyTutorDependencies = {
   enabled: boolean;
   minorsApproved: boolean;
-  authenticate: (token: string) => Promise<boolean>;
+  authenticate: (token: string) => Promise<string | boolean | null>;
   loadSaved?: (token: string, requestId: string, itemId: string) => Promise<Record<string, unknown> | null>;
   begin: (token: string, requestId: string, itemId: string, prompt: string) => Promise<{
     data: unknown;
@@ -19,7 +20,7 @@ export type StudyTutorDependencies = {
   loadMemory: (token: string) => Promise<unknown>;
   finish: (requestId: string, prompt: string, answer: string, uncertainty: string) => Promise<FinishResult>;
   fail: (requestId: string) => Promise<void>;
-  generate: (userData: string, mode?: StudyGenerationMode) => Promise<unknown>;
+  generate: (userData: string, mode?: StudyGenerationMode, observability?: AiObservabilityContext) => Promise<unknown>;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -128,7 +129,11 @@ export function studyTutorHandler(deps: StudyTutorDependencies) {
     let started = false;
     let authorized = false;
     try {
-      if (!await deps.authenticate(token)) return reply(401, { error: 'Sign in required' });
+      const authenticated = await deps.authenticate(token);
+      if (!authenticated) return reply(401, { error: 'Sign in required' });
+      const observability = typeof authenticated === 'string'
+        ? { distinctId: authenticated, sessionId: `study-tutor-${itemId}`, traceId: requestId, spanName: mode ? `study_tutor_${mode}` : 'study_tutor' }
+        : undefined;
       authorized = true;
       if (deps.loadSaved) {
         const saved = await deps.loadSaved(token, requestId, itemId);
@@ -162,7 +167,7 @@ export function studyTutorHandler(deps: StudyTutorDependencies) {
         started = false;
         return reply(400, { error: 'Remove contact details and unsafe content before asking the tutor.' });
       }
-      const generated = await deps.generate(userData, mode);
+      const generated = await deps.generate(userData, mode, observability);
       const result = mode === 'plan' ? validatePlan(generated) : mode ? validateGeneratedQuestions(generated, prompt, mode) : validateOutput(generated);
       if (identifiers.test(result.answer) || unsafe.test(result.answer)) throw new Error('Invalid provider content');
       const finished = await deps.finish(requestId, prompt, result.answer, result.uncertainty);

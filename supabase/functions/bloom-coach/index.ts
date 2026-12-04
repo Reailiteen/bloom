@@ -1,3 +1,4 @@
+import { captureFireworksGeneration, type AiObservabilityContext } from '../_shared/ai-observability.ts';
 import { coachHandler, CoachProviderError, CoachRequestError } from '../_shared/coach.ts';
 import { fireworksRequest } from '../_shared/fireworks-request.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
@@ -31,7 +32,7 @@ Deno.serve(coachHandler({
   enabled: access.enabled, minorsApproved, testDiagnostics: testMode,
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
-    return Boolean(active && access.permits(active.user.id));
+    return active && access.permits(active.user.id) ? active.user.id : null;
   },
   async begin(token, id, kind, prompt) {
     const { data, error } = await userClient(token).rpc('bloom_begin_coach_request', { p_request_id: id, p_kind: kind, p_prompt: prompt });
@@ -58,24 +59,39 @@ Deno.serve(coachHandler({
     if (error) throw new Error('Could not save coaching response');
   },
   async fail(id) { await admin.rpc('bloom_fail_coach_request', { p_request_id: id }); },
-  async generate({ context, prompt, kind }) {
+  async generate({ context, prompt, kind, observability }: { context: Record<string, unknown>; prompt: string; kind: string; observability?: AiObservabilityContext }) {
+    const completion = fireworksRequest(model, kind, context, prompt);
+    const startedAt = Date.now();
     let response: Response;
     try {
       response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
         method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
         signal: AbortSignal.timeout(20000),
-        body: JSON.stringify(fireworksRequest(model, kind, context, prompt)),
+        body: JSON.stringify(completion),
       });
     } catch (error) {
       throw new CoachProviderError(error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name) ? 'timeout' : 'network');
     }
     if (!response.ok) throw new CoachProviderError('http', response.status);
-    let data: { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+    let data: { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
     try { data = await limitedJson(response) as typeof data; }
     catch { throw new CoachProviderError('response_body'); }
     const choice = data.choices?.[0];
     if (choice?.finish_reason === 'length') throw new CoachProviderError('truncated');
     if (!choice || typeof choice.message?.content !== 'string' || choice.message.content.length > 20000) throw new CoachProviderError('invalid_content');
+    if (observability) {
+      captureFireworksGeneration({
+        observability,
+        model,
+        input: completion.messages,
+        output: choice.message.content,
+        maxTokens: completion.max_tokens,
+        temperature: completion.temperature,
+        latencySeconds: (Date.now() - startedAt) / 1000,
+        httpStatus: response.status,
+        usage: data.usage,
+      });
+    }
     try { return JSON.parse(choice.message.content); }
     catch { throw new CoachProviderError('response_json'); }
   },

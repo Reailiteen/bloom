@@ -1,11 +1,13 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
+import { PostHogProvider } from 'posthog-react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Body, Button, Heading, Panel, Screen } from '../components/bloom-ui';
 import { AuthProvider } from '../lib/auth';
 import { LocaleProvider } from '../lib/locale-context';
 import { captureException, initSentry } from '../lib/sentry';
+import { posthog, posthogLogger } from '../lib/posthog';
 import { ThemeProvider, useBloomTheme } from '../lib/theme-context';
 
 class BloomErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
@@ -16,7 +18,10 @@ class BloomErrorBoundary extends Component<{ children: ReactNode }, { hasError: 
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    captureException(error, { componentStack: info.componentStack?.slice(0, 300) });
+    const componentStack = info.componentStack?.slice(0, 300);
+    captureException(error, { componentStack });
+    posthog?.captureException(error, { component_stack: componentStack ?? null });
+    posthogLogger.error('bloom_render_error', { component_stack_present: Boolean(componentStack) });
   }
 
   render() {
@@ -36,9 +41,27 @@ class BloomErrorBoundary extends Component<{ children: ReactNode }, { hasError: 
 export default function RootLayout() {
   useEffect(() => {
     initSentry();
+    posthogLogger.info('bloom_app_started');
   }, []);
 
-  return <LocaleProvider><ThemeProvider initialMode="light"><SafeAreaProvider><BloomErrorBoundary><AuthProvider><RootNavigator /></AuthProvider></BloomErrorBoundary></SafeAreaProvider></ThemeProvider></LocaleProvider>;
+  const appTree = <LocaleProvider><ThemeProvider initialMode="light"><SafeAreaProvider><BloomErrorBoundary><AuthProvider><PostHogScreenTracker /><RootNavigator /></AuthProvider></BloomErrorBoundary></SafeAreaProvider></ThemeProvider></LocaleProvider>;
+  return posthog
+    ? <PostHogProvider client={posthog} autocapture={{ captureScreens: false, captureTouches: true }}>{appTree}</PostHogProvider>
+    : appTree;
+}
+
+function PostHogScreenTracker() {
+  const pathname = usePathname();
+  const previousPathname = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      void posthog?.screen(pathname, { previous_screen: previousPathname.current ?? null });
+      previousPathname.current = pathname;
+    }
+  }, [pathname]);
+
+  return null;
 }
 
 function RootNavigator() {

@@ -1,3 +1,4 @@
+import { captureFireworksGeneration, type AiObservabilityContext } from '../_shared/ai-observability.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { readReflectionHandler } from '../_shared/read-reflection.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
@@ -35,7 +36,7 @@ const handler = readReflectionHandler({
   minorsApproved,
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
-    return Boolean(active && access.permits(active.user.id));
+    return active && access.permits(active.user.id) ? active.user.id : null;
   },
   async begin(token, requestId, itemId) {
     const { data, error } = await userClient(token).rpc('bloom_begin_read_reflection_request', {
@@ -57,7 +58,10 @@ const handler = readReflectionHandler({
     return data;
   },
   async fail(requestId) { await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); },
-  async generate(context) {
+  async generate(context: { reading: { title: string; notes: string }; shared_memory: Record<string, unknown>[] }, observability?: AiObservabilityContext) {
+    const systemPrompt = `${instructions}\nSchema: ${JSON.stringify(schema)}`;
+    const userPrompt = JSON.stringify(context);
+    const startedAt = Date.now();
     let response: Response;
     try {
       response = await fetch('https://api.fireworks.ai/inference/v1/chat/completions', {
@@ -67,16 +71,29 @@ const handler = readReflectionHandler({
           ...(model === 'accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b' ? { chat_template_kwargs: { enable_thinking: false } } : {}),
           response_format: { type: 'json_schema', json_schema: { name: 'bloom_read_reflection', schema } },
           messages: [
-            { role: 'system', content: `${instructions}\nSchema: ${JSON.stringify(schema)}` },
-            { role: 'user', content: JSON.stringify(context) },
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
           ],
         }),
       });
     } catch { throw new Error('Provider unavailable'); }
     if (!response.ok) throw new Error('Provider unavailable');
-    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
+    const payload = await limitedJson(response) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
     const choice = payload.choices?.[0];
     if (!choice || choice.finish_reason === 'length' || typeof choice.message?.content !== 'string') throw new Error('Invalid provider response');
+    if (observability) {
+      captureFireworksGeneration({
+        observability,
+        model,
+        input: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+        output: choice.message.content,
+        maxTokens: 350,
+        temperature: 0.35,
+        latencySeconds: (Date.now() - startedAt) / 1000,
+        httpStatus: response.status,
+        usage: payload.usage,
+      });
+    }
     return JSON.parse(choice.message.content);
   },
 });

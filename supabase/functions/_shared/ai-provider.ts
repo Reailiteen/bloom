@@ -1,3 +1,5 @@
+import { captureFireworksGeneration, type AiObservabilityContext } from './ai-observability.ts';
+
 export type AiJsonCompletionRequest = {
   schemaName: string;
   schema: Record<string, unknown>;
@@ -6,6 +8,7 @@ export type AiJsonCompletionRequest = {
   maxTokens: number;
   temperature: number;
   timeoutMs?: number;
+  observability?: AiObservabilityContext;
 };
 
 export interface AiJsonProvider {
@@ -44,6 +47,7 @@ export function createFireworksJsonProvider(options: {
   const fetchImpl = options.fetchImpl ?? fetch;
   return {
     async completeJson(request) {
+      const startedAt = Date.now();
       const response = await fetchImpl('https://api.fireworks.ai/inference/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -71,10 +75,24 @@ export function createFireworksJsonProvider(options: {
       if (!response.ok) throw new Error('Provider unavailable');
       const payload = (await readLimitedJson(response)) as {
         choices?: { finish_reason?: string; message?: { content?: unknown } }[];
+        usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
       };
       const choice = payload.choices?.[0];
       if (!choice || choice.finish_reason === 'length' || typeof choice.message?.content !== 'string') {
         throw new Error('Invalid provider response');
+      }
+      if (request.observability) {
+        captureFireworksGeneration({
+          observability: request.observability,
+          model: options.model,
+          input: [{ role: 'system', content: request.systemPrompt }, { role: 'user', content: request.userPrompt }],
+          output: choice.message.content,
+          maxTokens: request.maxTokens,
+          temperature: request.temperature,
+          latencySeconds: (Date.now() - startedAt) / 1000,
+          httpStatus: response.status,
+          usage: payload.usage,
+        });
       }
       return JSON.parse(choice.message.content);
     },

@@ -96,6 +96,12 @@ Deno.serve(async (request) => {
       userPrompt: userData,
       maxTokens: 1400,
       temperature: 0.1,
+      observability: {
+        distinctId: active.user.id,
+        sessionId: `study-document-${documentId}`,
+        traceId: requestId,
+        spanName: 'study_document_help',
+      },
     });
     const answer = validateDocumentAnswer(rawAnswer, relevant);
     const { data: saved, error: saveError } = await admin.rpc('bloom_finish_document_help_request', {

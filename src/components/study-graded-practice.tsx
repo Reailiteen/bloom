@@ -8,6 +8,7 @@ import { useUsageRequest } from '../lib/usage-request';
 import { requestStudyTutor } from '../lib/growth-ai';
 import { sectionHref } from './study-workflow-config';
 import { getCurrentDeviceIdentity } from '../lib/devices';
+import { trackEvent } from '../lib/analytics';
 import type { GrowthItem } from '../lib/growth-modules';
 import { answerStudyPractice, finishStudyPractice, getStudyPractice, importGeneratedStudyPractice, saveStudyConversation, startStudyPractice, studyError, type StudyPracticeSet } from '../lib/study-workspace';
 
@@ -70,6 +71,7 @@ export function StudyGradedPractice({ subjectId, profileId, subjects, readOnly, 
       startStudyPractice({ subjectId: selected || null, topic, difficulty, minutes: parsed,
         device: await getCurrentDeviceIdentity(profileId), operation }), (next) => {
       if (!next) { setPrompt(true); return; }
+      void trackEvent('activity_started', { pillar: 'study' });
       setPrompt(false); setSummary(null); setSet(next); setFeedbackId(''); setAnswer('');
     });
   }
@@ -128,6 +130,7 @@ export function StudyGradedPractice({ subjectId, profileId, subjects, readOnly, 
               device: await getCurrentDeviceIdentity(profileId), operation });
           }, (next) => {
             if (!next) { setError('No usable practice questions were saved.'); return; }
+            void trackEvent('activity_started', { pillar: 'study' });
             setSet(next); setPrompt(false); setSummary(null); setFeedbackId(''); setAnswer('');
           })} />
       </View>}
@@ -152,7 +155,10 @@ export function StudyGradedPractice({ subjectId, profileId, subjects, readOnly, 
             (next) => { setSet(next); setFeedbackId(nextQuestion.id); setAnswer(''); })} />
       </> : null}
       {!nextQuestion && <Button label="Finish practice" disabled={blocked} busy={busy} onPress={() =>
-        void execute('finish', () => finishStudyPractice(set), (next) => { setSummary(next); setSet(null); onSaved(); })} />}
+        void execute('finish', () => finishStudyPractice(set), (next) => {
+          if (next) void trackEvent('activity_completed', { pillar: 'study' });
+          setSummary(next); setSet(null); onSaved();
+        })} />}
       <Button label="Cancel practice" variant="tertiary" disabled={blocked} onPress={() =>
         void execute('cancel', () => finishStudyPractice(set, true), () => { setSet(null); setAnswer(''); setFeedbackId(''); onSaved(); })} />
     </>}
