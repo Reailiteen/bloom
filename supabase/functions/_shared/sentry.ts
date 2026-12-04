@@ -1,62 +1,108 @@
+import * as Sentry from '@sentry/deno';
+
 const SENSITIVE_KEY = /pass(word)?|token|secret|authorization|cookie|credential|api[-_]?key|prompt|content|email/i;
 const EMAIL_VALUE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const BEARER_VALUE = /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi;
+const dsn = Deno.env.get('BLOOM_SENTRY_DSN')?.trim();
 
-function scrub(text: string): string {
-  return text.replace(BEARER_VALUE, 'Bearer [REDACTED]').replace(EMAIL_VALUE, '[REDACTED_EMAIL]').slice(0, 500);
+function scrub(value: string): string {
+  return value
+    .replace(BEARER_VALUE, 'Bearer [REDACTED]')
+    .replace(EMAIL_VALUE, '[REDACTED_EMAIL]')
+    .slice(0, 500);
+}
+
+function scrubExtra(input: Record<string, unknown> | undefined): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = {};
+  if (!input) return cleaned;
+  for (const [key, value] of Object.entries(input)) {
+    if (SENSITIVE_KEY.test(key)) {
+      cleaned[key] = '[REDACTED]';
+    } else if (typeof value === 'string') {
+      cleaned[key] = scrub(value);
+    } else if (typeof value === 'number' || typeof value === 'boolean' || value === null) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
+function sanitizeEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent {
+  delete event.user;
+  delete event.request;
+  delete event.breadcrumbs;
+  delete event.contexts;
+  delete event.transaction;
+  delete event.logentry;
+  event.extra = scrubExtra(event.extra);
+  if (event.message) event.message = scrub(event.message);
+  if (event.tags) {
+    event.tags = Object.fromEntries(
+      Object.entries(event.tags)
+        .filter(([key]) => !SENSITIVE_KEY.test(key))
+        .map(([key, value]) => [key, typeof value === 'string' ? scrub(value) : value]),
+    );
+  }
+  if (event.exception?.values) {
+    event.exception.values = event.exception.values.map((value) => ({
+      ...value,
+      value: typeof value.value === 'string' ? scrub(value.value) : value.value,
+    }));
+  }
+  return event;
+}
+
+if (dsn) {
+  Sentry.init({
+    dsn,
+    environment: Deno.env.get('BLOOM_BILLING_ENVIRONMENT')?.trim() || 'production',
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+      frameContextLines: 0,
+    },
+    beforeSend(event) {
+      return sanitizeEvent(event);
+    },
+  });
+}
+
+function captureEdgeException(functionName: string, error: unknown, extra?: Record<string, unknown>) {
+  Sentry.withScope((scope) => {
+    scope.setTag('edge_function', functionName);
+    const action = extra?.action;
+    if (typeof action === 'string' && action && !SENSITIVE_KEY.test(action)) {
+      scope.setTag('action', scrub(action));
+    }
+    Sentry.captureException(error);
+  });
+}
+
+export function captureEdgeErrors<Args extends unknown[]>(
+  functionName: string,
+  handler: (...args: Args) => Response | Promise<Response>,
+): (...args: Args) => Promise<Response> {
+  return async (...args) => {
+    try {
+      return await handler(...args);
+    } catch (error) {
+      captureEdgeException(functionName, error);
+      await Sentry.flush(2500);
+      throw error;
+    }
+  };
 }
 
 export async function reportEdgeException(functionName: string, error: unknown, extra?: Record<string, unknown>): Promise<void> {
-  const dsn = Deno.env.get('BLOOM_SENTRY_DSN')?.trim();
-  if (!dsn) return;
-  let endpoint: string;
-  let publicKey: string;
-  try {
-    const url = new URL(dsn);
-    const segments = url.pathname.split('/').filter(Boolean);
-    const projectId = segments.pop();
-    if (!url.username || !projectId) return;
-    publicKey = url.username;
-    const prefix = segments.length > 0 ? `/${segments.join('/')}` : '';
-    endpoint = `${url.origin}${prefix}/api/${projectId}/envelope/`;
-  } catch {
-    return;
-  }
-
-  const cleanedExtra: Record<string, unknown> = {};
-  if (extra) {
-    for (const [key, value] of Object.entries(extra)) {
-      cleanedExtra[key] = SENSITIVE_KEY.test(key)
-        ? '[REDACTED]'
-        : typeof value === 'string'
-        ? scrub(value)
-        : value;
-    }
-  }
-
-  const err = error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'Edge error');
-  const eventId = crypto.randomUUID().replaceAll('-', '');
-  const payload = {
-    event_id: eventId,
-    timestamp: Date.now() / 1000,
-    level: 'error',
-    platform: 'javascript',
-    environment: Deno.env.get('BLOOM_BILLING_ENVIRONMENT')?.trim() || 'production',
-    tags: { edge_function: functionName },
-    extra: cleanedExtra,
-    exception: {
-      values: [{ type: err.name || 'Error', value: scrub(err.message || 'Edge error') }],
-    },
-  };
-  const body = `${JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString(), dsn })}\n${JSON.stringify({ type: 'event' })}\n${JSON.stringify(payload)}`;
-
-  await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-sentry-envelope',
-      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=bloom-edge/1.0, sentry_key=${publicKey}`,
-    },
-    body,
-    signal: AbortSignal.timeout(3000),
-  }).catch(() => undefined);
+  captureEdgeException(functionName, error, extra);
+  await Sentry.flush(2500);
 }

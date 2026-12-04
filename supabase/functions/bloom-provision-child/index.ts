@@ -1,7 +1,8 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { provisionHandler } from '../_shared/child-pairing.ts';
 import { admin, authenticateActiveUser, findIdentity, userClient } from '../_shared/supabase.ts';
 
-Deno.serve(provisionHandler({
+Deno.serve(captureEdgeErrors('bloom-provision-child', provisionHandler({
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
     return active?.user.id ?? null;
@@ -31,4 +32,4 @@ Deno.serve(provisionHandler({
     if (error || typeof data !== 'string') throw new Error('Could not issue pairing code');
     return data;
   },
-}));
+})));

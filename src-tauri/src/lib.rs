@@ -526,8 +526,48 @@ mod deep_link_tests {
   }
 }
 
+fn sanitize_sentry_message(value: &str) -> String {
+  let lower = value.to_ascii_lowercase();
+  let contains_sensitive_data = lower.contains('@')
+    || lower.contains("bearer ")
+    || ["password", "token", "secret", "authorization", "cookie", "credential", "api_key", "prompt", "email"]
+      .iter()
+      .any(|needle| lower.contains(needle));
+  if contains_sensitive_data {
+    return "[REDACTED_ERROR_MESSAGE]".to_string();
+  }
+  value.chars().take(500).collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  let _sentry_guard = sentry::init(
+    sentry::ClientOptions::new()
+      .dsn(option_env!("SENTRY_DSN").unwrap_or("https://2d5d274afa907461c8eba2afdd2b2884@o4512545187299328.ingest.de.sentry.io/4512545511833680"))
+      .maybe_release(sentry::release_name!())
+      .send_default_pii(false)
+      .before_send(|mut event| {
+        event.user = None;
+        event.request = None;
+        event.breadcrumbs.values.clear();
+        event.contexts.clear();
+        event.transaction = None;
+        event.culprit = None;
+        event.server_name = None;
+        event.extra.clear();
+        event.tags.clear();
+        event.logentry = None;
+        if let Some(message) = event.message.as_mut() {
+          *message = sanitize_sentry_message(message);
+        }
+        for exception in &mut event.exception.values {
+          if let Some(value) = exception.value.as_mut() {
+            *value = sanitize_sentry_message(value);
+          }
+        }
+        Some(event)
+      }),
+  );
   let builder = tauri::Builder::default();
   #[cfg(target_os = "macos")]
   let builder = builder

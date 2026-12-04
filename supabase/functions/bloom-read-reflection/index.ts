@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { readReflectionHandler } from '../_shared/read-reflection.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
@@ -81,4 +82,4 @@ const handler = readReflectionHandler({
   },
 });
 
-Deno.serve(handler);
+Deno.serve(captureEdgeErrors('bloom-read-reflection', handler));

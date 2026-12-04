@@ -1,7 +1,8 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { accountDeleteHandler, type DeletionJobRecord } from '../_shared/account-controls.ts';
 import { admin, authenticateActiveUser, invalidateAuthSession, userClient } from '../_shared/supabase.ts';
 
-Deno.serve(accountDeleteHandler({
+Deno.serve(captureEdgeErrors('bloom-account-delete', accountDeleteHandler({
   async authenticate(token) {
     const active = await authenticateActiveUser(token);
     if (!active) return null;
@@ -43,4 +44,4 @@ Deno.serve(accountDeleteHandler({
     const { error } = await admin.auth.admin.deleteUser(userId);
     if (error) throw error;
   },
-}));
+})));

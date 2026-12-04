@@ -1,3 +1,4 @@
+import { captureEdgeErrors, reportEdgeException } from '../_shared/sentry.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
 import { json, record, requiredEnv, secureMatch, str, uuid } from '../_shared/billing.ts';
 import {
@@ -9,7 +10,6 @@ import {
 import { getActiveMobileProvider, getActiveWebProvider, getWebProvider } from '../_shared/payments/registry.ts';
 import { reconcileWebhookSubscription } from '../_shared/payments/webhook-reconciliation.ts';
 import type { NormalizedSubscription } from '../_shared/payments/types.ts';
-import { reportEdgeException } from '../_shared/sentry.ts';
 
 const customerActions = new Set([
   'checkout',
@@ -70,7 +70,7 @@ async function runWorker() {
   };
 }
 
-Deno.serve(async request => {
+Deno.serve(captureEdgeErrors('bloom-billing', async request => {
   const parts = new URL(request.url).pathname.split('/').filter(Boolean);
   const tail = parts[parts.length - 1] ?? '';
   const parent = parts[parts.length - 2] ?? '';
@@ -244,4 +244,4 @@ Deno.serve(async request => {
     await reportEdgeException('bloom-billing', error, { tail });
     return reply({ error: 'Billing is temporarily unavailable' }, 503);
   }
-});
+}));

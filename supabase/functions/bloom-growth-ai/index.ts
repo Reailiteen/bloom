@@ -1,3 +1,4 @@
+import { captureEdgeErrors } from '../_shared/sentry.ts';
 import { body, preliminary, reply } from '../_shared/child-pairing.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
@@ -49,7 +50,7 @@ function validateOutput(output: unknown) {
   return { reply: message, steps };
 }
 
-Deno.serve(async (request) => {
+Deno.serve(captureEdgeErrors('bloom-growth-ai', async (request) => {
   const early = preliminary(request); if (early) return early;
   const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')?.[1];
   if (!token) return reply(401, { error: 'Sign in required' });
@@ -113,4 +114,4 @@ Deno.serve(async (request) => {
     if (started) { try { await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId }); } catch { /* No prompt content is logged. */ } }
     return reply(503, { error: authorized ? 'Could not prepare a task breakdown. Please try again.' : 'Sign in required' });
   }
-});
+}));

@@ -44,7 +44,14 @@
       "./plugins/with-bloom-blocking",
       "expo-secure-store",
       "expo-asset",
-      "@sentry/react-native"
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "bloom-1r",
+          "project": "bloom"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
