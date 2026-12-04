@@ -4,6 +4,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { Linking, Platform } from 'react-native';
 import { Body, Button, ErrorText, Field, Heading, Label, Panel, Screen } from '../../components/bloom-ui';
 import { trackEvent } from '../../lib/analytics';
+import { posthog } from '../../config/posthog';
+import { logPostHogInfo, logPostHogWarn } from '../../lib/posthog-logger';
 import { useAuth } from '../../lib/auth';
 import {
   billingAccount,
@@ -213,9 +215,13 @@ export default function SubscriptionScreen() {
       if (failure && typeof failure === 'object' && 'userCancelled' in failure && failure.userCancelled) {
         setCancelledNotice(true);
         void trackEvent('purchase_cancelled', { product_id: selected?.store_product });
+        posthog?.capture('purchase_cancelled', { product_id: selected?.store_product ?? null });
+        logPostHogWarn('subscription_purchase_cancelled', { billing_provider: provider });
       } else {
         captureException(failure, { flow: 'subscription_action', product_id: selected?.store_product });
         void trackEvent('purchase_failed', { product_id: selected?.store_product, error_category: 'billing' });
+        posthog?.capture('purchase_failed', { product_id: selected?.store_product ?? null, error_category: 'billing' });
+        logPostHogWarn('subscription_purchase_failed', { billing_provider: provider, failure_category: 'billing' });
         setError(failure instanceof Error ? failure.message : 'Billing is temporarily unavailable.');
       }
     } finally {
@@ -231,11 +237,13 @@ export default function SubscriptionScreen() {
     setStatus('');
     setCancelledNotice(false);
     void trackEvent('subscription_option_selected', { product_id: value.store_product });
+    posthog?.capture('subscription_option_selected', { product_id: value.store_product });
   }
 
   async function pay(offer?: StoreOffer, winBack?: boolean) {
     if (!selected || !profileId) return;
     void trackEvent('purchase_started', { product_id: selected.store_product });
+    posthog?.capture('purchase_started', { product_id: selected.store_product });
     if (native) {
       const campaign = provider === 'play_store' && customOffer;
       await billingAccount('prepare_mobile', {
@@ -248,9 +256,12 @@ export default function SubscriptionScreen() {
       await syncStoreBilling();
       const verified = await refresh();
       void trackEvent('purchase_completed', { product_id: selected.store_product });
+      posthog?.capture('purchase_completed', { product_id: selected.store_product });
+      logPostHogInfo('subscription_purchase_completed', { billing_provider: provider });
       if (verified?.can_access && verified.plan?.provider === provider) {
         setStatus('');
         void trackEvent('entitlement_activated', { product_id: selected.store_product });
+        posthog?.capture('entitlement_activated', { product_id: selected.store_product });
       } else {
         setStatus('access_pending');
       }
@@ -466,8 +477,10 @@ export default function SubscriptionScreen() {
     {native && !childProfile && profileId && storeBillingAvailable && <Panel>
       <Button label={local('Restore purchases', 'استعادة المشتريات')} secondary disabled={busy} onPress={() => void run(async () => {
         void trackEvent('restore_purchase_started');
+        posthog?.capture('restore_purchase_started');
         await restoreStorePurchases(profileId); await syncStoreBilling(); await refresh();
         void trackEvent('restore_purchase_completed');
+        posthog?.capture('restore_purchase_completed');
       })} />
       {provider === 'app_store' && catalog?.enabled && (!plan || (plan.is_payer && plan.provider === 'app_store')) &&
         <Button label={local('Redeem an App Store offer code', 'استرداد رمز عرض من متجر التطبيقات')} secondary disabled={busy}

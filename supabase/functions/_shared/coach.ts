@@ -6,11 +6,11 @@ export type CoachDependencies = {
   enabled: boolean;
   minorsApproved: boolean;
   testDiagnostics?: boolean;
-  authenticate: (token: string) => Promise<boolean>;
+  authenticate: (token: string) => Promise<boolean | string>;
   begin: (token: string, id: string, kind: string, prompt: string) => Promise<{ status: string; context?: Context }>;
   finish: (id: string, message: string, proposal: Item | null) => Promise<void>;
   fail: (id: string) => Promise<void>;
-  generate: (input: { context: Item; prompt: string; kind: string }) => Promise<unknown>;
+  generate: (input: { context: Item; prompt: string; kind: string; observability?: { distinctId: string; traceId: string; sessionId: string; spanName: string } }) => Promise<unknown>;
 };
 export type CoachProviderFailure = 'timeout' | 'network' | 'http' | 'response_body' | 'truncated' | 'invalid_content' | 'response_json';
 export class CoachProviderError extends Error {
@@ -135,7 +135,9 @@ export function coachHandler(deps: CoachDependencies) {
     if (!deps.enabled) return reply(503, { error_code: 'service_unavailable', error: 'Coaching is not available yet.' });
     let started = false; let authorized = false; let stage = 'authentication';
     try {
-      if (!await deps.authenticate(token)) return reply(401, { error: 'Sign in required' });
+      const identity = await deps.authenticate(token);
+      if (!identity) return reply(401, { error: 'Sign in required' });
+      const distinctId = typeof identity === 'string' ? identity : undefined;
       authorized = true; stage = 'request_setup';
       const startedRequest = await deps.begin(token, id, kind, prompt);
       if (startedRequest.status === 'completed') return reply(200, { status: 'completed' });
@@ -157,7 +159,12 @@ export function coachHandler(deps: CoachDependencies) {
         return reply(200, { status: 'completed' });
       }
       stage = 'provider';
-      const output = await deps.generate({ context: prepared.context, prompt, kind });
+      const output = await deps.generate({
+        context: prepared.context,
+        prompt,
+        kind,
+        ...(distinctId ? { observability: { distinctId, traceId: id, sessionId: `coach-${distinctId}`, spanName: 'bloom_coach' } } : {}),
+      });
       stage = 'response_validation';
       const result = normalizeOutput(output, prepared, startedRequest.context.is_child);
       stage = 'save';

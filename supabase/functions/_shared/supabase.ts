@@ -36,6 +36,16 @@ export async function authenticateActiveUser(token: string) {
   return { user: data.user, sessionId };
 }
 
+export async function authenticateActiveProfile(token: string) {
+  const active = await authenticateActiveUser(token);
+  if (!active) return null;
+  const { data, error } = await userClient(token).rpc('bloom_current_profile');
+  const profileId = data && typeof data === 'object' && 'profile_id' in data && typeof data.profile_id === 'string'
+    ? data.profile_id
+    : null;
+  return error || !profileId ? null : { ...active, profileId };
+}
+
 export async function invalidateAuthSession(userId: string, sessionId: string) {
   const response = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',

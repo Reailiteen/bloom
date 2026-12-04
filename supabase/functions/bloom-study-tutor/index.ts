@@ -2,7 +2,7 @@ import { studyQuestionInstructions, studyQuestionSchema } from '../_shared/study
 import { createFireworksJsonProvider } from '../_shared/ai-provider.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { studyPlanInstructions, studyPlanSchema, studyTutorHandler, studyTutorInstructions, studyTutorSchema } from '../_shared/study-tutor.ts';
-import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
+import { admin, authenticateActiveProfile, userClient } from '../_shared/supabase.ts';
 
 const model = Deno.env.get('FIREWORKS_MODEL') ?? '';
 const apiKey = Deno.env.get('FIREWORKS_API_KEY') ?? '';
@@ -48,8 +48,8 @@ Deno.serve(studyTutorHandler({
   enabled: access.enabled,
   minorsApproved,
   async authenticate(token) {
-    const active = await authenticateActiveUser(token);
-    return Boolean(active) && access.permits(active!.user.id);
+    const active = await authenticateActiveProfile(token);
+    return active && access.permits(active.user.id) ? active.profileId : false;
   },
   async loadSaved(token, requestId, itemId) {
     const { data, error } = await userClient(token).rpc('bloom_load_tutor_answer', {
@@ -90,7 +90,7 @@ Deno.serve(studyTutorHandler({
   async fail(requestId) {
     await admin.rpc('bloom_fail_growth_ai_request', { p_request_id: requestId });
   },
-  async generate(userData, mode) {
+  async generate(userData, mode, observability) {
     const schema = mode === 'plan' ? studyPlanSchema : mode ? studyQuestionSchema : studyTutorSchema;
     const instructions = mode === 'plan' ? studyPlanInstructions : mode ? studyQuestionInstructions : studyTutorInstructions;
     return aiProvider.completeJson({
@@ -100,6 +100,7 @@ Deno.serve(studyTutorHandler({
       userPrompt: userData,
       maxTokens: mode ? 2400 : 1200,
       temperature: 0.25,
+      observability,
     });
   },
 }));

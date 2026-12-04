@@ -4,6 +4,7 @@ import { Linking, Platform, Share, View } from 'react-native';
 import { Body, Button, DesktopContent, ErrorText, Eyebrow, Heading, Label, Panel, Screen, sharedStyles } from '../../components/bloom-ui';
 import { requestAccountDeletion, requestAccountExport, type AccountExportResult } from '../../lib/account-controls';
 import { resetAnalytics, trackEvent } from '../../lib/analytics';
+import { posthog } from '../../config/posthog';
 import { useAuth } from '../../lib/auth';
 import { clearStoreBilling } from '../../lib/store-billing';
 
@@ -36,6 +37,7 @@ export default function AccountScreen() {
     setNotice(null);
     try {
       void trackEvent('account_deletion_requested');
+      posthog?.capture('account_deletion_requested');
       const result = await requestAccountDeletion();
       setConfirmDelete(false);
       if (result.status === 'needs_family_review') {

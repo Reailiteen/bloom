@@ -9,6 +9,7 @@ import { GrowthMemoryControls } from '../../../components/growth-memory-controls
 import { DatabaseDiagnostics } from '../../../components/database-diagnostics';
 import { useBloom } from '../../../lib/bloom-context';
 import { resetAnalytics, trackEvent } from '../../../lib/analytics';
+import { posthog } from '../../../config/posthog';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../lib/auth';
 import { closeDeviceAccess } from '../../../lib/close-device-access';
@@ -119,6 +120,7 @@ export default function SettingsScreen() {
     try { if (profileId) await closeDeviceAccess(profileId); }
     catch { setActionError('Could not close screen-time access. Please try again.'); return; }
     void trackEvent('logout_completed');
+    posthog?.capture('logout_completed');
     resetAnalytics();
     const { error: signOutError } = await supabase!.auth.signOut({ scope: 'local' });
     if (signOutError) setActionError('Could not sign out. Please try again.');

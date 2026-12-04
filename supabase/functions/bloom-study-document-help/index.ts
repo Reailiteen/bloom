@@ -3,7 +3,7 @@ import { body, preliminary, reply } from '../_shared/child-pairing.ts';
 import { validateDocumentAnswer } from '../_shared/document-help-validation.ts';
 import { coachAccess } from '../_shared/coach-access.ts';
 import { extractDocxSections, extractPdfSections, selectRelevantSections, type ExtractedSection } from '../_shared/document-extract.ts';
-import { admin, authenticateActiveUser, userClient } from '../_shared/supabase.ts';
+import { admin, authenticateActiveProfile, userClient } from '../_shared/supabase.ts';
 
 const model = Deno.env.get('FIREWORKS_MODEL') ?? '';
 const apiKey = Deno.env.get('FIREWORKS_API_KEY') ?? '';
@@ -48,7 +48,7 @@ Deno.serve(async (request) => {
   if (!access.enabled) return reply(503, { error: 'Source-aware Study help is not available yet.' });
   let started = false; let authorized = false;
   try {
-    const active = await authenticateActiveUser(token);
+    const active = await authenticateActiveProfile(token);
     if (!active || !access.permits(active.user.id)) return reply(401, { error: 'Sign in required' });
     authorized = true;
     const { data: context, error: beginError } = await userClient(token).rpc('bloom_begin_document_help_request', {
@@ -96,6 +96,7 @@ Deno.serve(async (request) => {
       userPrompt: userData,
       maxTokens: 1400,
       temperature: 0.1,
+      observability: { distinctId: active.profileId, traceId: requestId, sessionId: null, spanName: 'bloom_document_help' },
     });
     const answer = validateDocumentAnswer(rawAnswer, relevant);
     const { data: saved, error: saveError } = await admin.rpc('bloom_finish_document_help_request', {

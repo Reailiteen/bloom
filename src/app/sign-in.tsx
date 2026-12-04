@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Body, BloomWordmark, Button, ErrorText, Eyebrow, Field, Heading, Panel, Screen, sharedStyles, useIsDesktopLayout } from '../components/bloom-ui';
 import { trackEvent } from '../lib/analytics';
+import { posthog } from '../config/posthog';
+import { logPostHogInfo, logPostHogWarn } from '../lib/posthog-logger';
 import { useAuth } from '../lib/auth';
 import { validateInternalReturnPath } from '../lib/auth-return-path';
 import { isMacDesktop } from '../lib/macos-blocking';
@@ -51,14 +53,19 @@ export default function SignInScreen() {
     if (!supabase) return;
     if (!email.trim() || !password) { setError('Enter your email and password.'); return; }
     setBusy(true); setError(null); setMessage(null);
-    if (signingUp) void trackEvent('signup_started', { source: 'email' });
+    if (signingUp) {
+      void trackEvent('signup_started', { source: 'email' });
+      posthog?.capture('signup_started', { source: 'email' });
+    }
     try {
       const result = signingUp
         ? await supabase.auth.signUp({ email: email.trim(), password })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (result.error) throw result.error;
+      logPostHogInfo('authentication_completed', { authentication_flow: signingUp ? 'signup' : 'login' });
       if (signingUp) {
         void trackEvent('signup_completed', { source: 'email' });
+        posthog?.capture('signup_completed', { source: 'email' });
         if (!result.data.session) {
           setSigningUp(false);
           setPassword('');
@@ -66,8 +73,10 @@ export default function SignInScreen() {
         }
       } else {
         void trackEvent('login_completed', { source: 'email' });
+        posthog?.capture('login_completed', { source: 'email' });
       }
     } catch (caught) {
+      logPostHogWarn('authentication_failed', { authentication_flow: signingUp ? 'signup' : 'login' });
       captureException(caught, { flow: signingUp ? 'signup' : 'login' });
       setError(caught instanceof Error ? caught.message : 'Could not sign in. Please try again.');
     } finally { setBusy(false); }
