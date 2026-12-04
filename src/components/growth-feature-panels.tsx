@@ -9,13 +9,14 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Body, Button, ErrorText, Eyebrow, Field, Label, LocalizedText as Text, Panel, ProgressBar, sharedStyles, useIsDesktopColumns } from './bloom-ui';
 import {
   changeStudyOccurrence, createGrowthChild, createReadingItem, deleteGrowthRecord, finishTaskFocus, formatElapsed,
-  isGrowthRevisionConflict,
+  growthRewardOutcome, isGrowthRevisionConflict, loadGrowthRewardEvent, loadGrowthRewardRuleEnabled,
   saveGrowthRecord, saveStudyPlan, saveStudyVerification, startTaskFocus, submitStudyReview, updateGrowthItem, updateGrowthRecord, updateStudyVerification,
   type GrowthDocument, type GrowthItem, type GrowthModuleId, type GrowthRecord, type GrowthRecordAttachment, type StudyPlanChange, type StudyPlanSlot,
   type TaskFocusSession,
 } from '../lib/growth-modules';
 import { approveTaskBreakdown, clearStudyTutorConversation, loadGrowthAiPreferences, loadStudyTutorMessages, requestReadingReflection, requestStudyTutor, requestTaskBreakdown, saveGrowthAiPreferences, type GrowthAiPreferences, type StudyTutorMessage, type TaskBreakdownDraft } from '../lib/growth-ai';
 import { useAuth } from '../lib/auth';
+import { useBloom } from '../lib/bloom-context';
 import { suggestStudyPracticeDifficulty, type StudyPracticeDifficulty } from '../lib/study-practice';
 import { useBloomTheme } from '../lib/theme-context';
 
@@ -147,7 +148,7 @@ export function StudyPlanPanel({ items, slots, changes, completedWeekMinutes, pl
         {active.map((item) => {
           const dailyValues = values[item.id] ?? Array(7).fill('0');
           const total = dailyValues.reduce((sum, value) => sum + (Number.isInteger(Number(value)) ? Number(value) : 0), 0);
-          return <View key={item.id} style={styles.planInputRow}>
+          return <View key={item.id} style={[styles.planInputRow, { borderTopColor: theme.colors.border }]}>
             <View style={sharedStyles.grow}><Label>{item.title}</Label><Body>{item.item_type === 'subject' ? `${item.target_minutes ?? 0} min target` : `${formatMinutes(total)} this week`}</Body></View>
             <View style={styles.planInput}><Field label="Minutes" value={dailyValues[selectedDay] ?? '0'}
               onChangeText={(value) => setValues((current) => {
@@ -176,6 +177,7 @@ export function StudyPracticeReviewPanel({ items, records, initialItemId, readOn
   items: GrowthItem[]; records: GrowthRecord[]; initialItemId?: string; readOnly: boolean; onSaved: () => void;
 }) {
   const { profileId } = useAuth();
+  const { theme } = useBloomTheme();
   const studyItems = useMemo(() => items.filter((item) => item.module_id === 'study' && item.state !== 'archived'), [items]);
   const [itemId, setItemId] = useState(initialItemId ?? studyItems[0]?.id ?? null);
   const [question, setQuestion] = useState('');
@@ -333,7 +335,7 @@ export function StudyPracticeReviewPanel({ items, records, initialItemId, readOn
     <Field label="Explanation" value={readOnly ? '' : explanation} onChangeText={setExplanation} maxLength={3000} multiline editable={!busy && !readOnly} />
     <Button label="Save practice question" onPress={() => void addQuestion()} busy={busy} disabled={busy || readOnly} />
     <Label>Practice questions</Label>
-    {questions.length === 0 ? <Body>Add a question to begin.</Body> : questions.map((record) => <View key={record.id} style={styles.record}>
+    {questions.length === 0 ? <Body>Add a question to begin.</Body> : questions.map((record) => <View key={record.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
       <Label>{record.title} · {String(record.metadata.difficulty ?? 'steady')}{reviewedIds.has(record.id) ? ' · answered' : ''}</Label>
       {!reviewedIds.has(record.id) && <Button label="Try this question" variant="tertiary" disabled={busy || readOnly} onPress={() => { setActiveQuestionId(record.id); setPracticeAnswer(''); }} />}
       {activeQuestionId === record.id && <View style={sharedStyles.column}>
@@ -351,7 +353,7 @@ export function StudyPracticeReviewPanel({ items, records, initialItemId, readOn
     <Field label="First review in days (0–30)" value={readOnly ? '' : reviewInterval} onChangeText={setReviewInterval} keyboardType="number-pad" editable={!busy && !readOnly} />
     <Button label="Add retrieval prompt" variant="secondary" onPress={() => void addReviewPrompt()} busy={busy} disabled={busy || readOnly} />
     <Label>Due review queue · {duePrompts.length}</Label>
-    {duePrompts.length === 0 ? <Body>No reviews due. Your schedule appears here when prompts reach their date.</Body> : duePrompts.map((record) => <View key={record.id} style={styles.record}>
+    {duePrompts.length === 0 ? <Body>No reviews due. Your schedule appears here when prompts reach their date.</Body> : duePrompts.map((record) => <View key={record.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
       <Label>{record.title}</Label><Body>{record.body}</Body>
       {activeReviewId !== record.id && <Button label="Review now" variant="tertiary" disabled={busy || readOnly} onPress={() => { setActiveReviewId(record.id); setReviewAnswer(''); setReviewRating('remembered'); setNextInterval('3'); }} />}
       {activeReviewId === record.id && <View style={sharedStyles.column}>
@@ -368,6 +370,7 @@ export function StudyPracticeReviewPanel({ items, records, initialItemId, readOn
 
 export function StudyTutorPanel({ profileId, items, initialItemId, readOnly }: { profileId: string; items: GrowthItem[]; initialItemId?: string; readOnly: boolean }) {
   const { childProfile } = useAuth();
+  const { theme } = useBloomTheme();
   const [preferences, setPreferences] = useState<GrowthAiPreferences | null>(null);
   const [messages, setMessages] = useState<StudyTutorMessage[]>([]);
   const [itemId, setItemId] = useState(initialItemId ?? items.find((item) => item.module_id === 'study' && item.state !== 'archived')?.id ?? '');
@@ -489,7 +492,7 @@ export function StudyTutorPanel({ profileId, items, initialItemId, readOnly }: {
       placeholder="Ask for an explanation or an example" />
     <UsageButton feature="study_tutor" replay={retryTutor} label="Ask the Study tutor" onPress={() => askTutor()} busy={busy} disabled={busy || readOnly || !canAsk || !prompt.trim()} />
     {loading && <Body>Loading private tutor history…</Body>}
-    {messages.map((message) => <View key={message.id} style={styles.record}>
+    {messages.map((message) => <View key={message.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
       <Label>{message.role === 'assistant' ? 'Bloom tutor · General explanation' : 'You'}{message.item_id && itemNames.has(message.item_id) ? ` · ${itemNames.get(message.item_id)}` : ''}</Label>
       <Body>{message.content}</Body>
       {message.role === 'assistant' && message.uncertainty && <Body>Uncertainty: {message.uncertainty}</Body>}
@@ -643,6 +646,7 @@ export function GrowthRecordPanel({ profileId, moduleId, items, records, documen
   attachments?: GrowthRecordAttachment[]; initialItemId?: string; readOnly: boolean; onSaved: () => void;
 }) {
   const { childProfile } = useAuth();
+  const { theme } = useBloomTheme();
   const isRead = moduleId === 'read';
   const targets = useMemo(() => items.filter((item) => item.state !== 'archived' && (isRead ? item.item_type === 'reading'
     : ['subject', 'course', 'lesson', 'assignment'].includes(item.item_type))), [isRead, items]);
@@ -795,7 +799,7 @@ export function GrowthRecordPanel({ profileId, moduleId, items, records, documen
   return <Panel>
     <Eyebrow>{isRead ? 'Reading notes and vocabulary' : 'Study reflection and artifact'}</Eyebrow>
     <Body>{isRead ? 'Add notes, annotations, vocabulary, or a reflection. Section or page references are optional.' : 'After study, answer a short question, attach a private PDF or DOCX, or do both. These entries do not prove study time.'}</Body>
-    {loadedDraftKey !== draftKey && draftKey && <Body>Restoring your unsaved entry…</Body>}
+    {Boolean(draftKey) && loadedDraftKey !== draftKey && <Body>Restoring your unsaved entry…</Body>}
     {targets.length > 0 && <View style={styles.choiceRow}>{targets.map((item) => <Button key={item.id} label={`${itemId === item.id ? '✓ ' : ''}${item.title}`} variant="tertiary"
       disabled={busy || readOnly} onPress={() => { setItemId(item.id); setArtifactDocumentId(''); setGeneratedReflectionPrompt(false); setGeneratedReflectionPromptText(null); }} />)}</View>}
     {isRead && <View style={styles.choiceRow}>{(['reading_note', 'reading_annotation', 'vocabulary', 'reflection'] as const).map((choice) => <Button key={choice}
@@ -818,12 +822,15 @@ export function GrowthRecordPanel({ profileId, moduleId, items, records, documen
         <UsageButton feature="read_reflection" replay={retryReflection} label={reflectionPromptBusy ? 'Preparing prompt…' : 'Generate a reflection prompt'} variant="secondary"
           onPress={() => generateReflectionPrompt()} busy={reflectionPromptBusy}
           disabled={readOnly || reflectionPromptBusy || reflectionSettingsBusy || reflectionSettingsLoading || !canRequestReflection} />
-        {generatedReflectionPromptText && <View style={sharedStyles.column}>
+        {Boolean(generatedReflectionPromptText) && <View style={sharedStyles.column}>
           <Label>Suggested question</Label><Body>{generatedReflectionPromptText}</Body>
           <Button label={generatedReflectionPrompt ? 'Question selected' : 'Use this question'} variant="tertiary" disabled={readOnly || busy}
-            onPress={() => { setTitle(generatedReflectionPromptText); setGeneratedReflectionPrompt(true); }} />
+            onPress={() => {
+              if (!generatedReflectionPromptText) return;
+              setTitle(generatedReflectionPromptText); setGeneratedReflectionPrompt(true);
+            }} />
         </View>}
-        {reflectionAiError && <ErrorText>{reflectionAiError}</ErrorText>}{reflectionAiNotice && <Body>{reflectionAiNotice}</Body>}
+        {Boolean(reflectionAiError) && <ErrorText>{reflectionAiError}</ErrorText>}{Boolean(reflectionAiNotice) && <Body>{reflectionAiNotice}</Body>}
       </View>
       <View style={styles.choiceRow}>{readingReflectionPrompts.map((prompt) => <Button key={prompt}
         label={title === prompt ? `✓ ${prompt}` : prompt} variant="tertiary" disabled={busy || readOnly}
@@ -832,7 +839,7 @@ export function GrowthRecordPanel({ profileId, moduleId, items, records, documen
       <View style={styles.choiceRow}>{([['clear', 'I can explain it'], ['partial', 'I can explain part'], ['revisit', 'I want to revisit']] as const).map(([value, label]) => <Button key={value}
         label={`${comprehensionSignal === value ? '✓ ' : ''}${label}`} variant="tertiary" disabled={busy || readOnly}
         onPress={() => setComprehensionSignal(value)} />)}</View>
-      {comprehensionSignal && <Body>{reflectionFeedback(comprehensionSignal)}</Body>}
+      {Boolean(comprehensionSignal) && <Body>{reflectionFeedback(comprehensionSignal)}</Body>}
     </>}
     <Field label={isRead ? (kind === 'vocabulary' ? 'Word or phrase' : kind === 'reflection' ? 'Prompt' : 'Title') : 'Question or artifact title'} value={title} onChangeText={setTitle} maxLength={120} editable={!readOnly && !busy} />
     <Field label={isRead ? (kind === 'vocabulary' ? 'Meaning and example' : kind === 'reflection' ? 'Your response' : 'Note or response') : 'Your answer (optional if attaching a file)'} value={body} onChangeText={setBody} multiline maxLength={isRead ? 10000 : 3000} editable={!readOnly && !busy} />
@@ -844,15 +851,15 @@ export function GrowthRecordPanel({ profileId, moduleId, items, records, documen
           label={`${artifactDocumentId === document.id ? '✓ ' : ''}${document.title} · ${document.format.toUpperCase()}`}
           variant="tertiary" disabled={readOnly || busy} onPress={() => setArtifactDocumentId(document.id === artifactDocumentId ? '' : document.id)} />)}</View>
       }
-      {artifactDocumentId && <Button label="Remove selected file" variant="tertiary" disabled={busy || readOnly} onPress={() => setArtifactDocumentId('')} />}
+      {Boolean(artifactDocumentId) && <Button label="Remove selected file" variant="tertiary" disabled={busy || readOnly} onPress={() => setArtifactDocumentId('')} />}
     </View>}
     <Button label={editId ? 'Save changes' : isRead ? `Save ${humanType(kind)}` : 'Save Study reflection'} onPress={() => void save()} busy={busy}
       disabled={readOnly || !title.trim() || (isRead && !body.trim()) || (!isRead && !body.trim() && !artifactDocumentId)} />
-    {error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
+    {Boolean(error) && <ErrorText>{error}</ErrorText>}{Boolean(notice) && <Body>{notice}</Body>}
     <Label>{isRead ? 'Reading history' : 'Saved reflections'}</Label>
-    {relevant.length === 0 ? <Body>Saved entries will appear here.</Body> : relevant.map((record) => <View key={record.id} style={styles.record}>
+    {relevant.length === 0 ? <Body>Saved entries will appear here.</Body> : relevant.map((record) => <View key={record.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
       <Label>{record.title} · {humanType(record.kind)}</Label>
-      {record.body && !(record.metadata.artifact_only === true && attachments.some((attachment) => attachment.record_id === record.id)) && <Body>{record.body}</Body>}
+      {Boolean(record.body) && !(record.metadata.artifact_only === true && attachments.some((attachment) => attachment.record_id === record.id)) && <Body>{record.body}</Body>}
       {typeof record.metadata.section_reference === 'string' && <Body>Page or section: {record.metadata.section_reference}</Body>}
       {!isRead && attachments.find((attachment) => attachment.record_id === record.id) && (() => {
         const attachedDocument = documentNames.get(attachments.find((attachment) => attachment.record_id === record.id)!.document_id);
@@ -904,6 +911,7 @@ const readingCatalog = [
 export function ReadingDiscoveryPanel({ profileId, items, records, readOnly, onSaved }: {
   profileId: string | null; items: GrowthItem[]; records: GrowthRecord[]; readOnly: boolean; onSaved: () => void;
 }) {
+  const { theme } = useBloomTheme();
   const [search, setSearch] = useState('');
   const [interestOverride, setInterestOverride] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -954,7 +962,7 @@ export function ReadingDiscoveryPanel({ profileId, items, records, readOnly, onS
     <Button label="Save interests" variant="secondary" onPress={() => void saveInterests()} disabled={readOnly || busy} busy={busy} />
     <Field label="Search title, author, or topic" value={search} onChangeText={setSearch} maxLength={120} editable={!busy} />
     <Label>{search ? 'Search results' : interests ? 'Recommended from your interests and reading list' : 'Starter catalog'}</Label>
-    {catalog.length === 0 ? <Body>No matching titles. Try another search.</Body> : catalog.slice(0, 8).map((entry) => <View key={entry.title} style={styles.record}>
+    {catalog.length === 0 ? <Body>No matching titles. Try another search.</Body> : catalog.slice(0, 8).map((entry) => <View key={entry.title} style={[styles.record, { borderTopColor: theme.colors.border }]}>
       <Label>{entry.title}</Label><Body>{entry.author} · {entry.tags.join(', ')}</Body>
       <Body>Source: free starter-catalog metadata · Text availability: not provided by Bloom.</Body>
       <Button label="Add to reading list" variant="tertiary" onPress={() => void add(entry)} disabled={busy || readOnly} />
@@ -966,6 +974,8 @@ export function ReadingDiscoveryPanel({ profileId, items, records, readOnly, onS
 export function TaskFocusPanel({ items, sessions, readOnly, onSaved }: {
   items: GrowthItem[]; sessions: TaskFocusSession[]; readOnly: boolean; onSaved: () => void;
 }) {
+  const { profileId } = useAuth();
+  const { creditsEnabled } = useBloom();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1005,7 +1015,20 @@ export function TaskFocusPanel({ items, sessions, readOnly, onSaved }: {
   }
   async function completeTask(item: GrowthItem) {
     setUpdatingItem(item.id); setError(null); setNotice(null);
-    try { await updateGrowthItem(item, { state: 'completed', progressPercent: 100 }); setNotice(`${item.title} marked complete.`); onSaved(); }
+    try {
+      await updateGrowthItem(item, { state: 'completed', progressPercent: 100 });
+      let rewardStatus = creditsEnabled ? 'not_eligible' : 'credits_disabled';
+      let rewardMinutes = 0;
+      if (profileId) {
+        try {
+          const event = await loadGrowthRewardEvent(profileId, 'tasks', item.id, 'task');
+          if (event) { rewardStatus = event.status; rewardMinutes = event.awarded_minutes; }
+          else if (await loadGrowthRewardRuleEnabled(profileId, 'tasks') === false) rewardStatus = 'rewards_disabled';
+        } catch { rewardStatus = 'unavailable'; }
+      }
+      setNotice(`${item.title} marked complete. ${growthRewardOutcome(rewardStatus, rewardMinutes)}`);
+      onSaved();
+    }
     catch { setError('Focus is saved, but the task could not be completed. Retry the task from Today.'); }
     finally { setUpdatingItem(null); }
   }
@@ -1261,15 +1284,15 @@ const styles = StyleSheet.create({
   studyPlanUpcomingDesktop: { flex: 0.9, minWidth: 300 },
   row: { ...sharedStyles.row, gap: 8, paddingVertical: 8, flexWrap: 'wrap' },
   choiceRow: { ...sharedStyles.row, gap: 6, flexWrap: 'wrap' },
-  planItem: { ...sharedStyles.column, borderTopWidth: 1, borderTopColor: '#E4E8F3', paddingTop: 12 },
+  planItem: { ...sharedStyles.column, borderTopWidth: 1, paddingTop: 12 },
   planBigMetric: { fontSize: 38, lineHeight: 46, fontWeight: '800', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   planSummaryRow: { flexDirection: 'row', gap: 10 },
   planDaySelector: { borderWidth: 1, borderRadius: 18, flexDirection: 'row', padding: 4, gap: 2 },
   planDayOption: { flex: 1, minHeight: 52, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'transparent', borderRadius: 13, paddingHorizontal: 2 },
   planDayName: { fontSize: 11, fontWeight: '700' },
   planDayMinutes: { fontSize: 10, fontWeight: '700', marginTop: 2 },
-  planInputRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E4E8F3', paddingVertical: 8 },
+  planInputRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
   planInput: { width: 100 },
   contextActionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 0, marginStart: -8 },
-  record: { ...sharedStyles.column, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E4E8F3' },
+  record: { ...sharedStyles.column, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
 });

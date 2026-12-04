@@ -23,19 +23,22 @@ function offlineElapsed(session: OfflineStudy, now: number) {
 
 type Recommendation = { title: string; reason: string; minutes: number; subjectId?: string; practice?: boolean };
 
-function rewardText(reward: IndependentStudy['reward']) {
+function rewardText(reward: IndependentStudy['reward'], creditsEnabled: boolean) {
   if (reward?.status === 'awarded') return reward.minutes + ' minutes of screen time earned.';
-  if (reward?.status === 'pending') return 'Screen-time reward is pending approval.';
+  if (reward?.status === 'pending') return 'Screen-time reward is pending guardian approval.';
   if (reward?.status === 'capped') return 'Your screen-time earning cap was reached.';
-  return 'This session earned no screen-time credit.';
+  if (reward?.status === 'rejected') return 'This session was not eligible for a screen-time reward.';
+  if (!creditsEnabled) return 'No reward was added because shared screen-time credits are off.';
+  return 'No reward was recorded because the session did not meet an active reward rule or verified-time minimum.';
 }
 
-export function IndependentStudyPanel({ profileId, subjects, initialSubjectId, recommendation, disabled, onSaved }: {
+export function IndependentStudyPanel({ profileId, subjects, initialSubjectId, recommendation, disabled, creditsEnabled, onSaved }: {
   profileId: string;
   subjects: GrowthItem[];
   initialSubjectId?: string;
   recommendation: Recommendation;
   disabled: boolean;
+  creditsEnabled: boolean;
   onSaved: () => void;
 }) {
   const [active, setActive] = useState<IndependentStudy | null>(null);
@@ -235,7 +238,7 @@ export function IndependentStudyPanel({ profileId, subjects, initialSubjectId, r
     </> : <>
       {completed && <View style={sharedStyles.column}>
         <Label>Study session saved</Label>
-        <Body>{formatElapsed(completed.elapsedSeconds)} studied · {rewardText(completed.reward)}</Body>
+        <Body>{formatElapsed(completed.elapsedSeconds)} studied · {rewardText(completed.reward, creditsEnabled)}</Body>
         {reflectionSaved && <Body>Reflection saved.</Body>}
         <Button label={reflectionOpen ? 'Close reflection' : 'Add an optional reflection'} variant="tertiary"
           onPress={() => setReflectionOpen(!reflectionOpen)} />

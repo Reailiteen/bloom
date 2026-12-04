@@ -88,6 +88,23 @@ final class MacPolicyBrokerClient {
     proxy.cleanupHosts(authorization, reply: finish)
   }
 
+  func purgeHostsForUninstall(authorization: Data, completion: @escaping (String) -> Void) {
+    let completionLock = NSLock()
+    var completed = false
+    func finish(_ result: String) {
+      completionLock.lock(); defer { completionLock.unlock() }
+      guard !completed else { return }
+      completed = true
+      completion(result)
+    }
+    guard let connection = connectionForService(),
+          let proxy = connection.remoteObjectProxyWithErrorHandler({ _ in finish("uncertain") }) as? MacPolicyBrokerXPCProtocol else {
+      finish("unavailable"); return
+    }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 20) { finish("uncertain") }
+    proxy.purgeHostsForUninstall(authorization, reply: finish)
+  }
+
   func enrollHosts(authorization: Data, domains: Data, profileID: String, accessToken: String,
                    completion: @escaping (String) -> Void) {
     let completionLock = NSLock()

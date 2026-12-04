@@ -1,4 +1,4 @@
-import { getAppLocale } from '../lib/locale-context';
+import { getAppLocale, useLocale } from '../lib/locale-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { randomUUID } from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,7 +8,7 @@ import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-ro
 import { Body, Button, ErrorText, Eyebrow, FeatureTile, Field, Heading, Label, LocalizedText as Text, Panel, ProgressBar, Screen, sharedStyles, useIsDesktopColumns, useIsDesktopLayout, useReduceMotionPreference } from './bloom-ui';
 import { OfflinePendingBanner } from './offline-pending-banner';
 import { moduleContent, moduleSections, sectionHref, studyNavigationSection, studySections } from './study-workflow-config';
-import { cancelGrowthSession, createGrowthItem, createGrowthProject, createGrowthTask, createReadingItem, finishGrowthSession, formatElapsed, getReadingStatus, GrowthDataQueryError, isGrowthRevisionConflict, loadGrowthDocuments, loadGrowthModule, loadStudyPlanModule, loadGrowthRewardEvent, startGrowthSession, updateGrowthItem, updateGrowthReadingDetails, updateGrowthTaskMetadata, type GrowthDocument, type GrowthItem, type GrowthModuleId, type GrowthSession, type GrowthRecord, type GrowthRecordAttachment, type StudyPlanChange, type StudyPlanSlot, type StudyProgressSummary, type TaskFocusSession, type TaskPriority, type ReadingStatus } from '../lib/growth-modules';
+import { cancelGrowthSession, createGrowthItem, createGrowthProject, createGrowthTask, createReadingItem, finishGrowthSession, formatElapsed, getReadingStatus, growthRewardOutcome, GrowthDataQueryError, isGrowthRevisionConflict, loadGrowthDocuments, loadGrowthModule, loadStudyPlanModule, loadGrowthRewardEvent, loadGrowthRewardRuleEnabled, startGrowthSession, updateGrowthItem, updateGrowthReadingDetails, updateGrowthTaskMetadata, type GrowthDocument, type GrowthItem, type GrowthModuleId, type GrowthSession, type GrowthRecord, type GrowthRecordAttachment, type StudyPlanChange, type StudyPlanSlot, type StudyProgressSummary, type TaskFocusSession, type TaskPriority, type ReadingStatus } from '../lib/growth-modules';
 import { GrowthHierarchyPanel, GrowthRecordPanel, ReadingDiscoveryPanel, StudyPlanPanel, StudyPracticeReviewPanel, StudyTutorPanel, TaskBreakdownPanel, TaskFocusPanel } from './growth-feature-panels';
 import { MockExamPanel } from './mock-exam-panel';
 import { GrowthDocumentLibraryPanel, StudyDocumentHelpPanel } from './growth-document-panels';
@@ -44,8 +44,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
   const rewardStatusParam = typeof routeParams.rewardStatus === 'string' ? routeParams.rewardStatus : undefined;
   const rewardMinutesParam = typeof routeParams.rewardMinutes === 'string' ? routeParams.rewardMinutes : undefined;
   const { profileId } = useAuth();
-  const { creditSettings } = useBloom();
+  const { creditSettings, creditsEnabled } = useBloom();
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   const reduceMotion = useReduceMotionPreference();
   const desktop = useIsDesktopLayout();
   const desktopColumns = useIsDesktopColumns();
@@ -444,6 +445,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
           try {
             const event = await loadGrowthRewardEvent(profileId, moduleId, session.id);
             if (event) { rewardStatus = event.status; rewardMinutes = event.awarded_minutes; }
+            else if (!creditsEnabled) rewardStatus = 'credits_disabled';
+            else if (await loadGrowthRewardRuleEnabled(profileId, moduleId) === false) rewardStatus = 'rewards_disabled';
+            else rewardStatus = 'not_eligible';
           } catch { /* Session completion is authoritative even if the separate wallet read is unavailable. */ }
           await refresh();
           router.replace({ pathname: '/apps/study/[section]', params: { section: 'session-complete', itemId: session.item_id,
@@ -484,7 +488,20 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
 
   async function changeItem(item: GrowthItem, update: Parameters<typeof updateGrowthItem>[1], success: string) {
     setSaving(true); setError(null); setNotice(null);
-    try { await updateGrowthItem(item, update); setNotice(success); await refresh(); }
+    try {
+      await updateGrowthItem(item, update);
+      let completionNotice = success;
+      if (moduleId === 'tasks' && update.state === 'completed' && profileId) {
+        try {
+          const event = await loadGrowthRewardEvent(profileId, 'tasks', item.id, 'task');
+          const enabled = await loadGrowthRewardRuleEnabled(profileId, 'tasks');
+          const status = event?.status ?? (!creditsEnabled ? 'credits_disabled' : enabled === false ? 'rewards_disabled' : 'not_eligible');
+          completionNotice += ` · ${growthRewardOutcome(status, event?.awarded_minutes ?? 0)}`;
+        } catch { completionNotice += ' · The reward status could not be confirmed.'; }
+      }
+      setNotice(completionNotice);
+      await refresh();
+    }
     catch (cause) {
       if (moduleId === 'tasks' && update.state === 'completed' && profileId && isTransientNetworkError(cause)) {
         try {
@@ -671,7 +688,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       <View pointerEvents="none" style={styles.tasksHeroShade} />
       <View style={styles.tasksHeroContent}>
         <View style={styles.tasksHeroTopRow}>
-          <Text style={styles.tasksHeroEyebrow}>PLAN. ACT. GROW.</Text>
+          <Text style={[styles.tasksHeroEyebrow, { letterSpacing: isRTL ? 0 : 1.3 }]}>PLAN. ACT. GROW.</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="All apps" accessibilityHint="Returns to the Bloom apps list."
             onPress={() => router.replace('/apps' as Href)} style={({ pressed }) => [styles.tasksHeroAllApps, pressed && styles.tasksHeroAllAppsPressed]}>
             <Text style={[styles.tasksHeroAllAppsText, { color: accent.deep }]}>All apps</Text>
@@ -748,11 +765,11 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
       </Panel>}
       {(modernStudy || managedIndependent) && !activeExam && !activeTutor && !activePractice && !activeSession && profileId && <IndependentStudyPanel key={profileId + ':' + (contextItemId ?? '')}
         profileId={profileId} subjects={studySubjects} initialSubjectId={selectedSubject?.state === 'active' ? selectedSubject.id : undefined}
-        recommendation={recommendation}
+        recommendation={recommendation} creditsEnabled={creditsEnabled}
         disabled={readOnly} onSaved={refresh} />}
       {activeSession && <Panel>
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Focus in progress</Eyebrow><Heading>{formatElapsed(elapsed)}</Heading></View>
-          <View style={[styles.liveIndicator, { backgroundColor: accent.surface }]}><View style={[styles.liveDot, { backgroundColor: accent.deep }]} /><Text style={[styles.liveText, { color: accent.deep }]}>LIVE</Text></View>
+          <View style={[styles.liveIndicator, { backgroundColor: accent.surface }]}><View style={[styles.liveDot, { backgroundColor: accent.deep }]} /><Text style={[styles.liveText, { color: accent.deep, letterSpacing: isRTL ? 0 : 0.8 }]}>LIVE</Text></View>
         </View>
         <Label>{sessionItem?.title ?? 'Study session'}</Label>
         <Button label="Continue session" onPress={() => router.push(sectionHref('study', 'active-session'))} />
@@ -783,9 +800,9 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
           <Button label="Weekly plan" variant="tertiary" onPress={() => router.push(sectionHref('study', 'plan'))} />
           <Button label="Progress and history" variant="tertiary" onPress={() => router.push(sectionHref('study', 'progress'))} />
         </View>}
-        {!modernStudy && showStudyStartSetup && studySubjects.length > 0 && <View style={styles.studyPicker}>
+        {!modernStudy && showStudyStartSetup && studySubjects.length > 0 && <View style={[styles.studyPicker, { borderTopColor: theme.colors.border }]}>
           <Label>Choose a subject</Label>
-          {studySubjects.map((item) => <View key={item.id} style={styles.itemRow}><Label>{item.title}</Label>
+          {studySubjects.map((item) => <View key={item.id} style={[styles.itemRow, { borderBottomColor: theme.colors.border }]}><Label>{item.title}</Label>
             <Button label="Start" variant="tertiary" disabled={readOnly || saving || Boolean(activeSession)} onPress={() => void beginSession(item)} />
           </View>)}
         </View>}
@@ -824,7 +841,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
               <View style={styles.subjectCardTop}>
                 <SubjectArtwork artworkId={subjectArtworkById[item.id] ?? suggestStudySubjectArtwork(item.title)} size={72} />
                 <View style={sharedStyles.grow}>
-                  <Text style={[styles.subjectEyebrow, { color: accent.deep }]}>SUBJECT</Text>
+                  <Text style={[styles.subjectEyebrow, { color: accent.deep, letterSpacing: isRTL ? 0 : 1.1 }]}>SUBJECT</Text>
                   <Text numberOfLines={2} style={[styles.subjectTitle, { color: theme.colors.ink }]}>{item.title}</Text>
                   <Text numberOfLines={2} style={[styles.subjectDetail, { color: theme.colors.inkMuted }]}>{nextLesson ? `Next · ${nextLesson.title}` : item.target_minutes ? `${formatMinutes(item.target_minutes)} weekly target` : 'No weekly target'}</Text>
                   {dueAssignments > 0 && <Text style={[styles.subjectDetail, { color: theme.colors.inkMuted }]}>{dueAssignments} assignment{dueAssignments === 1 ? '' : 's'} due</Text>}
@@ -849,10 +866,10 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
         <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Today’s plan</Eyebrow><Label>{studyTodayPlan.length ? `${studyTodayPlan.length} planned block${studyTodayPlan.length === 1 ? '' : 's'}` : 'A flexible day'}</Label></View>
           <Button label="Edit" variant="tertiary" onPress={() => router.push(sectionHref('study', 'plan'))} />
         </View>
-        {approvedToday.map((entry, index) => <View key={index} style={styles.itemRow}>
+        {approvedToday.map((entry, index) => <View key={index} style={[styles.itemRow, { borderBottomColor: theme.colors.border }]}>
           <View style={sharedStyles.grow}><Label>{entry.title}</Label><Body>{entry.minutes} min · Approved proposal</Body></View>
         </View>)}
-        {studyTodayPlan.length ? studyTodayPlan.map((slot) => <View key={`${slot.itemId}:${slot.minutes}`} style={styles.itemRow}>
+        {studyTodayPlan.length ? studyTodayPlan.map((slot) => <View key={`${slot.itemId}:${slot.minutes}`} style={[styles.itemRow, { borderBottomColor: theme.colors.border }]}>
           <View style={sharedStyles.grow}><Label>{slot.title}</Label><Body>{formatMinutes(slot.minutes)} planned</Body></View>
           {(() => {
             const completedMinutes = Math.floor(studyTodaySessions.filter((session) => session.item_id && isItemWithin(items, session.item_id, slot.itemId))
@@ -1053,7 +1070,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
             <Label>{filter[0].toUpperCase() + filter.slice(1)}</Label>
           </Pressable>)}
         </View>
-        {visibleTasks.length === 0 ? <Body>{taskFilter === 'completed' ? 'Finished tasks will stay here.' : taskFilter === 'archived' ? 'Archived tasks will appear here.' : taskFilter === 'postponed' ? 'No tasks are postponed.' : taskFilter === 'upcoming' ? 'Nothing is scheduled for a later date.' : taskFilter === 'overdue' ? 'You’re caught up on overdue tasks.' : 'Your next priorities will appear here.'}</Body> : visibleTasks.map((item) => <View key={item.id} style={styles.itemRow}>
+        {visibleTasks.length === 0 ? <Body>{taskFilter === 'completed' ? 'Finished tasks will stay here.' : taskFilter === 'archived' ? 'Archived tasks will appear here.' : taskFilter === 'postponed' ? 'No tasks are postponed.' : taskFilter === 'upcoming' ? 'Nothing is scheduled for a later date.' : taskFilter === 'overdue' ? 'You’re caught up on overdue tasks.' : 'Your next priorities will appear here.'}</Body> : visibleTasks.map((item) => <View key={item.id} style={[styles.itemRow, { borderBottomColor: theme.colors.border }]}>
           <Pressable accessibilityRole="checkbox" accessibilityLabel={`${item.state === 'completed' ? 'Reopen' : 'Complete'} ${item.title}`} accessibilityState={{ checked: item.state === 'completed', disabled: readOnly || saving }} disabled={readOnly || saving} onPress={() => void changeItem(item, { state: item.state === 'completed' ? 'active' : 'completed', progressPercent: item.state === 'completed' ? 0 : 100 }, item.state === 'completed' ? 'Task reopened.' : 'Task completed.')} style={[styles.check, { borderColor: item.state === 'completed' ? accent.deep : theme.colors.borderStrong, backgroundColor: item.state === 'completed' ? accent.surface : theme.colors.surface }]}>
             {item.state === 'completed' && <MaterialIcons name="check" size={17} color={accent.deep} />}
           </Pressable>
@@ -1168,7 +1185,7 @@ export function GrowthModuleScreen({ moduleId, sectionId }: { moduleId: GrowthMo
     </>}
 
     <Modal visible={imageEditingSubject !== null} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => setImageEditingSubject(null)} statusBarTranslucent>
-      <View style={[styles.subjectArtworkModal, desktop && styles.subjectArtworkModalDesktop]}>
+      <View style={[styles.subjectArtworkModal, desktop && styles.subjectArtworkModalDesktop, { backgroundColor: theme.colors.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close subject image picker" style={StyleSheet.absoluteFill}
           onPress={() => { if (!savingSubjectArtwork) setImageEditingSubject(null); }} />
         <View style={[styles.subjectArtworkSheet, desktop && styles.subjectArtworkSheetDesktop, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
@@ -1251,7 +1268,7 @@ function StudySessionHistory({ sessions, totalCount, items, timeZone, onLearning
     <View style={sharedStyles.row}><View style={sharedStyles.grow}><Eyebrow>Recent sessions</Eyebrow></View>
       <Text style={[styles.historyCount, { color: theme.colors.inkMuted }]}>{totalCount}</Text>
     </View>
-    {recent.length ? recent.map((session) => <View key={session.id} style={styles.itemRow}>
+    {recent.length ? recent.map((session) => <View key={session.id} style={[styles.itemRow, { borderBottomColor: theme.colors.border }]}>
       <View style={sharedStyles.grow}><Label>{(session.item_id ? items.get(session.item_id)?.title : null) ?? 'Study session'}</Label>
         <Body>{session.completed_at ? new Date(session.completed_at).toLocaleDateString(getAppLocale(), { timeZone, weekday: 'short', month: 'short', day: 'numeric' }) : 'In progress'} · {session.status === 'completed' ? formatDuration(session.duration_seconds ?? 0) : session.status === 'cancelled' ? 'Cancelled' : 'In progress'}</Body>
       </View>
@@ -1261,11 +1278,7 @@ function StudySessionHistory({ sessions, totalCount, items, timeZone, onLearning
 }
 
 function studyRewardMessage(status: string | undefined, minutes: number) {
-  if (status === 'awarded') return `${minutes} min of screen time added.`;
-  if (status === 'pending') return 'The screen-time reward is pending review.';
-  if (status === 'capped') return 'No screen time was added because a reward cap was reached.';
-  if (status === 'rejected') return 'This session was not eligible for a screen-time reward.';
-  return 'The screen-time reward status is not available yet.';
+  return growthRewardOutcome(status ?? 'unavailable', minutes);
 }
 
 function formatMinutes(minutes: number) {
@@ -1364,11 +1377,12 @@ function SummaryMetric({ label, value }: { label: string; value: string }) {
 }
 
 function SessionHistory({ sessions, items, moduleId }: { sessions: GrowthSession[]; items: Map<string, GrowthItem>; moduleId: 'study' | 'read' }) {
+  const { theme } = useBloomTheme();
   const completed = sessions.filter((session) => session.status === 'completed');
   const name = moduleId === 'study' ? 'Study' : 'Reading';
   return <Panel>
     <Eyebrow>Recent {name.toLowerCase()} sessions</Eyebrow>
-    {completed.length === 0 ? <Body>Finished sessions will appear here.</Body> : completed.slice(0, 8).map((session) => <View key={session.id} style={styles.itemRow}>
+    {completed.length === 0 ? <Body>Finished sessions will appear here.</Body> : completed.slice(0, 8).map((session) => <View key={session.id} style={[styles.itemRow, { borderBottomColor: theme.colors.border }]}>
       <View style={sharedStyles.grow}><Label>{(session.item_id ? items.get(session.item_id)?.title : null) ?? name}</Label><Body>{session.completed_at ? new Date(session.completed_at).toLocaleString(getAppLocale()) : ''}</Body></View>
       <Label>{formatDuration(session.duration_seconds ?? 0)}</Label>
     </View>)}
@@ -1454,7 +1468,7 @@ const styles = StyleSheet.create({
   tasksHeroShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(31, 27, 22, 0.57)' },
   tasksHeroContent: { gap: 8 },
   tasksHeroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  tasksHeroEyebrow: { color: 'rgba(255,255,255,0.94)', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 1.3 },
+  tasksHeroEyebrow: { color: 'rgba(255,255,255,0.94)', fontSize: 11, lineHeight: 16, fontWeight: '800' },
   tasksHeroTitle: { color: '#FFFFFF', fontSize: 29, lineHeight: 35, fontWeight: '800', maxWidth: 390 },
   tasksHeroTitleDesktop: { fontSize: 34, lineHeight: 40, maxWidth: 560 },
   tasksHeroSubtitle: { color: 'rgba(255,255,255,0.94)', fontSize: 14, lineHeight: 20, fontWeight: '600', maxWidth: 520 },
@@ -1475,11 +1489,11 @@ const styles = StyleSheet.create({
   studyMetricValue: { fontSize: 23, lineHeight: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
   studyMetricLabel: { fontSize: 12, lineHeight: 17, fontWeight: '600' },
   todayPercent: { fontSize: 28, lineHeight: 34, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  studyPicker: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E4E8F3', paddingTop: 12, gap: 4 },
+  studyPicker: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, gap: 4 },
   subjectCards: { gap: 12, paddingEnd: 3 },
   subjectCard: { width: 286, minHeight: 154, borderWidth: 1, borderRadius: 21, padding: 13, gap: 11 },
   subjectCardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 11 },
-  subjectEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
+  subjectEyebrow: { fontSize: 10, fontWeight: '800' },
   subjectTitle: { fontSize: 18, lineHeight: 23, fontWeight: '800' },
   subjectDetail: { fontSize: 12, lineHeight: 17, fontWeight: '600' },
   subjectCardActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -1489,7 +1503,7 @@ const styles = StyleSheet.create({
   subjectArtworkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   subjectArtworkChoice: { width: '22%', minWidth: 60, minHeight: 78, borderWidth: 1, borderRadius: 14, padding: 6, alignItems: 'center', gap: 4 },
   subjectArtworkLabel: { minHeight: 26, fontSize: 9, lineHeight: 12, fontWeight: '700', textAlign: 'center' },
-  subjectArtworkModal: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(9, 17, 32, 0.48)' },
+  subjectArtworkModal: { flex: 1, justifyContent: 'flex-end' },
   subjectArtworkModalDesktop: { justifyContent: 'center', alignItems: 'center', padding: 24 },
   subjectArtworkSheet: { maxHeight: '92%', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, padding: 20, paddingBottom: 26, gap: 14 },
   subjectArtworkSheetDesktop: { width: '100%', maxWidth: 720, borderRadius: 28 },
@@ -1497,7 +1511,7 @@ const styles = StyleSheet.create({
   subjectArtworkActions: { gap: 8 },
   liveIndicator: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', flexDirection: 'row', gap: 6 },
   liveDot: { width: 7, height: 7, borderRadius: 4 },
-  liveText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
+  liveText: { fontSize: 10, fontWeight: '800' },
   planDone: { fontSize: 13, fontWeight: '800' },
   historyCount: { fontSize: 13, fontWeight: '700' },
   immersiveTitle: { gap: 4, marginBottom: 8 },
@@ -1516,7 +1530,7 @@ const styles = StyleSheet.create({
   taskPriorityGroup: { gap: 8, paddingTop: 4 },
   summaryMetrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   summaryMetric: { width: '46%', flexGrow: 1, flexBasis: '46%', gap: 4 },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E4E8F3', paddingVertical: 10 },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   readingItem: { gap: 10, paddingVertical: 8 },
   actionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   pageEditor: { gap: 8, padding: 12, borderRadius: 14, borderWidth: 1 },

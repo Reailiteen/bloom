@@ -15,6 +15,7 @@ import { isChoiceQuestion, isWrittenQuestion, mergeExamAnswerKey, parseExamQuest
 import { createProtectedKeyValueStorage, isProtectedStorageSupported } from '../lib/protected-storage';
 import { readStudyMaterial, studyWorkspaceEnabled } from '../lib/study-workspace';
 import { useAuth } from '../lib/auth';
+import { useBloomTheme } from '../lib/theme-context';
 
 const builderDraftStorage = studyWorkspaceEnabled
   ? isProtectedStorageSupported() ? createProtectedKeyValueStorage() : null : AsyncStorage;
@@ -50,6 +51,7 @@ export function MockExamPanel({ profileId, items, records, documents = [], initi
   profileId: string; items: GrowthItem[]; records: GrowthRecord[]; documents?: GrowthDocument[]; initialItemId?: string; recoverActive?: boolean; readOnly: boolean; onSaved: () => void;
 }) {
   const { childProfile } = useAuth();
+  const { theme } = useBloomTheme();
   const studyItems = useMemo(() => items.filter((item) => item.module_id === 'study' && item.state !== 'archived'
     && ['subject', 'course', 'lesson', 'assignment'].includes(item.item_type)), [items]);
   const [itemId, setItemId] = useState(initialItemId ?? studyItems[0]?.id ?? '');
@@ -366,7 +368,7 @@ export function MockExamPanel({ profileId, items, records, documents = [], initi
       <Button label={editingQuestionId ? 'Save question changes' : 'Add question to draft'} variant="secondary" disabled={busy || readOnly} onPress={addQuestion} />
       {!readOnly && draftQuestions.length > 0 && <View style={sharedStyles.column}>
         <Label>Draft questions · {draftQuestions.length}{studyWorkspaceEnabled ? ' · ' + draftQuestions.reduce((sum, question) => sum + (question.marks ?? 1), 0) + ' marks' : ''}</Label>
-        {draftQuestions.map((question, index) => <View key={question.id} style={styles.record}>
+        {draftQuestions.map((question, index) => <View key={question.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
           <View style={sharedStyles.grow}><Label>{index + 1}. {question.prompt}</Label><Body>{questionTypeLabel[question.type]}{studyWorkspaceEnabled ? ' · ' + (question.marks ?? 1) + ' marks' : ''}</Body></View>
           {studyWorkspaceEnabled && <View style={styles.choiceRow}>
             <Button label="Duplicate" variant="tertiary" disabled={busy || readOnly || draftQuestions.length >= 50} onPress={() =>
@@ -390,7 +392,7 @@ export function MockExamPanel({ profileId, items, records, documents = [], initi
           <Button label={showPreview ? 'Close preview' : 'Preview exam'} variant="tertiary" disabled={!draftQuestions.length}
             onPress={() => setShowPreview(!showPreview)} />
         </View>
-        {showPreview && draftQuestions.map((question, index) => <View key={question.id} style={styles.record}>
+        {showPreview && draftQuestions.map((question, index) => <View key={question.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
           <Label>{index + 1}. {question.prompt}</Label>
           {question.options.map((choice) => <Body key={choice}>{choice}</Body>)}
         </View>)}
@@ -473,10 +475,10 @@ export function MockExamPanel({ profileId, items, records, documents = [], initi
     {!studyWorkspaceEnabled && childProfile && examsNeedAi && !consentReady && <Body>Short-answer assessment also needs parent eligibility and consent in Family Space. Objective questions remain available.</Body>}
     {error && <ErrorText>{error}</ErrorText>}{notice && <Body>{notice}</Body>}
     <Label>Saved exams</Label>
-    {exams.length === 0 ? <Body>Add questions and save a mock exam to begin.</Body> : exams.map(({ record, definition }) => <View key={record.id} style={styles.record}>
+    {exams.length === 0 ? <Body>Add questions and save a mock exam to begin.</Body> : exams.map(({ record, definition }) => <View key={record.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
       <Label>{record.title} · {definition.questions.length} questions · {definition.time_limit_minutes} min</Label>
       <Body>Source / rubric: {String(record.metadata.source_reference ?? 'Not set')}</Body>
-      {examAttempts.filter((attempt) => attempt.examId === record.id).slice(0, 3).map(({ record: attemptRecord, parsed }) => <View key={attemptRecord.id} style={styles.record}>
+      {examAttempts.filter((attempt) => attempt.examId === record.id).slice(0, 3).map(({ record: attemptRecord, parsed }) => <View key={attemptRecord.id} style={[styles.record, { borderTopColor: theme.colors.border }]}>
         <Label>{parsed ? `${parsed.score}% · ${new Date(attemptRecord.created_at).toLocaleString(getAppLocale())}` : 'Attempt saved'}</Label>
         {parsed?.uncertainty && <Body>{parsed.uncertainty}</Body>}
         {parsed?.results.map((result) => <View key={result.question_id}>
@@ -519,5 +521,5 @@ function clockNow() {
 const styles = StyleSheet.create({
   choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   row: { ...sharedStyles.row, alignItems: 'center' },
-  record: { gap: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E4E8F3' },
+  record: { gap: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
 });

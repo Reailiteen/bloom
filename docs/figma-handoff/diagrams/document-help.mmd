@@ -1,0 +1,11 @@
+flowchart TD
+ A[Study Documents] --> B[Select authorized file]
+ B --> C{Processing ready?}
+ C -->|Failed/no text| D[Explain issue / retry / remove]
+ C -->|Ready/partial| E{Consent and age eligibility?}
+ E -->|No| F[Show privacy controls]
+ E -->|Yes| G[Ask question]
+ G --> H{Source passages found?}
+ H -->|Yes| I[Cited answer]
+ H -->|No| J[Explain no supported citation]
+ I --> K[Open citation / continue tutor]

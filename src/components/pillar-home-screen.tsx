@@ -1,4 +1,4 @@
-import { getAppLocale } from '../lib/locale-context';
+import { getAppLocale, useLocale } from '../lib/locale-context';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useState } from 'react';
@@ -35,7 +35,8 @@ function ExerciseHomeScreen() {
   const routeSection = Array.isArray(params.section) ? params.section[0] : params.section;
   const desktop = useIsDesktopLayout();
   const { plans, activeWorkout, workoutAnalytics, creditSettings, creditsEnabled, loading, error, refresh } = useBloom();
-  const { theme } = useBloomTheme();
+  const { theme, mode } = useBloomTheme();
+  const { isRTL } = useLocale();
   const colors = theme.modules.exercise;
   const [localSection, setLocalSection] = useState<ExerciseSection>(isExerciseSection(routeSection) && routeSection !== 'library' ? routeSection : 'today');
   const selectedRouteSection = isExerciseSection(routeSection) && routeSection !== 'library' ? routeSection : null;
@@ -84,19 +85,19 @@ function ExerciseHomeScreen() {
 
   return <Screen safeAreaTop={false}>
     {section === 'today' && <ImageBackground source={bloomPillarCollectionImages.exercise} resizeMode="cover" imageStyle={styles.heroImage} style={styles.hero}>
-      <View style={styles.heroShade} />
+      <View style={[styles.heroShade, { backgroundColor: mode === 'dark' ? 'rgba(10,16,12,0.6)' : mode === 'highContrast' ? 'rgba(0,0,0,0.62)' : 'rgba(26,35,27,0.44)' }]} />
       <View style={styles.heroContent}>
         <View style={styles.heroTopRow}>
-          <Text style={styles.heroEyebrow}>Move. Train. Grow.</Text>
+          <Text style={[styles.heroEyebrow, { letterSpacing: isRTL ? 0 : 1.2 }]}>Move. Train. Grow.</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Search the exercise library" accessibilityHint="Opens the exercise library."
-            onPress={() => router.push('/library' as Href)} style={({ pressed }) => [styles.heroSearch, pressed && styles.pressed]}>
+            onPress={() => router.push('/library' as Href)} style={({ pressed }) => [styles.heroSearch, { backgroundColor: theme.colors.surface }, pressed && styles.pressed]}>
             <MaterialIcons name="search" size={22} color={colors.deep} />
           </Pressable>
         </View>
         <Text style={styles.heroTitle}>{activeWorkout ? 'Pick up where you left off.' : 'A little movement goes a long way.'}</Text>
         <Text style={styles.heroSubtitle}>{activeWorkout ? 'Your workout is ready to continue.' : 'Build consistency, one workout at a time.'}</Text>
         {!activeWorkout && <Pressable accessibilityRole="button" onPress={() => scheduledToday[0] ? void startPlan(scheduledToday[0].id) : selectSection('plans')}
-          disabled={Boolean(startingId)} style={({ pressed }) => [styles.heroAction, pressed && styles.pressed]}>
+          disabled={Boolean(startingId)} style={({ pressed }) => [styles.heroAction, { backgroundColor: theme.colors.surface }, pressed && styles.pressed]}>
           <Text style={[styles.heroActionText, { color: colors.deep }]}>{scheduledToday[0] ? 'Start today’s workout' : 'View plans'}</Text>
           {startingId ? <ActivityIndicator color={colors.deep} /> : <MaterialIcons name="arrow-forward" size={18} color={colors.deep} />}
         </Pressable>}
@@ -187,7 +188,7 @@ function ExerciseHomeScreen() {
     {!loading && !error && section === 'plans' && <>
       <View style={styles.sectionTitleRow}>
         <View style={sharedStyles.grow}><Eyebrow>Make room to move</Eyebrow><Heading>Your plans</Heading></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Create workout plan" onPress={() => router.push('/new-plan' as Href)} style={[styles.addButton, { backgroundColor: colors.surface }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Create workout plan" onPress={() => router.push('/new-plan' as Href)} style={[styles.addButton, { backgroundColor: colors.surface, borderColor: theme.colors.border }]}>
           <MaterialIcons name="add" size={22} color={colors.deep} />
         </Pressable>
       </View>
@@ -326,14 +327,14 @@ function PlanCard({ plan, active, activeWorkout, starting, onStart, onEdit }: {
 const styles = StyleSheet.create({
   hero: { minHeight: 184, borderRadius: 28, overflow: 'hidden', justifyContent: 'flex-end', padding: 20 },
   heroImage: { borderRadius: 28 },
-  heroShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17, 29, 44, 0.42)' },
+  heroShade: { ...StyleSheet.absoluteFill },
   heroContent: { gap: 7, alignItems: 'flex-start' },
   heroTopRow: { width: '100%', minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  heroSearch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.96)' },
-  heroEyebrow: { color: '#F4F7FC', fontSize: 11, lineHeight: 16, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
+  heroSearch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  heroEyebrow: { color: '#F4F7FC', fontSize: 11, lineHeight: 16, fontWeight: '800', textTransform: 'uppercase' },
   heroTitle: { color: '#FFFFFF', fontSize: 24, lineHeight: 29, fontWeight: '800', maxWidth: 430 },
   heroSubtitle: { color: '#F4F7FC', fontSize: 14, lineHeight: 19 },
-  heroAction: { minHeight: 42, marginTop: 3, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  heroAction: { minHeight: 42, marginTop: 3, paddingHorizontal: 14, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   heroActionText: { fontSize: 13, lineHeight: 18, fontWeight: '800' },
   localNav: { flexDirection: 'row', borderWidth: 1, borderRadius: 18, padding: 4, gap: 3 },
   localNavItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingHorizontal: 4 },
@@ -342,8 +343,8 @@ const styles = StyleSheet.create({
   smallIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   summary: { flexDirection: 'row', gap: 4 },
   metric: { flex: 1, gap: 4, paddingTop: 8 },
-  metricValue: { color: '#141B35', fontSize: 26, lineHeight: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  metricLabel: { color: '#71809B', fontSize: 12, lineHeight: 17, fontWeight: '600' },
+  metricValue: { fontSize: 26, lineHeight: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  metricLabel: { fontSize: 12, lineHeight: 17, fontWeight: '600' },
   exercisePreview: { gap: 8, paddingVertical: 4 },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   previewDot: { width: 7, height: 7, borderRadius: 4 },
@@ -360,7 +361,7 @@ const styles = StyleSheet.create({
   recentEmpty: { paddingVertical: 4 },
   progressStats: { flexDirection: 'row', gap: 8, paddingTop: 3 },
   progressStat: { flex: 1, gap: 2 },
-  addButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DCE8DF' },
+  addButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   iconAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
   planPreview: { fontSize: 13, lineHeight: 18 },
   moreGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

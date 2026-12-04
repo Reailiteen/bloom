@@ -1,0 +1,15 @@
+flowchart TD
+ A[Competitions] --> B{Display name ready?}
+ B -->|No| C[Privacy settings]
+ B -->|Yes| D[Create private event or public draft]
+ D --> E{Admin?}
+ E -->|Yes| F[Publish draft]
+ E -->|No| G[Keep private event]
+ F --> H[Invite/join by friend/code/link]
+ G --> H
+ H --> I{Adult or child?}
+ I -->|Adult| J[Join if eligible]
+ I -->|Child| K[Parent approval request]
+ J --> L[Standings/results]
+ K --> M[Guardian decision]
+ M --> L

@@ -106,12 +106,11 @@ struct BloomFilterHost {
       case "uninstall":
         response = try await uninstall()
       case "upgradeInstalledFilter":
-        let filter = BloomFilterController.shared
-        if try await filter.status().enabled {
-          response = FilterResponse(ok: true, status: try await filter.activate(installBrowserBridge: false).rawValue)
-        } else {
-          response = FilterResponse(ok: true, status: "disabled")
+        if MacInstallationPresence.isApplicationsPath(Bundle.main.bundleURL) {
+          _ = try? MacTrashWatcherInstaller.installOrUpdateFromMainBundle()
         }
+        let upgradeStatus = try await BloomFilterController.shared.upgradeInstalledExtensionIfNeeded()
+        response = FilterResponse(ok: true, status: upgradeStatus)
       case "inspectBundle":
         response = FilterResponse(ok: true, status: Bundle.main.bundleIdentifier ?? "unbundled",
           appService: Bundle.main.object(forInfoDictionaryKey: "BloomAppGroup") == nil ? "missingGroup" : "groupConfigured")
@@ -128,6 +127,9 @@ struct BloomFilterHost {
         try MacSecureStorage.delete(key)
         response = FilterResponse(ok: true, status: "deleted")
       case "activate":
+        if MacInstallationPresence.isApplicationsPath(Bundle.main.bundleURL) {
+          _ = try? MacTrashWatcherInstaller.installOrUpdateFromMainBundle()
+        }
         let value = try await BloomFilterController.shared.activate()
         response = FilterResponse(ok: true, status: value.rawValue)
       case "start":
@@ -372,6 +374,9 @@ struct BloomFilterHost {
         try BloomAppController.shared.clearUsage(user: user, session: session)
         response = FilterResponse(ok: true, status: "cleared")
       case "activateApps":
+        if MacInstallationPresence.isApplicationsPath(Bundle.main.bundleURL) {
+          _ = try? MacTrashWatcherInstaller.installOrUpdateFromMainBundle()
+        }
         response = FilterResponse(ok: true, status: try await BloomAppController.shared.activate())
       case "chooseApp":
         let selected = try BloomAppController.shared.chooseApp()
@@ -469,56 +474,8 @@ struct BloomFilterHost {
   }
 
   @MainActor private static func uninstall() async throws -> FilterResponse {
-    let app = Bundle.main.bundleURL.standardizedFileURL
-    guard Bundle.main.bundleIdentifier == MacInstallationPresence.bundleID,
-      MacInstallationPresence.isApplicationsPath(app) else { throw HostError.invalidRequest }
-    let alert = NSAlert()
-    alert.messageText = "Uninstall Bloom from this Mac?"
-    alert.informativeText = "This removes the protections Bloom installed on this Mac and moves Bloom to Trash."
-    alert.addButton(withTitle: "Uninstall Bloom")
-    alert.addButton(withTitle: "Cancel")
-    guard alert.runModal() == .alertFirstButtonReturn else { return FilterResponse(ok: true, status: "cancelled") }
-
-    let broker = BloomPolicyBrokerController.shared
-    let group = BloomAppGroup.identifier.flatMap(UserDefaults.init(suiteName:))
-    let hostsURL = URL(fileURLWithPath: "/private/etc/hosts")
-    let hostsFile = try FileHandle(forReadingFrom: hostsURL)
-    defer { try? hostsFile.close() }
-    let hosts = try hostsFile.read(upToCount: 1_048_577) ?? Data()
-    guard hosts.count <= 1_048_576 else { throw HostError.hostsUnsafe }
-    var needsHostsCleanup = group?.bool(forKey: "hostsFallbackExpected") == true ||
-      String(decoding: hosts, as: UTF8.self).localizedCaseInsensitiveContains("# BEGIN BLOOM MANAGED")
-    if broker.status() == "active" {
-      guard try await broker.ensureRegistered() == "active" else { throw HostError.hostsServiceUnavailable }
-      let status = await withCheckedContinuation { continuation in
-        MacPolicyBrokerClient.shared.hostsCleanupNeeded { continuation.resume(returning: $0) }
-      }
-      guard status == "clear" || status == "needed" else { throw HostError.hostsUncertain }
-      needsHostsCleanup = needsHostsCleanup || status == "needed"
-    }
-    if needsHostsCleanup {
-      guard try await broker.ensureRegistered() == "active" else { throw HostError.hostsServiceUnavailable }
-      let grant = try MacHostsAdminGrant.request()
-      let authorization = try grant.externalForm()
-      let result = await withCheckedContinuation { continuation in
-        MacPolicyBrokerClient.shared.cleanupHosts(authorization: authorization) { continuation.resume(returning: $0) }
-      }
-      withExtendedLifetime(grant) {}
-      guard result == "cleaned" else { throw HostError.hostsUncertain }
-    }
-
-    let filter = BloomFilterController.shared
-    try await filter.removeConfigurationForUninstall()
-    guard MacSharedPreferences.write(["websiteBlockingEnabled": false, "appBlockingEnabled": false],
-      removing: ["creditBoot", "creditDeadlineMillis", "hostsFallbackExpected",
-        "usageTargetDomain", "browserExtensionHeartbeats"]) else { throw HostError.invalidRequest }
-    try MacBrowserBridgeInstaller.removeOwnedRegistrations()
-    try await BloomAppController.shared.unregisterMonitorForUninstall()
-    try await broker.unregisterForUninstall()
-    let result = try await filter.deactivateForUninstall()
-    guard result != .needsApproval else { throw HostError.uninstallNeedsApproval }
-    try FileManager.default.trashItem(at: app, resultingItemURL: nil)
-    return FilterResponse(ok: true, status: "trashed")
+    let outcome = try await MacUninstaller.runInteractiveUninstall()
+    return FilterResponse(ok: true, status: outcome == .cancelled ? "cancelled" : "trashed")
   }
 
   @MainActor private static func openEasyHosts(profileID: String, sessionID: String, deviceKey: String, accessToken: String) async throws {

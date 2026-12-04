@@ -10,6 +10,7 @@
     "ios": {
       "appleTeamId": "SSYR69RTPK",
       "bundleIdentifier": "com.focusflow.focusFlowFlutter",
+      "buildNumber": "2",
       "icon": "./assets/expo.icon"
     },
     "android": {
@@ -42,7 +43,8 @@
       ],
       "./plugins/with-bloom-blocking",
       "expo-secure-store",
-      "expo-asset"
+      "expo-asset",
+      "@sentry/react-native"
     ],
     "experiments": {
       "typedRoutes": true

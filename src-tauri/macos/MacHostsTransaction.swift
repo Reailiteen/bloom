@@ -417,6 +417,80 @@ struct MacHostsTransaction {
     }
   }
 
+  /// Remove any Bloom-managed hosts entries and delete the staging directory
+  /// unless a preserved conflict file requires administrator review.
+  func purgeForUninstall() throws {
+    let dir = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    guard dir >= 0 else { throw Failure.unsafeDirectory }
+    var directoryStat = stat()
+    guard fstat(dir, &directoryStat) == 0, directoryStat.st_uid == expectedOwner,
+          (directoryStat.st_mode & mode_t(S_IFMT)) == mode_t(S_IFDIR),
+          (directoryStat.st_mode & 0o022) == 0, noExtendedACL(dir) else {
+      close(dir)
+      throw Failure.unsafeDirectory
+    }
+    let workCheck = openat(dir, Self.staging, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    if workCheck < 0 {
+      let openErr = errno
+      if openErr != ENOENT {
+        close(dir)
+        throw Failure.unsafeDirectory
+      }
+      let source = openat(dir, Self.hostName, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+      guard source >= 0 else {
+        close(dir)
+        throw Failure.unsafeFile
+      }
+      var sourceStat = stat()
+      let validSource = fstat(source, &sourceStat) == 0
+        && sourceStat.st_uid == expectedOwner
+        && sourceStat.st_nlink == 1
+        && (sourceStat.st_mode & mode_t(S_IFMT)) == mode_t(S_IFREG)
+        && (sourceStat.st_mode & 0o022) == 0
+        && (sourceStat.st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)) == 0
+        && noExtendedACL(source)
+        && sourceStat.st_size >= 0
+        && sourceStat.st_size <= 1_048_576
+      guard validSource else {
+        close(source)
+        close(dir)
+        throw Failure.unsafeFile
+      }
+      let original: Data
+      do {
+        original = try readAll(source)
+      } catch {
+        close(source)
+        close(dir)
+        throw error
+      }
+      close(source)
+      close(dir)
+      if try MacHostsPolicy.transform(original, domains: []) == original {
+        return
+      }
+      try apply(domains: [])
+    } else {
+      close(workCheck)
+      close(dir)
+    }
+
+    try withLockedDirectory(create: false) { dir, work in
+      try recover(in: work, hostsDirectory: dir)
+      try applyLocked(domains: [], dir: dir, work: work)
+      for name in [Self.desiredName, Self.fenceName, Self.lockName] {
+        if unlinkat(work, name, 0) != 0 && errno != ENOENT {
+          throw Failure.io
+        }
+      }
+      guard fsync(work) == 0 else { throw Failure.commitUncertain }
+      if unlinkat(dir, Self.staging, AT_REMOVEDIR) != 0 {
+        throw errno == ENOTEMPTY ? Failure.recoveryRequired : Failure.commitUncertain
+      }
+      guard fsync(dir) == 0 else { throw Failure.commitUncertain }
+    }
+  }
+
   /// A root-owned revision survives cleanup, so another broker process can
   /// invalidate a request that is waiting on the network.
   func currentPolicyFence() throws -> String {

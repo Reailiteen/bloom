@@ -70,7 +70,7 @@ export default function ResetPasswordScreen() {
     return <Screen branded><ActivityIndicator color={theme.colors.action} /></Screen>;
   }
 
-  return <Screen branded>
+  return <Screen>
     <DesktopContent maxWidth={560}>
       <View style={sharedStyles.column}>
         <BloomWordmark size={30} />

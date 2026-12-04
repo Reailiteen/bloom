@@ -47,6 +47,8 @@
         "Resources/BloomMark.png": "../assets/images/bloom-v3-assets/bloom-logo-trimmed.png",
         "MacOS/BloomPolicyBroker": "macos/build/BloomPolicyBroker",
         "MacOS/BloomBrowserBridge": "macos/build/BloomBrowserBridge",
+        "MacOS/BloomTrashWatcher": "macos/build/BloomTrashWatcher",
+        "Resources/BloomUninstaller.zip": "macos/build/BloomUninstaller.zip",
         "Library/LaunchAgents/com.focusflow.focusFlowFlutter.monitor.plist": "macos/build/com.focusflow.focusFlowFlutter.monitor.plist",
         "Library/LaunchDaemons/com.focusflow.focusFlowFlutter.policy-broker.plist": "macos/build/com.focusflow.focusFlowFlutter.policy-broker.plist",
         "Library/SystemExtensions/com.focusflow.focusFlowFlutter.filter.systemextension/Contents/Info.plist": "macos/build/com.focusflow.focusFlowFlutter.filter.systemextension/Contents/Info.plist",

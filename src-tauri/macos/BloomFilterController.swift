@@ -35,6 +35,10 @@ final class BloomFilterController: NSObject, @preconcurrency OSSystemExtensionRe
       }
       throw FilterError.policyBrokerNotResponding
     }
+    return try await submitActivationRequest()
+  }
+
+  private func submitActivationRequest() async throws -> Activation {
     if !BloomFilterActivationPolicy.shouldSubmitRequest(alreadyActive: activation == .active) {
       return .active
     }
@@ -47,6 +51,50 @@ final class BloomFilterController: NSObject, @preconcurrency OSSystemExtensionRe
       request.delegate = self
       OSSystemExtensionManager.shared.submitRequest(request)
     }
+  }
+
+  func installedExtensionRecords() async throws -> [BloomFilterActivationPolicy.InstalledExtensionRecord] {
+    try await withCheckedThrowingContinuation { continuation in
+      let lookup = ExtensionPropertiesLookup(identifier: Self.extensionIdentifier, continuation: continuation)
+      lookup.start()
+    }
+  }
+
+  func hasInstalledExtension() async -> Bool {
+    BloomFilterActivationPolicy.hasActiveOrPendingExtension((try? await installedExtensionRecords()) ?? [])
+  }
+
+  func upgradeInstalledExtensionIfNeeded() async throws -> String {
+    guard MacInstallationPresence.isApplicationsPath(Bundle.main.bundleURL) else {
+      return "notInApplications"
+    }
+    let plistURL = Bundle.main.bundleURL
+      .appendingPathComponent("Contents/Library/SystemExtensions/\(Self.extensionIdentifier).systemextension/Contents/Info.plist")
+    let info = NSDictionary(contentsOf: plistURL) as? [String: Any]
+    let shortVer = (info?["CFBundleShortVersionString"] as? String) ?? ""
+    let ver = (info?["CFBundleVersion"] as? String) ?? ""
+
+    let records = try await installedExtensionRecords()
+    let webStatus = try? await status()
+    let hasConfig = webStatus?.enabled == true || !((webStatus?.domains) ?? []).isEmpty
+
+    if BloomFilterActivationPolicy.needsInstalledExtensionUpgrade(
+      records: records,
+      bundledShortVersion: shortVer,
+      bundledVersion: ver
+    ) {
+      let activationResult = try await submitActivationRequest()
+      if webStatus?.enabled == true {
+        _ = try? await BloomAppController.shared.ensureMonitor()
+        _ = try? await BloomPolicyBrokerController.shared.ensureRegistered()
+      }
+      return activationResult.rawValue
+    } else if webStatus?.enabled == true {
+      _ = try? await BloomAppController.shared.ensureMonitor()
+      _ = try? await BloomPolicyBrokerController.shared.ensureRegistered()
+      return "upToDate"
+    }
+    return hasConfig ? "upToDate" : "notInstalled"
   }
 
   func start(domains: [String]) async throws {
@@ -349,5 +397,71 @@ final class BloomFilterController: NSObject, @preconcurrency OSSystemExtensionRe
       case .parentRulesActive: return "Parent-set website rules must remain enabled."
       }
     }
+  }
+}
+
+@MainActor
+private final class ExtensionPropertiesLookup: NSObject, @preconcurrency OSSystemExtensionRequestDelegate {
+  private let identifier: String
+  private var continuation: CheckedContinuation<[BloomFilterActivationPolicy.InstalledExtensionRecord], Error>?
+  private var retainedSelf: ExtensionPropertiesLookup?
+
+  init(
+    identifier: String,
+    continuation: CheckedContinuation<[BloomFilterActivationPolicy.InstalledExtensionRecord], Error>
+  ) {
+    self.identifier = identifier
+    self.continuation = continuation
+  }
+
+  func start() {
+    retainedSelf = self
+    let request = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: identifier, queue: .main)
+    request.delegate = self
+    OSSystemExtensionManager.shared.submitRequest(request)
+  }
+
+  func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) {}
+
+  func request(
+    _ request: OSSystemExtensionRequest,
+    actionForReplacingExtension existing: OSSystemExtensionProperties,
+    withExtension ext: OSSystemExtensionProperties
+  ) -> OSSystemExtensionRequest.ReplacementAction {
+    .cancel
+  }
+
+  func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {
+    finish(.success([]))
+  }
+
+  func request(_ request: OSSystemExtensionRequest, foundProperties properties: [OSSystemExtensionProperties]) {
+    let records = properties.map {
+      BloomFilterActivationPolicy.InstalledExtensionRecord(
+        bundleShortVersion: $0.bundleShortVersion,
+        bundleVersion: $0.bundleVersion,
+        isEnabled: $0.isEnabled,
+        isAwaitingUserApproval: $0.isAwaitingUserApproval,
+        isUninstalling: $0.isUninstalling
+      )
+    }
+    finish(.success(records))
+  }
+
+  func request(_ request: OSSystemExtensionRequest, didFailWithError error: Error) {
+    let detail = error as NSError
+    if detail.domain == OSSystemExtensionErrorDomain,
+       detail.code == OSSystemExtensionError.Code.extensionNotFound.rawValue {
+      finish(.success([]))
+    } else {
+      finish(.failure(error))
+    }
+  }
+
+  private func finish(_ result: Result<[BloomFilterActivationPolicy.InstalledExtensionRecord], Error>) {
+    let pending = continuation
+    continuation = nil
+    retainedSelf = nil
+    pending?.resume(with: result)
   }
 }

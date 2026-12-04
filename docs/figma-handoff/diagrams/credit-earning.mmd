@@ -1,0 +1,11 @@
+flowchart TD
+ A[Exercise / Study / Read / Tasks] --> B[Submit completion with stable activity ID]
+ B --> C{Server validates rule, minimum and cap}
+ C -->|Eligible| D{Guardian approval?}
+ D -->|No| E[One ledger award]
+ D -->|Yes| F[Pending approval]
+ C -->|Rule off/ineligible| G[Show zero-award reason]
+ C -->|Cap reached| H[Show capped result]
+ B -->|Offline| I[Pending queue; no award yet]
+ E --> J[Refresh shared balance/history]
+ F --> J

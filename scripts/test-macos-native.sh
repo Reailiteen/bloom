@@ -44,6 +44,8 @@ run_check TLSHostnameCheck "$source_dir/filter/WebsiteRules.swift" "$source_dir/
 run_check HTTPHostnameCheck "$source_dir/filter/WebsiteRules.swift" "$source_dir/filter/HTTPHostname.swift" "$test_dir/HTTPHostnameCheck.swift"
 run_check OutboundFlowInspectorCheck "$source_dir/filter/WebsiteRules.swift" "$source_dir/filter/TLSHostname.swift" "$source_dir/filter/HTTPHostname.swift" "$source_dir/filter/OutboundFlowInspector.swift" "$test_dir/OutboundFlowInspectorCheck.swift"
 run_check BloomFilterActivationPolicyCheck "$source_dir/BloomFilterActivationPolicy.swift" "$test_dir/BloomFilterActivationPolicyCheck.swift"
+run_check MacLocalDataCleanerCheck "$source_dir/BloomAppGroup.swift" "$source_dir/MacInstallationPresence.swift" "$source_dir/MacLocalDataCleaner.swift" "$test_dir/MacLocalDataCleanerCheck.swift"
+run_check MacTrashWatcherCheck "$source_dir/BloomAppGroup.swift" "$source_dir/MacInstallationPresence.swift" "$source_dir/MacTrashWatcherInstaller.swift" "$test_dir/MacTrashWatcherCheck.swift"
 run_check BloomWebsiteCleanupPolicyCheck "$source_dir/BloomWebsiteCleanupPolicy.swift" "$test_dir/BloomWebsiteCleanupPolicyCheck.swift"
 run_check MacUsageCheck "$source_dir/BloomAppGroup.swift" "$source_dir/filter/FilterCreditClock.swift" "$source_dir/MacUsageStore.swift" "$test_dir/MacUsageCheck.swift"
 run_check MacWebsiteUsageAccessCheck "$source_dir/BloomAppGroup.swift" "$source_dir/filter/WebsiteRules.swift" "$source_dir/filter/FilterCreditClock.swift" "$source_dir/filter/MacFlowSource.swift" "$source_dir/MacPolicyBroker.swift" "$source_dir/MacPolicyBrokerClient.swift" "$source_dir/MacUsageStore.swift" "$source_dir/MacWebsiteUsageAccess.swift" "$test_dir/MacWebsiteUsageAccessCheck.swift"
@@ -64,7 +66,18 @@ xcrun swiftc -O -parse-as-library -emit-library -module-name BloomFilterHost \
   "$source_dir/BloomPolicyBrokerController.swift" \
   "$source_dir/BloomPolicyBrokerReadiness.swift" "$source_dir/MacSecureStorage.swift" \
   "$source_dir/MacSharedPreferences.swift" "$source_dir/MacDisplayBalance.swift" "$source_dir/MacBrowserPolicyProfile.swift" "$source_dir/MacBrowserBridgeInstaller.swift" "$source_dir/SupabaseCreditGrant.swift" "$source_dir/SupabaseUsageGrant.swift" "$source_dir/BloomFilterActivationPolicy.swift" \
-  "$source_dir/BloomWebsiteCleanupPolicy.swift" "$source_dir/MacHostsLifecycle.swift" "$source_dir/BloomFilterHost.swift" -lbsm -o "$temporary_dir/libBloomFilterHost.dylib"
+  "$source_dir/BloomWebsiteCleanupPolicy.swift" "$source_dir/MacHostsLifecycle.swift" "$source_dir/MacLocalDataCleaner.swift" "$source_dir/MacTrashWatcherInstaller.swift" "$source_dir/MacUninstaller.swift" "$source_dir/BloomFilterHost.swift" -lbsm -o "$temporary_dir/libBloomFilterHost.dylib"
+xcrun swiftc -typecheck -parse-as-library \
+  "$source_dir/BloomAppGroup.swift" "$source_dir/MacInstallationPresence.swift" "$source_dir/MacTrashWatcherInstaller.swift" "$source_dir/BloomTrashWatcher.swift"
+xcrun swiftc -typecheck -parse-as-library \
+  "$source_dir/BloomAppGroup.swift" "$source_dir/MacInstallationPresence.swift" "$source_dir/filter/WebsiteRules.swift" "$source_dir/filter/FilterCreditClock.swift" \
+  "$source_dir/filter/MacFlowSource.swift" "$source_dir/MacPolicyBroker.swift" "$source_dir/MacPolicyBrokerClient.swift" "$source_dir/MacHostsAuthorization.swift" \
+  "$source_dir/MacAppRules.swift" "$source_dir/MacInstalledApps.swift" "$source_dir/MacBrowserURL.swift" "$source_dir/MacBrowserAddress.swift" \
+  "$source_dir/MacServiceRegistrationPolicy.swift" "$source_dir/MacUsageStore.swift" "$source_dir/BloomAppController.swift" "$source_dir/BloomFilterController.swift" \
+  "$source_dir/BloomPolicyBrokerController.swift" "$source_dir/BloomPolicyBrokerReadiness.swift" "$source_dir/MacSharedPreferences.swift" "$source_dir/MacDisplayBalance.swift" \
+  "$source_dir/MacBrowserPolicyProfile.swift" "$source_dir/MacBrowserBridgeInstaller.swift" "$source_dir/MacSecureStorage.swift" "$source_dir/BloomFilterActivationPolicy.swift" \
+  "$source_dir/BloomWebsiteCleanupPolicy.swift" "$source_dir/MacLocalDataCleaner.swift" "$source_dir/MacTrashWatcherInstaller.swift" "$source_dir/MacUninstaller.swift" \
+  "$source_dir/BloomUninstallerMain.swift"
 xcrun swiftc -typecheck -parse-as-library \
   "$source_dir/BloomAppGroup.swift" "$source_dir/filter/WebsiteRules.swift" "$source_dir/filter/FilterCreditClock.swift" \
   "$source_dir/MacUsageStore.swift" "$source_dir/MacDisplayBalance.swift" "$source_dir/MacInstallationPresence.swift" "$source_dir/safari-extension/SafariWebExtensionHandler.swift"

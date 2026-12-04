@@ -16,6 +16,7 @@ import {
   type WorkoutPlan,
 } from './bloom';
 import { createProfileQueryCoordinator, loadSectionsIndependently } from './bloom-data-cache';
+import { subscribeToWalletRefresh } from './wallet-refresh-signal';
 import { isMacDesktop } from './macos-blocking';
 import { cancelBlockingRulesSync, syncBlockingRules, type BlockingRulesPlatform } from './blocking-rules-sync';
 import type { ChildRule } from './family';
@@ -102,6 +103,8 @@ export function BloomProvider({ userId, children }: PropsWithChildren<{ userId: 
   // Load the authenticated user's data when this provider mounts.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => subscribeToWalletRefresh(refresh), [refresh]);
 
   useEffect(() => {
     if (Platform.OS !== 'ios' && Platform.OS !== 'android') return;

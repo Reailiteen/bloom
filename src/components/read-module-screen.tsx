@@ -1,4 +1,4 @@
-import { getAppLocale } from '../lib/locale-context';
+import { getAppLocale, useLocale } from '../lib/locale-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
@@ -30,7 +30,7 @@ import {
 } from './read-workflow-helpers';
 import { WeeklyPillarPlanner } from './weekly-pillar-planner';
 import {
-  cancelGrowthSession, createReadingItem, finishGrowthSession, formatElapsed, getReadingStatus, GrowthDataQueryError, loadGrowthDocuments, loadGrowthModule,
+  cancelGrowthSession, createReadingItem, finishGrowthSession, formatElapsed, getReadingStatus, growthRewardOutcome, GrowthDataQueryError, loadGrowthDocuments, loadGrowthModule,
   isGrowthRevisionConflict, loadGrowthRewardEvent, loadGrowthRewards, loadReadSessionsSince, loadWeeklyPillarGoals, startGrowthSession,
   updateGrowthReadingDetails, type GrowthDocument, type GrowthItem, type GrowthRecord, type GrowthRewardEvent,
   type GrowthRewardRule, type GrowthSession, type ReadingKind, type ReadingStatus, type WeeklyPillarGoal,
@@ -53,8 +53,9 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
   const section: ReadSection = (localTabs.some((tab) => tab.id === routeSection) || ['item', 'add', 'edit', 'session', 'session-complete'].includes(routeSection ?? '')
     ? routeSection : 'today') as ReadSection;
   const { profileId } = useAuth();
-  const { creditSettings } = useBloom();
-  const { theme } = useBloomTheme();
+  const { creditSettings, creditsEnabled } = useBloom();
+  const { theme, mode } = useBloomTheme();
+  const { isRTL } = useLocale();
   const desktop = useIsDesktopLayout();
   const desktopColumns = useIsDesktopColumns();
   const accent = theme.modules.read;
@@ -204,7 +205,9 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
           const event = await loadGrowthRewardEvent(profileId, 'read', activeSession.id);
           const rule = rewards.rules.find((entry) => entry.module_id === 'read');
           if (event) { rewardStatus = event.status; rewardMinutes = event.awarded_minutes; }
-          else rewardStatus = rule?.enabled ? 'unavailable' : 'not_eligible';
+          else if (!creditsEnabled) rewardStatus = 'credits_disabled';
+          else if (rule && !rule.enabled) rewardStatus = 'rewards_disabled';
+          else rewardStatus = 'not_eligible';
         } catch { /* The server-confirmed session remains valid if wallet status cannot be read. */ }
       }
       await refresh();
@@ -385,10 +388,10 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
 
     {!loading && !error && section === 'today' && <>
       <ImageBackground source={bloomPillarCollectionImages.read} resizeMode="cover" imageStyle={styles.heroImage} style={[styles.hero, desktop && styles.heroDesktop]}>
-        <View style={styles.heroShade} />
+        <View style={[styles.heroShade, { backgroundColor: mode === 'dark' ? 'rgba(10,16,12,0.62)' : mode === 'highContrast' ? 'rgba(0,0,0,0.64)' : 'rgba(28,31,25,0.46)' }]} />
         <View style={styles.heroCopy}>
-          <Text style={styles.heroEyebrow}>A QUIET MOMENT FOR IDEAS</Text>
-          <Text style={styles.heroTitle}>A few pages can change your perspective.</Text>
+          <Text style={[styles.heroEyebrow, { letterSpacing: isRTL ? 0 : 1.5 }]}>A QUIET MOMENT FOR IDEAS</Text>
+          <Text style={[styles.heroTitle, { letterSpacing: isRTL ? 0 : -0.4 }]}>A few pages can change your perspective.</Text>
           <Text style={styles.heroSubtitle}>Make room for ideas worth remembering.</Text>
         </View>
       </ImageBackground>
@@ -519,7 +522,7 @@ export function ReadModuleScreen({ sectionId }: { sectionId?: string }) {
         <Eyebrow>Recent sessions</Eyebrow>
         {selectedReportSessions.length === 0 ? <Body>No completed reading sessions in this period.</Body> : selectedReportSessions.slice(0, 12).map((session) => {
           const item = items.find((entry) => entry.id === session.item_id);
-          return <View key={session.id} style={styles.sessionHistoryRow}>
+          return <View key={session.id} style={[styles.sessionHistoryRow, { borderColor: theme.colors.border }]}>
             <View style={[styles.smallIcon, { backgroundColor: accent.surface }]}><MaterialIcons name="menu-book" size={18} color={accent.deep} /></View>
             <View style={sharedStyles.grow}><Label>{item?.title ?? 'Reading session'}</Label><Body>{session.completed_at ? new Date(session.completed_at).toLocaleDateString(getAppLocale()) + ' · ' + formatClock(session.started_at) : ''}</Body></View>
             <Label>{formatMinutes(session.duration_seconds ?? 0)}</Label>
@@ -646,20 +649,22 @@ function ContinueCard({ item, saving, onOpen, onStart, onProgress }: {
 
 function BookMark({ kind }: { kind: ReadingKind | null }) {
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   const accent = theme.modules.read;
   return <View style={[styles.bookMark, { backgroundColor: accent.surface }]}>
     <MaterialIcons name={kind === 'article' ? 'article' : 'menu-book'} size={26} color={accent.deep} />
-    <Text style={[styles.bookKind, { color: accent.deep }]}>{kind === 'article' ? 'ARTICLE' : 'BOOK'}</Text>
+    <Text style={[styles.bookKind, { color: accent.deep, letterSpacing: isRTL ? 0 : 1 }]}>{kind === 'article' ? 'ARTICLE' : 'BOOK'}</Text>
   </View>;
 }
 
 function BookCover({ item, size }: { item: GrowthItem; size: 'small' | 'large' }) {
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   return <ImageBackground source={bloomPillarImages.read} resizeMode="cover" imageStyle={styles.bookCoverImage}
     accessibilityRole="image" accessibilityLabel={`${item.title}, ${kindLabel(item.reading_kind).toLowerCase()} cover placeholder`}
     style={[styles.bookCover, size === 'large' ? styles.bookCoverLarge : styles.bookCoverSmall]}>
     <View style={[styles.bookCoverShade, { backgroundColor: 'rgba(25, 20, 47, 0.55)' }]} />
-    <Text numberOfLines={1} style={[styles.bookCoverKind, { color: '#F1E8FF' }]}>{kindLabel(item.reading_kind).toUpperCase()}</Text>
+    <Text numberOfLines={1} style={[styles.bookCoverKind, { color: '#F1E8FF', letterSpacing: isRTL ? 0 : 0.7 }]}>{kindLabel(item.reading_kind).toUpperCase()}</Text>
     <Text numberOfLines={size === 'large' ? 4 : 3} style={[styles.bookCoverTitle, { color: '#FFFFFF' }]}>{item.title}</Text>
     <Text numberOfLines={1} style={[styles.bookCoverAuthor, { color: theme.colors.surfaceSoft }]}>{item.author || 'Author not added'}</Text>
   </ImageBackground>;
@@ -892,7 +897,7 @@ function ItemDetail({ item, items, sessions, records, documents, activeSession, 
       {activeSession?.item_id === item.id && <Panel><Eyebrow>Session active</Eyebrow><Body>Continue in the focused session screen.</Body><Button label="Return to session" onPress={() => router.push(routeFor('session'))} /></Panel>}
     </>}
     {selectedTab === 'sessions' && <Panel><Eyebrow>Timed reading history</Eyebrow>{itemSessions.length ? itemSessions.map((session) =>
-      <View key={session.id} style={styles.sessionHistoryRow}><View style={sharedStyles.grow}><Label>{session.status === 'completed' ? 'Completed session' : session.status === 'cancelled' ? 'Cancelled session' : 'In progress'}</Label><Body>{new Date(session.started_at).toLocaleString(getAppLocale())}</Body></View><Label>{session.status === 'completed' ? formatMinutes(session.duration_seconds ?? 0) : '—'}</Label></View>)
+      <View key={session.id} style={[styles.sessionHistoryRow, { borderColor: theme.colors.border }]}><View style={sharedStyles.grow}><Label>{session.status === 'completed' ? 'Completed session' : session.status === 'cancelled' ? 'Cancelled session' : 'In progress'}</Label><Body>{new Date(session.started_at).toLocaleString(getAppLocale())}</Body></View><Label>{session.status === 'completed' ? formatMinutes(session.duration_seconds ?? 0) : '—'}</Label></View>)
       : <Body>Completed and cancelled sessions will appear here. Page position does not count as timed activity.</Body>}</Panel>}
     {selectedTab === 'notes' && <GrowthRecordPanel key={`${profileId ?? 'no-profile'}:read:${item.id}`} profileId={profileId} moduleId="read" items={items} records={records} documents={documents}
       initialItemId={item.id} readOnly={false} onSaved={onSaved} />}
@@ -974,12 +979,7 @@ function RewardDatum({ label, value }: { label: string; value: string }) {
 }
 
 function RewardStatus({ status, minutes }: { status: string; minutes: number }) {
-  const labels: Record<string, string> = {
-    pending: 'Pending parent approval', awarded: minutes > 0 ? 'Approved and credited · ' + minutes + ' min' : 'Approved and credited',
-    capped: 'Not awarded · reward cap reached', rejected: 'Not awarded · rejected', unavailable: 'Reward status is unavailable',
-    eligible: 'Eligible, awaiting processing', not_eligible: 'Not eligible under the current reward rules',
-  };
-  return <Body>{labels[status] ?? 'Eligible reward is awaiting processing'}</Body>;
+  return <Body>{growthRewardOutcome(status, minutes)}</Body>;
 }
 
 function SessionActivityChart({ sessions, period, timeZone, todayKey }: {
@@ -1034,10 +1034,10 @@ const styles = StyleSheet.create({
   hero: { height: 185, borderRadius: 28, overflow: 'hidden', justifyContent: 'flex-end', marginBottom: 16 },
   heroDesktop: { height: 210 },
   heroImage: { borderRadius: 28 },
-  heroShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(22, 21, 44, 0.38)' },
+  heroShade: { ...StyleSheet.absoluteFill },
   heroCopy: { paddingHorizontal: 22, paddingBottom: 22, maxWidth: 580 },
-  heroEyebrow: { color: '#F0E7FF', fontSize: 10, fontWeight: '700', letterSpacing: 1.5, marginBottom: 8 },
-  heroTitle: { color: '#FFFFFF', fontSize: 25, lineHeight: 31, fontWeight: '700', letterSpacing: -0.4 },
+  heroEyebrow: { color: '#F0E7FF', fontSize: 10, fontWeight: '700', marginBottom: 8 },
+  heroTitle: { color: '#FFFFFF', fontSize: 25, lineHeight: 31, fontWeight: '700' },
   heroSubtitle: { color: '#F1EDF8', fontSize: 13, lineHeight: 19, marginTop: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   smallIcon: { width: 38, height: 38, borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
@@ -1051,13 +1051,13 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 18 },
   continueTop: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 },
   bookMark: { width: 67, height: 88, borderRadius: 13, justifyContent: 'center', alignItems: 'center', gap: 8 },
-  bookKind: { fontSize: 8, fontWeight: '700', letterSpacing: 1 },
+  bookKind: { fontSize: 8, fontWeight: '700' },
   bookCover: { overflow: 'hidden', justifyContent: 'flex-end', padding: 8, gap: 3 },
   bookCoverSmall: { width: 76, height: 100, borderRadius: 14 },
   bookCoverLarge: { width: 94, height: 126, borderRadius: 15 },
   bookCoverImage: { borderRadius: 15 },
   bookCoverShade: { ...StyleSheet.absoluteFill },
-  bookCoverKind: { fontSize: 7, lineHeight: 10, fontWeight: '800', letterSpacing: 0.7 },
+  bookCoverKind: { fontSize: 7, lineHeight: 10, fontWeight: '800' },
   bookCoverTitle: { fontSize: 10, lineHeight: 13, fontWeight: '800' },
   bookCoverAuthor: { fontSize: 8, lineHeight: 11, fontWeight: '600' },
   metric: { fontSize: 33, lineHeight: 40, fontWeight: '700', letterSpacing: -0.8, marginTop: 5 },
@@ -1085,7 +1085,7 @@ const styles = StyleSheet.create({
   progressColumns: { gap: 10 },
   progressColumnsDesktop: { flexDirection: 'row' },
   progressItem: { gap: 8, marginTop: 14 },
-  sessionHistoryRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#E6EAF1' },
+  sessionHistoryRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
   chart: { height: 155, flexDirection: 'row', alignItems: 'flex-end', gap: 5, marginTop: 16 },
   chartColumn: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 5 },
   chartValue: { height: 14, fontSize: 9, textAlign: 'center' },

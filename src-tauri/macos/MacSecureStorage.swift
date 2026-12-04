@@ -16,7 +16,7 @@ enum MacSecureStorage {
     }
   }
 
-  private static func query(for key: String) -> [String: Any] {
+  private static func query(for key: String, service: String = Self.service) -> [String: Any] {
     [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: service,
@@ -24,8 +24,8 @@ enum MacSecureStorage {
     ]
   }
 
-  static func get(_ key: String) throws -> String? {
-    var lookup = query(for: key)
+  static func get(_ key: String, service: String = Self.service) throws -> String? {
+    var lookup = query(for: key, service: service)
     lookup[kSecReturnData as String] = true
     lookup[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -41,8 +41,8 @@ enum MacSecureStorage {
     return value
   }
 
-  static func set(_ key: String, value: String) throws {
-    let itemQuery = query(for: key)
+  static func set(_ key: String, value: String, service: String = Self.service) throws {
+    let itemQuery = query(for: key, service: service)
     let attributes = [kSecValueData as String: Data(value.utf8)] as CFDictionary
     let updateStatus = SecItemUpdate(itemQuery as CFDictionary, attributes)
     if updateStatus == errSecSuccess { return }
@@ -62,10 +62,24 @@ enum MacSecureStorage {
     throw StorageError.operation(addStatus)
   }
 
-  static func delete(_ key: String) throws {
-    let status = SecItemDelete(query(for: key) as CFDictionary)
+  static func delete(_ key: String, service: String = Self.service) throws {
+    let status = SecItemDelete(query(for: key, service: service) as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else {
       throw StorageError.operation(status)
+    }
+  }
+
+  static func deleteAll(service: String = Self.service) throws {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+    ]
+    for _ in 0..<1_000 {
+      let status = SecItemDelete(query as CFDictionary)
+      if status == errSecItemNotFound { return }
+      guard status == errSecSuccess else {
+        throw StorageError.operation(status)
+      }
     }
   }
 }

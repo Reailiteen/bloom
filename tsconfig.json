@@ -21,6 +21,7 @@
   ],
   "exclude": [
     "website/**",
+    "archive/**",
     "supabase/functions/**"
   ]
 }

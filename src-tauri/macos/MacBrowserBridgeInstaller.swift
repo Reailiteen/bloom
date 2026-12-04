@@ -125,6 +125,10 @@ enum MacBrowserBridgeInstaller {
   static func removeOwnedRegistrations(bundle: Bundle = .main,
                                        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) throws {
     let supportedOrigins = Set(allowedExtensionIds(bundle: bundle).map { "chrome-extension://\($0)/" })
+    var externalExtensionIds = Set<String>()
+    if let storeId = configuredStoreExtensionId(bundle: bundle) {
+      externalExtensionIds.insert(storeId)
+    }
     for directory in nativeMessagingDirectories(homeDirectory: homeDirectory) {
       let file = directory.appendingPathComponent("\(hostName).json")
       guard let data = try readRegistration(file),
@@ -133,16 +137,29 @@ enum MacBrowserBridgeInstaller {
             payload["type"] as? String == "stdio",
             payload["description"] as? String == "Bloom Focus browser bridge",
             let executable = payload["path"] as? String, executable.hasSuffix("/Contents/MacOS/BloomBrowserBridge"),
-            let origins = payload["allowed_origins"] as? [String], !origins.isEmpty,
-            Set(origins).isSubset(of: supportedOrigins) else { continue }
+            let origins = payload["allowed_origins"] as? [String], !origins.isEmpty else { continue }
+
+      let extractedIds = origins.compactMap { origin -> String? in
+        guard origin.hasPrefix("chrome-extension://"), origin.hasSuffix("/") else { return nil }
+        let candidate = String(origin.dropFirst("chrome-extension://".count).dropLast(1))
+        return MacBrowserPolicyProfile.isValidExtensionId(candidate) ? candidate : nil
+      }
+      let allOriginsValid = extractedIds.count == origins.count
+      let matchesSupported = Set(origins).isSubset(of: supportedOrigins)
+      guard matchesSupported || allOriginsValid else { continue }
+      for id in extractedIds where id != devExtensionId {
+        externalExtensionIds.insert(id)
+      }
       try FileManager.default.removeItem(at: file)
     }
-    if let storeId = configuredStoreExtensionId(bundle: bundle) {
+    if !externalExtensionIds.isEmpty {
       let expected = try externalExtensionData()
       for directory in externalExtensionDirectories(homeDirectory: homeDirectory) {
-        let file = directory.appendingPathComponent("\(storeId).json")
-        if try readRegistration(file) == expected {
-          try FileManager.default.removeItem(at: file)
+        for extId in externalExtensionIds {
+          let file = directory.appendingPathComponent("\(extId).json")
+          if try readRegistration(file) == expected {
+            try FileManager.default.removeItem(at: file)
+          }
         }
       }
     }

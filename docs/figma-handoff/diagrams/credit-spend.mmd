@@ -1,0 +1,15 @@
+flowchart TD
+ A[Focus] --> B[Choose device-specific targets]
+ B --> C{Native protection ready?}
+ C -->|No| D[Permission/setup recovery]
+ C -->|Yes| E{Server balance confirmed?}
+ E -->|No/offline| F[Disable spend; refresh balance]
+ E -->|Yes| G[Reserve minutes server-side]
+ G --> H{Accepted?}
+ H -->|No| I[Insufficient/expired/error]
+ H -->|Yes| J[Apply native access window]
+ J --> K{Adapter confirms?}
+ K -->|No| L[Recover; do not claim active]
+ K -->|Yes| M[Timed access active]
+ M --> N[Settle actual usage]
+ N --> O[Credit ledger]

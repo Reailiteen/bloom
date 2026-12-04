@@ -1,6 +1,7 @@
 import type { ModuleKey } from '../theme';
 import { runDocumentDelete, type DocumentLifecycleStatus } from './document-lifecycle';
 import { supabase } from './supabase';
+import { requestWalletRefresh } from './wallet-refresh-signal';
 
 export type GrowthModuleId = Extract<ModuleKey, 'study' | 'read' | 'tasks'>;
 export type GrowthItemType = 'subject' | 'course' | 'lesson' | 'assignment' | 'reading' | 'project' | 'milestone' | 'task' | 'checklist';
@@ -89,8 +90,20 @@ export type GrowthRewardRule = {
 export type GrowthRewardEvent = {
   id: string; profile_id: string; module_id: GrowthModuleId; source_type: 'session' | 'task'; source_id: string;
   requested_minutes: number; status: 'pending' | 'awarded' | 'capped' | 'rejected'; awarded_minutes: number;
+  offer_eligible: boolean; offer_bonus_minutes: number;
   created_at: string;
 };
+
+export function growthRewardOutcome(status: string, minutes = 0) {
+  if (status === 'awarded') return `${minutes} minutes of screen time earned.`;
+  if (status === 'pending') return 'The screen-time reward is pending guardian approval.';
+  if (status === 'capped') return 'No screen time was added because an earning cap was reached.';
+  if (status === 'credits_disabled') return 'No reward was added because shared screen-time credits are off.';
+  if (status === 'rewards_disabled') return 'No reward was added because this pillar’s reward rule is turned off.';
+  if (status === 'not_eligible') return 'No reward was recorded because this completion did not meet an active reward rule or verified-time minimum.';
+  if (status === 'rejected') return 'This completion was not eligible for a screen-time reward.';
+  return 'The screen-time reward status could not be confirmed.';
+}
 export type StudyProgressSummary = {
   today_key: string;
   week_start_key: string;
@@ -614,7 +627,7 @@ export async function loadGrowthRewards(profileId: string) {
       .select('profile_id,module_id,enabled,reward_minutes,daily_cap_minutes,weekly_cap_minutes,minimum_session_minutes,require_parent_approval,updated_at')
       .eq('profile_id', profileId)),
     growthQuery('bloom_growth_reward_events', db.from('bloom_growth_reward_events')
-      .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,created_at')
+      .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,offer_eligible,offer_bonus_minutes,created_at')
       .eq('profile_id', profileId).order('created_at', { ascending: false }).limit(30)),
   ]);
   return {
@@ -624,6 +637,7 @@ export async function loadGrowthRewards(profileId: string) {
     })) as GrowthRewardRule[],
     events: (events.data ?? []).map((event) => ({ ...event,
       requested_minutes: Number(event.requested_minutes), awarded_minutes: Number(event.awarded_minutes),
+      offer_bonus_minutes: Number(event.offer_bonus_minutes),
     })) as GrowthRewardEvent[],
   };
 }
@@ -638,7 +652,7 @@ export async function loadPendingGrowthRewards(
   const allowedModules = moduleIds.filter((moduleId) => ['study', 'read', 'tasks'].includes(moduleId));
   if (allowedModules.length === 0) return { events: [], hasMore: false, nextCursor: null };
   let query = client().from('bloom_growth_reward_events')
-    .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,created_at')
+    .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,offer_eligible,offer_bonus_minutes,created_at')
     .eq('profile_id', profileId).eq('status', 'pending').in('module_id', allowedModules)
     .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(pageSize + 1);
   if (cursor) {
@@ -651,6 +665,7 @@ export async function loadPendingGrowthRewards(
   const { data } = await growthQuery('pending growth rewards', query);
   const rows = (data ?? []).map((event) => ({ ...event,
     requested_minutes: Number(event.requested_minutes), awarded_minutes: Number(event.awarded_minutes),
+    offer_bonus_minutes: Number(event.offer_bonus_minutes),
   })) as GrowthRewardEvent[];
   const events = rows.slice(0, pageSize);
   const last = events.at(-1);
@@ -661,13 +676,27 @@ export async function loadPendingGrowthRewards(
   };
 }
 
-export async function loadGrowthRewardEvent(profileId: string, moduleId: GrowthModuleId, sourceId: string) {
+export async function loadGrowthRewardEvent(
+  profileId: string,
+  moduleId: GrowthModuleId,
+  sourceId: string,
+  sourceType: GrowthRewardEvent['source_type'] = 'session',
+) {
   const { data, error } = await client().from('bloom_growth_reward_events')
-    .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,created_at')
-    .eq('profile_id', profileId).eq('module_id', moduleId).eq('source_type', 'session').eq('source_id', sourceId)
+    .select('id,profile_id,module_id,source_type,source_id,requested_minutes,status,awarded_minutes,offer_eligible,offer_bonus_minutes,created_at')
+    .eq('profile_id', profileId).eq('module_id', moduleId).eq('source_id', sourceId)
+    .eq('source_type', sourceType)
     .maybeSingle();
   if (error) throw error;
-  return data ? { ...data, requested_minutes: Number(data.requested_minutes), awarded_minutes: Number(data.awarded_minutes) } as GrowthRewardEvent : null;
+  return data ? { ...data, requested_minutes: Number(data.requested_minutes), awarded_minutes: Number(data.awarded_minutes),
+    offer_bonus_minutes: Number(data.offer_bonus_minutes) } as GrowthRewardEvent : null;
+}
+
+export async function loadGrowthRewardRuleEnabled(profileId: string, moduleId: GrowthModuleId) {
+  const { data, error } = await client().from('bloom_growth_reward_rules')
+    .select('enabled').eq('profile_id', profileId).eq('module_id', moduleId).maybeSingle();
+  if (error) throw error;
+  return data?.enabled ?? null;
 }
 
 export async function saveGrowthRewardRule(rule: Omit<GrowthRewardRule, 'profile_id' | 'updated_at'> & { profile_id: string }) {
@@ -683,6 +712,7 @@ export async function saveGrowthRewardRule(rule: Omit<GrowthRewardRule, 'profile
 export async function reviewGrowthReward(eventId: string, approve: boolean) {
   const { data, error } = await client().rpc('bloom_review_growth_reward', { p_event_id: eventId, p_approve: approve });
   if (error) throw error;
+  await requestWalletRefresh();
   return Number(data ?? 0);
 }
 
@@ -865,6 +895,7 @@ export async function updateGrowthItem(item: GrowthItem, update: {
     p_changes: changes,
   });
   if (error) throw error;
+  if (item.module_id === 'tasks' && update.state === 'completed') await requestWalletRefresh();
 }
 
 export async function updateGrowthTaskMetadata(item: GrowthItem, priority: TaskPriority, postponedUntil: string | null) {
@@ -911,6 +942,7 @@ export async function finishGrowthSession(sessionId: string) {
   if (error) throw error;
   const result = data?.[0];
   if (!result || typeof result.duration_seconds !== 'number') throw new Error('Bloom could not finish this session.');
+  await requestWalletRefresh();
   return { durationSeconds: result.duration_seconds, completedAt: String(result.completed_at) };
 }
 
@@ -960,5 +992,6 @@ export async function syncOfflineTaskCompletion(activityId: string, itemId: stri
     p_completed_at: completedAt,
   });
   if (error) throw error;
+  if (data?.status === 'accepted') await requestWalletRefresh();
   return data as { item_id: string; status: 'accepted' | 'archived' | 'conflict'; duplicate: boolean };
 }

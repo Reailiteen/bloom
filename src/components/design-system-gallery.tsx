@@ -76,9 +76,9 @@ export function DesignSystemGallery() {
     <View style={[styles.header, compact && styles.headerCompact]}>
       <View style={styles.headerText}>
         <BloomWordmark size={30} />
-        <Eyebrow>Phase A · Token and component review</Eyebrow>
+        <Eyebrow>Bloom · the shared visual language</Eyebrow>
         <Heading>Design system gallery</Heading>
-        <Body>Interactive previews for Bloom’s shared visual foundations. Values here are design samples, not account data.</Body>
+        <Body>Warm, quiet surfaces keep the four pillars easy to tell apart. Values here are design samples, not account data.</Body>
       </View>
       <Button label="Back" variant="secondary" onPress={() => router.back()} />
     </View>

@@ -1,0 +1,10 @@
+flowchart TD
+ A[Focus routines] --> B[Add/edit routine]
+ B --> C[Choose days, time and targets]
+ C --> D{Valid and supported?}
+ D -->|No| E[Explain issue; retain draft]
+ D -->|Yes| F[Save device-local routine]
+ F --> G{Native status confirms?}
+ G -->|Yes| H[Enabled/active status]
+ G -->|No| I[Show setup/error; no enforcement claim]
+ A -->|Cancel/delete| J[Return to list]

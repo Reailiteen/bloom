@@ -1,0 +1,13 @@
+flowchart TD
+ A[Family child detail] --> B[Select rule/module/credit/request]
+ B --> C[Review affected child/change]
+ C --> D{Guardian confirms?}
+ D -->|Cancel| E[No change]
+ D -->|Confirm| F{Server authorizes/current?}
+ F -->|No| G[Refresh/re-auth/error]
+ F -->|Yes| H[Save decision once]
+ H --> I[Refresh child and family views]
+ I --> J{Request?}
+ J -->|Coach| K[Coach status]
+ J -->|Competition| L[Competition status]
+ J -->|Rule/module| M[Access/control state]

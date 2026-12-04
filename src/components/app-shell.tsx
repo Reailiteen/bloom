@@ -12,6 +12,7 @@ import { isMacDesktop } from '../lib/macos-blocking';
 import { appBackDestination, isFamilySpaceRoute, moduleForPath } from '../lib/route-access';
 import { moduleManifest } from '../lib/module-manifest';
 import { useBloomTheme } from '../lib/theme-context';
+import { spacing } from '../theme';
 import { useModuleVisibility } from '../lib/module-visibility';
 import { showNavigationItem } from '../lib/module-visibility-state';
 import { sectionHref, studyNavigationSection, studySections } from './study-workflow-config';
@@ -21,6 +22,7 @@ import { bloomHomeImage } from '../assets/bloom-images';
 
 export function BloomDesktopNavigation() {
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   const { childProfile, assignedModules } = useAuth();
   const { visibleModules } = useModuleVisibility();
   const { width } = useWindowDimensions();
@@ -57,7 +59,7 @@ export function BloomDesktopNavigation() {
 
   return <View style={[styles.sidebar, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }, compact && styles.compact]}>
     <ScrollView contentContainerStyle={styles.sidebarScroll}>
-      <Text style={[styles.groupLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'BLOOM'}</Text>
+      <Text style={[styles.groupLabel, { color: theme.colors.inkSubtle, letterSpacing: isRTL ? 0 : 1.1 }]}>{compact ? '•' : 'Bloom'}</Text>
       <View style={styles.navigation}>
         <RailAction title="Home" shortcut="Command+1" icon="home" compact={compact} selected={pathname === '/'} onPress={() => router.replace('/' as Href)} />
         {enabledModules.map((module, index) => (
@@ -66,26 +68,34 @@ export function BloomDesktopNavigation() {
             onPress={() => { if (module.route) router.replace(module.route as Href); }} />
         ))}
       </View>
-      <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'INSIGHTS'}</Text>
+      <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle, letterSpacing: isRTL ? 0 : 1.1 }]}>{compact ? '•' : 'Focus'}</Text>
       <View style={styles.navigation}>
-        <RailAction title="Focus & Screen Time" compactTitle="Focus" shortcut="Command+6" icon="timer" compact={compact} selected={pathname === '/focus'} onPress={() => { if (pathname !== '/focus') router.push('/focus'); }} />
+        <RailAction title="Focus" shortcut="Command+6" icon="timer" compact={compact} selected={pathname === '/focus' || pathname === '/focus-routines' || pathname === '/manual-focus'} onPress={() => { if (pathname !== '/focus') router.push('/focus'); }} />
+      </View>
+      <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle, letterSpacing: isRTL ? 0 : 1.1 }]}>{compact ? '•' : 'More'}</Text>
+      <View style={styles.navigation}>
         <RailAction title="Progress" icon="insights" compact={compact} selected={pathname === '/progress'} onPress={() => { if (pathname !== '/progress') router.push('/progress'); }} />
         <RailAction title="Activity" icon="history" compact={compact} selected={pathname === '/activity'} onPress={() => { if (pathname !== '/activity') router.push('/activity'); }} />
+        <RailAction title="Credit history" compactTitle="Credits" icon="schedule" compact={compact} selected={pathname === '/credit-history'} onPress={() => { if (pathname !== '/credit-history') router.push('/credit-history'); }} />
         <RailAction title="Devices" icon="devices" compact={compact} selected={pathname === '/devices' || pathname === '/device-detail'} onPress={() => { if (pathname !== '/devices') router.push('/devices'); }} />
+        <RailAction title="Explore pillars" compactTitle="Explore" icon="apps" compact={compact} selected={pathname === '/apps'} onPress={() => { if (pathname !== '/apps') router.push('/apps'); }} />
       </View>
       {!childProfile && <>
-        <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'YOUR SPACES'}</Text>
+        <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle, letterSpacing: isRTL ? 0 : 1.1 }]}>{compact ? '•' : 'Your spaces'}</Text>
         <View style={styles.navigation}>
           <RailAction title="Family" icon="diversity-3" compact={compact} selected={familyRoute} onPress={() => { if (pathname !== '/family') router.push('/family'); }} />
+          <RailAction title="Switch profile" compactTitle="Switch" icon="switch-account" compact={compact} selected={pathname === '/profile-switch'} onPress={() => { if (pathname !== '/profile-switch') router.push('/profile-switch'); }} />
         </View>
       </>}
-      <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle }]}>{compact ? '•' : 'ACCOUNT'}</Text>
+      <Text style={[styles.groupLabel, styles.modulesLabel, { color: theme.colors.inkSubtle, letterSpacing: isRTL ? 0 : 1.1 }]}>{compact ? '•' : 'Account'}</Text>
       <View style={styles.navigation}>
+        <RailAction title="Profile" icon="person-outline" compact={compact} selected={pathname === '/profile'} onPress={() => { if (pathname !== '/profile') router.push('/profile'); }} />
         <RailAction title="Settings" shortcut="Command+," icon="settings" compact={compact} selected={pathname === '/settings' || pathname === '/profile-switch'} onPress={() => { if (pathname !== '/settings') router.push('/settings'); }} />
+        <RailAction title="Subscription" icon="workspace-premium" compactTitle="Plan" compact={compact} selected={pathname === '/subscription'} onPress={() => { if (pathname !== '/subscription') router.push('/subscription'); }} />
       </View>
     </ScrollView>
     {!compact && <View style={styles.footerArea}>
-      <Text style={[styles.footer, { color: theme.colors.inkMuted }]}>{childProfile ? 'CHILD VIEW' : 'MY SPACE'}</Text>
+      <Text style={[styles.footer, { color: theme.colors.inkMuted, letterSpacing: isRTL ? 0 : 1.2 }]}>{childProfile ? 'Child profile' : 'My Space'}</Text>
       <Text style={[styles.shortcutFooter, { color: theme.colors.inkSubtle }]}>⌘1 Home · ⌘2–5 Pillars · ⌘6 Focus · ⌘, Settings</Text>
     </View>}
   </View>;
@@ -181,17 +191,55 @@ const mobilePrimaryRoutes = [
   ...moduleManifest.map((module) => ({ name: module.name, icon: module.icon, href: module.route, moduleId: module.id })),
 ] as const;
 
+type MoreDestination = { title: string; icon: ComponentProps<typeof MaterialIcons>['name']; href: Href };
+type MoreDestinationGroup = { title: string; items: MoreDestination[] };
+
+function moreDestinationGroups(childProfile: boolean): MoreDestinationGroup[] {
+  const groups: MoreDestinationGroup[] = [
+    { title: 'Insights', items: [
+      { title: 'Progress', icon: 'insights', href: '/progress' as Href },
+      { title: 'Activity', icon: 'history', href: '/activity' as Href },
+      { title: 'Credit history', icon: 'schedule', href: '/credit-history' as Href },
+    ] },
+    { title: 'Tools', items: [
+      { title: 'Devices', icon: 'devices', href: '/devices' as Href },
+      { title: 'Explore pillars', icon: 'apps', href: '/apps' as Href },
+    ] },
+  ];
+  if (!childProfile) groups.push({ title: 'Your spaces', items: [
+    { title: 'Family', icon: 'diversity-3', href: '/family' as Href },
+    { title: 'Switch profile', icon: 'switch-account', href: '/profile-switch' as Href },
+  ] });
+  groups.push({ title: 'Account', items: [
+    { title: 'Profile', icon: 'person-outline', href: '/profile' as Href },
+    { title: 'Settings', icon: 'settings', href: '/settings' as Href },
+    { title: 'Subscription', icon: 'workspace-premium', href: '/subscription' as Href },
+  ] });
+  return groups;
+}
+
 export function BloomBottomNavigation() {
   const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
   const { childProfile, assignedModules } = useAuth();
   const { visibleModules } = useModuleVisibility();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const reduceMotion = useReduceMotionPreference();
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreTriggerRef = useRef<PressableInstance>(null);
   const activeModule = moduleForPath(pathname);
   const items = mobilePrimaryRoutes.filter((item) => showNavigationItem(item.moduleId,
     item.moduleId === null || moduleManifest.some((module) => module.id === item.moduleId && module.available),
     visibleModules, childProfile, assignedModules));
+  const groups = moreDestinationGroups(childProfile);
+  const focusSelected = pathname === '/focus' || pathname === '/focus-routines' || pathname === '/manual-focus';
+  const moreSelected = groups.some((group) => group.items.some((item) => item.href === '/apps'
+    ? pathname === '/apps'
+    : pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === '/devices' && pathname === '/device-detail')
+      || (item.href === '/family' && isFamilySpaceRoute(pathname)))) || (activeModule === null && !focusSelected && pathname !== '/');
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
@@ -199,27 +247,102 @@ export function BloomBottomNavigation() {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
+  function closeMoreMenu(restoreFocus = true) {
+    setMoreOpen(false);
+    if (!restoreFocus) return;
+    requestAnimationFrame(() => {
+      const trigger = moreTriggerRef.current;
+      if (!trigger) return;
+      if (Platform.OS === 'web') trigger.focus();
+      else {
+        const reactTag = findNodeHandle(trigger);
+        if (reactTag != null) AccessibilityInfo.setAccessibilityFocus(reactTag);
+      }
+    });
+  }
+
   if (keyboardVisible) return null;
 
-  return <View style={[styles.dockFrame, { paddingBottom: Math.max(insets.bottom + 4, 12), backgroundColor: theme.colors.canvas }]}>
-    <View style={[styles.dock, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} accessibilityRole="tablist">
-      {items.map((item) => {
-        const selected = item.moduleId === null ? pathname === '/' : item.moduleId === activeModule;
-        const color = item.moduleId ? theme.modules[item.moduleId].deep : theme.colors.action;
-        return <Pressable key={item.name}
-          accessibilityRole="tab"
-          accessibilityLabel={`Open ${item.name}`}
-          accessibilityHint={item.moduleId ? `Open the ${item.name} pillar.` : 'Return to Bloom Home.'}
-          accessibilityState={{ selected }}
-          onPress={() => router.replace(item.href as Href)}
-          style={({ pressed }) => [styles.dockButton, pressed && styles.pressed]}>
-          <View style={[styles.dockIcon, selected && { backgroundColor: theme.colors.surfaceTinted }]}>
-            <MaterialIcons name={item.icon} size={25} color={selected ? color : theme.colors.inkMuted} />
-          </View>
-        </Pressable>;
-      })}
+  return <>
+    <View style={[styles.dockFrame, { paddingBottom: Math.max(insets.bottom + 4, 12), backgroundColor: theme.colors.canvas }]}>
+      <View style={[styles.dock, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, shadowColor: theme.shadows.raised.color, shadowOffset: theme.shadows.raised.offset, shadowOpacity: theme.shadows.raised.opacity, shadowRadius: theme.shadows.raised.radius, elevation: theme.shadows.raised.elevation }]}>
+        <View style={styles.dockActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={translateText('Focus')}
+            accessibilityState={{ selected: focusSelected }} onPress={() => { if (pathname !== '/focus') router.push('/focus'); }}
+            style={({ pressed }) => [styles.dockAction, focusSelected && { backgroundColor: theme.colors.surfaceTinted }, pressed && styles.pressed]}>
+            <MaterialIcons name="timer" size={19} color={focusSelected ? theme.colors.action : theme.colors.inkMuted} />
+            <Text style={[styles.dockActionText, { color: focusSelected ? theme.colors.ink : theme.colors.inkMuted }]}>Focus</Text>
+          </Pressable>
+          <Pressable ref={moreTriggerRef} accessibilityRole="button" accessibilityLabel={translateText('More')} accessibilityHint={translateText('Open More menu')}
+            accessibilityState={{ expanded: moreOpen, selected: moreSelected }} onPress={() => setMoreOpen(true)}
+            style={({ pressed }) => [styles.dockAction, (moreSelected || moreOpen) && { backgroundColor: theme.colors.surfaceTinted }, pressed && styles.pressed]}>
+            <Text style={[styles.dockActionText, { color: moreSelected || moreOpen ? theme.colors.ink : theme.colors.inkMuted }]}>More</Text>
+            <MaterialIcons name="more-horiz" size={20} color={moreSelected || moreOpen ? theme.colors.action : theme.colors.inkMuted} />
+          </Pressable>
+        </View>
+        <View style={[styles.dockDivider, { backgroundColor: theme.colors.border }]} />
+        <View style={styles.primaryDock} accessibilityRole="tablist">
+          {items.map((item) => {
+            const selected = item.moduleId === null ? pathname === '/' : item.moduleId === activeModule;
+            const color = item.moduleId ? theme.modules[item.moduleId].deep : theme.colors.action;
+            return <Pressable key={item.name}
+              accessibilityRole="tab"
+              accessibilityLabel={translateText(item.name)}
+              accessibilityState={{ selected }}
+              onPress={() => router.replace(item.href as Href)}
+              style={({ pressed }) => [styles.dockButton, pressed && styles.pressed]}>
+              <MaterialIcons name={item.icon} size={21} color={selected ? color : theme.colors.inkMuted} />
+              <Text style={[styles.dockLabel, { color: selected ? theme.colors.ink : theme.colors.inkMuted }]}>{item.name}</Text>
+            </Pressable>;
+          })}
+        </View>
+      </View>
     </View>
-  </View>;
+    <Modal visible={moreOpen} transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => closeMoreMenu()} statusBarTranslucent>
+      <View style={[styles.modalFrame, styles.mobileFrame, { backgroundColor: theme.colors.overlay }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={translateText('Close More menu')} style={StyleSheet.absoluteFill} onPress={() => closeMoreMenu()} />
+        <View style={[styles.moreSheet, { maxHeight: Math.min(height * 0.82, 760), backgroundColor: theme.colors.surface, borderColor: theme.colors.border, paddingBottom: Math.max(insets.bottom + spacing.space5, spacing.space8) }]}>
+          <View style={styles.moreHeading}>
+            <View style={styles.sheetTitle}>
+              <Label>More</Label>
+              <Body>Shortcuts to the rest of Bloom.</Body>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={translateText('Close')} hitSlop={10} onPress={() => closeMoreMenu()} style={styles.closeButton}>
+              <MaterialIcons name="close" size={22} color={theme.colors.inkMuted} />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.moreScroll} contentContainerStyle={styles.moreGroups} showsVerticalScrollIndicator={false}>
+            {groups.map((group) => <View key={group.title} style={styles.moreGroup}>
+              <Text style={[styles.moreGroupTitle, { color: theme.colors.inkMuted, letterSpacing: isRTL ? 0 : 0.5 }]}>{group.title}</Text>
+              {group.items.map((item) => <MoreMenuOption key={item.title} title={item.title} icon={item.icon} selected={pathname === item.href || (item.href === '/devices' && pathname === '/device-detail')}
+                onPress={() => { closeMoreMenu(false); requestAnimationFrame(() => router.push(item.href)); }} />)}
+            </View>)}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  </>;
+}
+
+function MoreMenuOption({ title, icon, selected, onPress }: Pick<MoreDestination, 'title' | 'icon'> & { selected: boolean; onPress: () => void }) {
+  const { theme } = useBloomTheme();
+  const { isRTL } = useLocale();
+  const [focused, setFocused] = useState(false);
+  return <Pressable accessibilityRole="button" accessibilityLabel={translateText(title)} accessibilityState={{ selected }}
+    onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onPress={onPress}
+    style={({ pressed }) => [styles.moreOption, {
+      backgroundColor: selected ? theme.colors.surfaceTinted : theme.colors.surface,
+      borderColor: focused ? theme.colors.focusRing : selected ? theme.colors.action : theme.colors.border,
+      borderWidth: focused ? 2 : 1,
+    }, pressed && styles.pressed]}>
+    <View style={[styles.moreOptionIcon, { backgroundColor: theme.colors.surfaceSoft }]}>
+      <MaterialIcons name={icon} size={19} color={theme.colors.action} />
+    </View>
+    <View style={styles.moreOptionCopy}>
+      <Text style={[styles.moreOptionTitle, { color: theme.colors.ink }]}>{title}</Text>
+    </View>
+    <MaterialIcons name={isRTL ? 'chevron-left' : 'chevron-right'} size={21} color={theme.colors.inkMuted} />
+  </Pressable>;
 }
 
 export function BloomAppHeader() {
@@ -319,8 +442,8 @@ export function BloomAppHeader() {
           <BloomWordmark size={32} />
           {!desktop && moduleForPath(pathname) === 'exercise' && <Text style={[styles.brandSubtitle, { color: theme.modules.exercise.deep }]}>Exercise</Text>}
         </View>
-        {desktop && <View style={styles.pageTitleWrap}>
-          <Text accessibilityRole="header" numberOfLines={1} style={[styles.pageTitle, { color: theme.colors.ink }]}>{desktopPageTitle(pathname)}</Text>
+        {desktop && <View style={[styles.pageTitleWrap, { borderStartColor: theme.colors.border }]}>
+          <Text accessibilityRole="header" numberOfLines={1} style={[styles.pageTitle, { color: theme.colors.ink, letterSpacing: isRTL ? 0 : -0.25 }]}>{desktopPageTitle(pathname)}</Text>
         </View>}
         <View style={styles.headerSpacer} />
         <Pressable
@@ -350,9 +473,9 @@ export function BloomAppHeader() {
       </View>
     </View>
     <Modal visible={open} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => closeSpaceSelector()} statusBarTranslucent>
-      <View style={[styles.modalFrame, wide ? styles.desktopFrame : styles.mobileFrame]}>
+      <View style={[styles.modalFrame, wide ? styles.desktopFrame : styles.mobileFrame, { backgroundColor: theme.colors.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close space selector" style={StyleSheet.absoluteFill} onPress={() => closeSpaceSelector()} />
-        <View style={[styles.sheet, wide && styles.popover, wide && (popoverPlacement ? { position: 'absolute', top: popoverPlacement.top, left: popoverPlacement.left } : styles.popoverFallback), { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+        <View style={[styles.sheet, wide && styles.popover, wide && (popoverPlacement ? { position: 'absolute', top: popoverPlacement.top, left: popoverPlacement.left } : styles.popoverFallback), { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, shadowColor: theme.shadows.raised.color, shadowOffset: theme.shadows.raised.offset, shadowOpacity: theme.shadows.raised.opacity, shadowRadius: theme.shadows.raised.radius, elevation: theme.shadows.raised.elevation }]}>
           <View style={styles.sheetHeading}>
             <View style={styles.sheetTitle}>
               <Label>Profile</Label>
@@ -368,9 +491,9 @@ export function BloomAppHeader() {
       </View>
     </Modal>
     <Modal visible={noticesOpen} transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setNoticesOpen(false)} statusBarTranslucent>
-      <View style={[styles.modalFrame, wide ? styles.desktopFrame : styles.mobileFrame]}>
+      <View style={[styles.modalFrame, wide ? styles.desktopFrame : styles.mobileFrame, { backgroundColor: theme.colors.overlay }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close notifications" style={StyleSheet.absoluteFill} onPress={() => setNoticesOpen(false)} />
-        <View style={[styles.sheet, wide && styles.popover, wide && (noticePlacement ? { position: 'absolute', top: noticePlacement.top, left: noticePlacement.left } : styles.popoverFallback), { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+        <View style={[styles.sheet, wide && styles.popover, wide && (noticePlacement ? { position: 'absolute', top: noticePlacement.top, left: noticePlacement.left } : styles.popoverFallback), { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, shadowColor: theme.shadows.raised.color, shadowOffset: theme.shadows.raised.offset, shadowOpacity: theme.shadows.raised.opacity, shadowRadius: theme.shadows.raised.radius, elevation: theme.shadows.raised.elevation }]}>
           <View style={styles.sheetHeading}>
             <View style={styles.sheetTitle}>
               <Label>Notifications</Label>
@@ -453,16 +576,31 @@ const styles = StyleSheet.create({
   header: {},
   headerInner: { minHeight: 72, width: '100%', maxWidth: 1280, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingVertical: 8 },
   brandBlock: { alignItems: 'flex-start', justifyContent: 'center' },
-  pageTitleWrap: { minWidth: 0, paddingStart: 20, borderStartWidth: StyleSheet.hairlineWidth, borderStartColor: '#D9E0EC' },
-  pageTitle: { maxWidth: 360, fontSize: 18, lineHeight: 24, fontWeight: '700', letterSpacing: -0.25 },
+  pageTitleWrap: { minWidth: 0, paddingStart: 20, borderStartWidth: StyleSheet.hairlineWidth },
+  pageTitle: { maxWidth: 360, fontSize: 18, lineHeight: 24, fontWeight: '700' },
   brandSubtitle: { marginStart: 40, marginTop: -1, fontSize: 12, lineHeight: 15, fontWeight: '700', letterSpacing: 0.2 },
   avatarButton: { width: 46, height: 46, overflow: 'hidden', borderRadius: 17 },
   avatarImage: { width: '100%', height: '100%' },
   noticeBadge: { position: 'absolute', top: 7, right: 8, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
-  dockFrame: { alignItems: 'center', paddingTop: 8, paddingHorizontal: 20 },
-  dock: { width: '100%', maxWidth: 560, minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, shadowColor: '#282348', shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 7 },
-  dockButton: { minWidth: 44, minHeight: 52, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
-  dockIcon: { width: 43, height: 43, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  dockFrame: { alignItems: 'center', paddingTop: 8, paddingHorizontal: 16 },
+  dock: { width: '100%', maxWidth: 620, borderWidth: 1, borderRadius: 26, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 4 },
+  dockActions: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
+  dockAction: { minHeight: 40, minWidth: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12 },
+  dockActionText: { fontSize: 14, lineHeight: 19, fontWeight: '700' },
+  dockDivider: { height: StyleSheet.hairlineWidth, marginHorizontal: 8 },
+  primaryDock: { minHeight: 58, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-between', gap: 2, paddingTop: 2 },
+  dockButton: { minWidth: 44, minHeight: 56, flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 15, paddingHorizontal: 2, paddingVertical: 3 },
+  dockLabel: { maxWidth: '100%', fontSize: 11, lineHeight: 15, fontWeight: '600', textAlign: 'center' },
+  moreSheet: { width: '100%', maxWidth: 580, alignSelf: 'center', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, paddingHorizontal: 20, paddingTop: 14, gap: 12 },
+  moreHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 2 },
+  moreScroll: { flexShrink: 1 },
+  moreGroups: { gap: 18, paddingBottom: 4 },
+  moreGroup: { gap: 8 },
+  moreGroupTitle: { fontSize: 12, lineHeight: 17, fontWeight: '700', textTransform: 'uppercase' },
+  moreOption: { width: '100%', minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
+  moreOptionIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  moreOptionCopy: { flex: 1, gap: 2 },
+  moreOptionTitle: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
   headerSpacer: { flex: 1 },
   sectionBar: { borderBottomWidth: StyleSheet.hairlineWidth },
   sectionTabs: { width: '100%', maxWidth: 1200, alignSelf: 'center', flexDirection: 'row', gap: 28, paddingHorizontal: 40 },
@@ -470,11 +608,11 @@ const styles = StyleSheet.create({
   sectionTabText: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
   iconButton: { width: 44, height: 44, borderWidth: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.76 },
-  modalFrame: { flex: 1, backgroundColor: 'rgba(16,21,43,0.28)' },
+  modalFrame: { flex: 1 },
   mobileFrame: { justifyContent: 'flex-end' },
   desktopFrame: { justifyContent: 'flex-start' },
   sheet: { width: '100%', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, padding: 20, paddingBottom: 28, gap: 12 },
-  popover: { width: 380, borderRadius: 22, padding: 18, shadowColor: '#10152B', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.14, shadowRadius: 28, elevation: 8 },
+  popover: { width: 380, borderRadius: 22, padding: 18 },
   popoverFallback: { alignSelf: 'flex-end', marginTop: 68, marginEnd: 22 },
   sheetHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingBottom: 4 },
   sheetTitle: { flex: 1, gap: 5 },
@@ -488,7 +626,7 @@ const styles = StyleSheet.create({
   sidebar: { width: 244, borderEndWidth: 1, paddingHorizontal: 14, paddingTop: 22, paddingBottom: 18 },
   compact: { width: 88, paddingHorizontal: 8 },
   sidebarScroll: { paddingTop: 8, paddingBottom: 16 },
-  groupLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 1.1, paddingHorizontal: 12, marginBottom: 9 },
+  groupLabel: { fontSize: 10, fontWeight: '800', paddingHorizontal: 12, marginBottom: 9 },
   modulesLabel: { marginTop: 24 },
   navigation: { gap: 4 },
   item: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 13, borderWidth: 1, paddingHorizontal: 12 },
@@ -499,7 +637,7 @@ const styles = StyleSheet.create({
   comingLater: { fontSize: 9, fontWeight: '700' },
   disabled: { opacity: 0.56 },
   footerArea: { paddingTop: 8, gap: 4 },
-  footer: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, paddingHorizontal: 12, paddingTop: 14 },
+  footer: { fontSize: 10, fontWeight: '800', paddingHorizontal: 12, paddingTop: 14 },
   shortcutFooter: { fontSize: 9, lineHeight: 13, paddingHorizontal: 12 },
 });
 

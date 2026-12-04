@@ -66,7 +66,7 @@ if (command.status !== 0) process.exit(command.status || 1);
 const host = spawnSync('xcrun', ['swiftc', '-O', '-target', target, '-parse-as-library', '-emit-library', '-module-name', 'BloomFilterHost',
   path.join(root, 'BloomAppGroup.swift'), path.join(root, 'MacInstallationPresence.swift'), path.join(source, 'WebsiteRules.swift'), path.join(source, 'FilterCreditClock.swift'), path.join(source, 'MacFlowSource.swift'), path.join(root, 'MacPolicyBroker.swift'), path.join(root, 'MacPolicyBrokerClient.swift'), path.join(root, 'MacHostsAuthorization.swift'), path.join(root, 'MacAppRules.swift'), path.join(root, 'MacInstalledApps.swift'), path.join(root, 'MacBrowserURL.swift'), path.join(root, 'MacBrowserAddress.swift'), path.join(root, 'MacServiceRegistrationPolicy.swift'), path.join(root, 'MacUsageStore.swift'), path.join(root, 'BloomAppController.swift'), path.join(root, 'BloomFilterController.swift'),
   path.join(root, 'BloomPolicyBrokerController.swift'), path.join(root, 'BloomPolicyBrokerReadiness.swift'), path.join(root, 'MacSharedPreferences.swift'), path.join(root, 'MacDisplayBalance.swift'), path.join(root, 'MacBrowserPolicyProfile.swift'), path.join(root, 'MacBrowserBridgeInstaller.swift'), path.join(root, 'MacSecureStorage.swift'), path.join(root, 'SupabaseCreditGrant.swift'), path.join(root, 'SupabaseUsageGrant.swift'), path.join(root, 'BloomFilterActivationPolicy.swift'),
-  path.join(root, 'BloomWebsiteCleanupPolicy.swift'), path.join(root, 'MacHostsLifecycle.swift'), path.join(root, 'BloomFilterHost.swift'), '-lbsm', '-o', path.join(root, 'build', 'libBloomFilterHost.dylib')], { stdio: 'inherit' });
+  path.join(root, 'BloomWebsiteCleanupPolicy.swift'), path.join(root, 'MacHostsLifecycle.swift'), path.join(root, 'MacLocalDataCleaner.swift'), path.join(root, 'MacTrashWatcherInstaller.swift'), path.join(root, 'MacUninstaller.swift'), path.join(root, 'BloomFilterHost.swift'), '-lbsm', '-o', path.join(root, 'build', 'libBloomFilterHost.dylib')], { stdio: 'inherit' });
 if (host.error) throw host.error;
 if (host.status !== 0) process.exit(host.status || 1);
 const agent = spawnSync('xcrun', ['swiftc', '-O', '-target', target, '-parse-as-library', '-module-name', 'BloomAppMonitor',
@@ -86,6 +86,11 @@ const broker = spawnSync('xcrun', ['swiftc', '-O', '-target', target, '-parse-as
   '-lbsm', '-o', path.join(root, 'build', 'BloomPolicyBroker')], { stdio: 'inherit' });
 if (broker.error) throw broker.error;
 if (broker.status !== 0) process.exit(broker.status || 1);
+const trashWatcher = spawnSync('xcrun', ['swiftc', '-O', '-target', target, '-parse-as-library', '-module-name', 'BloomTrashWatcher',
+  path.join(root, 'BloomAppGroup.swift'), path.join(root, 'MacInstallationPresence.swift'), path.join(root, 'MacTrashWatcherInstaller.swift'), path.join(root, 'BloomTrashWatcher.swift'),
+  '-lbsm', '-o', path.join(root, 'build', 'BloomTrashWatcher')], { stdio: 'inherit' });
+if (trashWatcher.error) throw trashWatcher.error;
+if (trashWatcher.status !== 0) process.exit(trashWatcher.status || 1);
 const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -180,4 +185,43 @@ if (fs.existsSync(path.join(safariDir, 'SafariWebExtensionHandler.swift')) && fs
 }
 fs.writeFileSync(path.join(root, 'build', `${monitorId}.plist`), `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>Label</key><string>${monitorId}</string><key>BundleProgram</key><string>Contents/MacOS/BloomAppMonitor</string><key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict></dict></plist>`);
 fs.writeFileSync(path.join(root, 'build', `${brokerId}.plist`), `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>Label</key><string>${brokerId}</string><key>BundleProgram</key><string>Contents/MacOS/BloomPolicyBroker</string><key>MachServices</key><dict><key>${team}.com.nashaat.bloomexercise.policy</key><true/></dict><key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ProcessType</key><string>Background</string></dict></plist>`);
+
+const uninstallerApp = path.join(root, 'build', 'BloomUninstaller.app');
+const uninstallerContents = path.join(uninstallerApp, 'Contents');
+const uninstallerMacos = path.join(uninstallerContents, 'MacOS');
+const uninstallerSysExts = path.join(uninstallerContents, 'Library', 'SystemExtensions');
+fs.rmSync(uninstallerApp, { recursive: true, force: true });
+fs.mkdirSync(uninstallerMacos, { recursive: true });
+fs.mkdirSync(uninstallerSysExts, { recursive: true });
+const uninstallerBuild = spawnSync('xcrun', ['swiftc', '-O', '-target', target, '-parse-as-library', '-module-name', 'BloomUninstaller',
+  path.join(root, 'BloomAppGroup.swift'), path.join(root, 'MacInstallationPresence.swift'), path.join(source, 'WebsiteRules.swift'), path.join(source, 'FilterCreditClock.swift'),
+  path.join(source, 'MacFlowSource.swift'), path.join(root, 'MacPolicyBroker.swift'), path.join(root, 'MacPolicyBrokerClient.swift'), path.join(root, 'MacHostsAuthorization.swift'),
+  path.join(root, 'MacAppRules.swift'), path.join(root, 'MacInstalledApps.swift'), path.join(root, 'MacBrowserURL.swift'), path.join(root, 'MacBrowserAddress.swift'),
+  path.join(root, 'MacServiceRegistrationPolicy.swift'), path.join(root, 'MacUsageStore.swift'), path.join(root, 'BloomAppController.swift'), path.join(root, 'BloomFilterController.swift'),
+  path.join(root, 'BloomPolicyBrokerController.swift'), path.join(root, 'BloomPolicyBrokerReadiness.swift'), path.join(root, 'MacSharedPreferences.swift'), path.join(root, 'MacDisplayBalance.swift'),
+  path.join(root, 'MacBrowserPolicyProfile.swift'), path.join(root, 'MacBrowserBridgeInstaller.swift'), path.join(root, 'MacSecureStorage.swift'), path.join(root, 'BloomFilterActivationPolicy.swift'),
+  path.join(root, 'BloomWebsiteCleanupPolicy.swift'), path.join(root, 'MacLocalDataCleaner.swift'), path.join(root, 'MacTrashWatcherInstaller.swift'), path.join(root, 'MacUninstaller.swift'),
+  path.join(root, 'BloomUninstallerMain.swift'), '-lbsm', '-o', path.join(uninstallerMacos, 'BloomUninstaller')], { stdio: 'inherit' });
+if (uninstallerBuild.error) throw uninstallerBuild.error;
+if (uninstallerBuild.status !== 0) process.exit(uninstallerBuild.status || 1);
+fs.writeFileSync(path.join(uninstallerContents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>${bundleId}</string>
+<key>CFBundleName</key><string>BloomUninstaller</string>
+<key>CFBundleExecutable</key><string>BloomUninstaller</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleShortVersionString</key><string>0.1.1</string>
+<key>CFBundleVersion</key><string>0.1.1</string>
+<key>LSUIElement</key><true/>
+<key>BloomAppGroup</key><string>${team}.com.nashaat.bloomexercise</string>${chromeExtensionInfo}
+<key>NSSystemExtensionUsageDescription</key><string>Bloom uses a system extension to block the websites you choose during focus time.</string>
+</dict></plist>`);
+fs.cpSync(path.join(root, 'build', `${extensionId}.systemextension`), path.join(uninstallerSysExts, `${extensionId}.systemextension`), { recursive: true });
+const uninstallerZip = path.join(root, 'build', 'BloomUninstaller.zip');
+fs.rmSync(uninstallerZip, { force: true });
+const dittoResult = spawnSync('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', uninstallerApp, uninstallerZip], { stdio: 'inherit' });
+if (dittoResult.error) throw dittoResult.error;
+if (dittoResult.status !== 0) process.exit(dittoResult.status || 1);
 process.stdout.write('Built an unsigned macOS system extension. Signing and provisioning are still required.\n');

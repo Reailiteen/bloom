@@ -83,7 +83,7 @@ export default function ActivityScreen() {
         ? <><ErrorText>Study, Read and Tasks activity isn’t available right now.</ErrorText><Button label="Retry activity" variant="tertiary" onPress={retryGrowth} /></>
         : growthEvents === null ? <View style={sharedStyles.row}><ActivityIndicator color={theme.colors.action} /><Body>Loading saved activity…</Body></View>
         : growthEvents.length === 0 ? <Body>Completed Study, Read and Tasks activity will appear here when it is available to this profile.</Body>
-          : growthEvents.slice(0, 12).map((event) => <View key={event.id} style={styles.growthEvent}>
+          : growthEvents.slice(0, 12).map((event) => <View key={event.id} style={[styles.growthEvent, { borderBottomColor: theme.colors.border }]}>
             <View style={[styles.growthDot, { backgroundColor: theme.modules[event.moduleId].surface }]}>
               <MaterialIcons name={event.moduleId === 'study' ? 'school' : event.moduleId === 'read' ? 'menu-book' : 'check-box'} size={18} color={theme.modules[event.moduleId].deep} />
             </View>
@@ -98,6 +98,6 @@ const styles = StyleSheet.create({
   list: { flex: 1, minWidth: 300 },
   detail: { flex: 1.6, minWidth: 360 },
   eventChoice: { minHeight: 62, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 8 },
-  growthEvent: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E4E8F3' },
+  growthEvent: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   growthDot: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

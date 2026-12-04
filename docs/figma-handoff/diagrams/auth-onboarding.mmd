@@ -1,0 +1,17 @@
+flowchart TD
+ A[Sign in] --> B{Existing account?}
+ B -->|No| C[Create account]
+ C --> D{Email confirmation?}
+ D -->|Yes| E[Confirm email]
+ D -->|No| F[Resolve profile]
+ E --> F
+ B -->|Yes| F
+ A -->|Forgot password| G[Reset password]
+ A -->|Child device| H[Pair or restore child]
+ F --> I{Child profile?}
+ I -->|Yes| J[Child Home]
+ I -->|No| K{Onboarding complete?}
+ K -->|No| L[Choose goal or explore]
+ K -->|Yes| M[Home]
+ L --> N[Chosen pillar / Home]
+ G --> A

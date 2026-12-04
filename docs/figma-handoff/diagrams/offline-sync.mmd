@@ -1,0 +1,11 @@
+flowchart TD
+ A[Eligible activity offline] --> B[Store profile/device-scoped record]
+ B --> C[Show pending; no credit authority]
+ C --> D{Network returns?}
+ D -->|No| C
+ D -->|Yes| E[Retry with stable activity ID]
+ E --> F{Server response}
+ F -->|Accepted/archived| G[Remove pending; refresh ledger]
+ F -->|Conflict| H[Show current record and resolution]
+ F -->|Transient error| I[Keep pending and retry later]
+ H -->|Remove conflict| J[Update queue count]

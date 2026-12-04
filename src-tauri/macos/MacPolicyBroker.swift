@@ -216,6 +216,7 @@ final class MacPolicyBrokerStore {
   func reportProviderHeartbeat(reply: @escaping (Bool) -> Void)
   func providerHeartbeat(reply: @escaping (Double, Int64) -> Void)
   func cleanupHosts(_ authorization: Data, reply: @escaping (String) -> Void)
+  func purgeHostsForUninstall(_ authorization: Data, reply: @escaping (String) -> Void)
   func hostsCleanupNeeded(reply: @escaping (String) -> Void)
   func updateHosts(_ authorization: Data, domains: Data, reply: @escaping (String) -> Void)
   func startHostsUsage(_ request: Data, reply: @escaping (String) -> Void)

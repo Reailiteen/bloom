@@ -1,0 +1,568 @@
+{
+  "schemaVersion": "1.0",
+  "source": "src/theme.ts; src/lib/theme-context.tsx; src/components/bloom-ui.tsx; src/components/app-shell.tsx",
+  "auditDate": "2026-12-02",
+  "defaultMode": "light",
+  "userSelectableModes": [
+    "light",
+    "dark",
+    "highContrast"
+  ],
+  "modePersistence": "AsyncStorage per device; text scale choices 1.0, 1.15, 1.3. Web applies document root zoom.",
+  "palette": {
+    "ink": "#141B35",
+    "inkMuted": "#586784",
+    "inkSubtle": "#65738B",
+    "canvas": "#F7F9FF",
+    "surface": "#FFFFFF",
+    "surfaceSoft": "#EDF2FA",
+    "surfaceTinted": "#EDF3FB",
+    "border": "#DFE6F1",
+    "borderStrong": "#C6D0E0",
+    "exercise": "#19D96B",
+    "exerciseDeep": "#087A42",
+    "study": "#247BFF",
+    "studyDeep": "#1E5EBE",
+    "read": "#9155F7",
+    "readDeep": "#6D35C7",
+    "tasks": "#E743C8",
+    "tasksDeep": "#B21D93",
+    "info": "#247BFF",
+    "success": "#117A48",
+    "warning": "#B87914",
+    "danger": "#C14360",
+    "focusRing": "#247BFF"
+  },
+  "spacing": {
+    "none": 0,
+    "space1": 4,
+    "space2": 8,
+    "space3": 12,
+    "space4": 16,
+    "space5": 20,
+    "space6": 24,
+    "space8": 32,
+    "space10": 40,
+    "space12": 48,
+    "space16": 64
+  },
+  "radii": {
+    "control": 10,
+    "input": 12,
+    "card": 20,
+    "hero": 24,
+    "sheet": 28,
+    "pill": 999
+  },
+  "typography": {
+    "fontSizesLineHeights": {
+      "display": {
+        "fontSize": 32,
+        "lineHeight": 38
+      },
+      "page": {
+        "fontSize": 26,
+        "lineHeight": 32
+      },
+      "section": {
+        "fontSize": 20,
+        "lineHeight": 26
+      },
+      "card": {
+        "fontSize": 17,
+        "lineHeight": 23
+      },
+      "body": {
+        "fontSize": 15,
+        "lineHeight": 22
+      },
+      "supporting": {
+        "fontSize": 13,
+        "lineHeight": 19
+      },
+      "caption": {
+        "fontSize": 11,
+        "lineHeight": 16
+      }
+    },
+    "weights": {
+      "regular": "400",
+      "medium": "500",
+      "semibold": "600",
+      "bold": "700",
+      "extrabold": "800"
+    },
+    "families": {
+      "display": "native-sans",
+      "body": "native-sans",
+      "mono": "monospace"
+    },
+    "fontNote": "No display font is bundled in the app; native sans fallback preserves platform scaling."
+  },
+  "motionMilliseconds": {
+    "press": 140,
+    "interaction": 180,
+    "card": 220,
+    "sheetMin": 240,
+    "sheetMax": 320,
+    "progress": 300
+  },
+  "themes": {
+    "light": {
+      "colors": {
+        "canvas": "#F7F9FF",
+        "surface": "#FFFFFF",
+        "surfaceSoft": "#EDF2FA",
+        "surfaceTinted": "#EDF3FB",
+        "ink": "#141B35",
+        "inkMuted": "#586784",
+        "inkSubtle": "#65738B",
+        "border": "#DFE6F1",
+        "borderStrong": "#C6D0E0",
+        "action": "#1E5EBE",
+        "actionHover": "#154B9A",
+        "onAction": "#FFFFFF",
+        "info": "#247BFF",
+        "infoText": "#1E5EBE",
+        "success": "#117A48",
+        "successText": "#08723C",
+        "warning": "#B87914",
+        "warningText": "#78500C",
+        "danger": "#C14360",
+        "dangerText": "#B5314F",
+        "focusRing": "#247BFF",
+        "overlay": "rgba(16, 21, 43, 0.42)"
+      },
+      "modules": {
+        "exercise": {
+          "accent": "#19D96B",
+          "deep": "#087A42",
+          "text": "#086239",
+          "surface": "#EAF9F0"
+        },
+        "study": {
+          "accent": "#247BFF",
+          "deep": "#1E5EBE",
+          "text": "#1E5EBE",
+          "surface": "#EDF4FF"
+        },
+        "read": {
+          "accent": "#9155F7",
+          "deep": "#6D35C7",
+          "text": "#6D35C7",
+          "surface": "#F2ECFF"
+        },
+        "tasks": {
+          "accent": "#E743C8",
+          "deep": "#B21D93",
+          "text": "#B21D93",
+          "surface": "#FBE3F6"
+        }
+      },
+      "components": {
+        "card": {
+          "background": "#FFFFFF",
+          "border": "#DFE6F1"
+        },
+        "button": {
+          "primaryBackground": "#1E5EBE",
+          "primaryText": "#FFFFFF",
+          "secondaryBackground": "#EDF2FA",
+          "secondaryBorder": "#DFE6F1",
+          "secondaryText": "#141B35",
+          "tertiaryText": "#1E5EBE",
+          "destructiveBackground": "#B5314F",
+          "destructiveText": "#FFFFFF",
+          "focusBorder": "#247BFF"
+        },
+        "field": {
+          "background": "#FFFFFF",
+          "text": "#141B35",
+          "border": "#C6D0E0",
+          "focusBorder": "#247BFF",
+          "errorBorder": "#B5314F",
+          "placeholder": "#586784",
+          "label": "#141B35",
+          "helper": "#586784",
+          "error": "#B5314F"
+        }
+      },
+      "shadows": {
+        "card": {
+          "color": "#223460",
+          "offset": {
+            "width": 0,
+            "height": 4
+          },
+          "opacity": 0.06,
+          "radius": 16,
+          "elevation": 2
+        },
+        "raised": {
+          "color": "#223460",
+          "offset": {
+            "width": 0,
+            "height": 10
+          },
+          "opacity": 0.1,
+          "radius": 30,
+          "elevation": 5
+        },
+        "sheet": {
+          "color": "#121E3E",
+          "offset": {
+            "width": 0,
+            "height": -8
+          },
+          "opacity": 0.12,
+          "radius": 32,
+          "elevation": 8
+        }
+      }
+    },
+    "dark": {
+      "colors": {
+        "canvas": "#10162B",
+        "surface": "#18213A",
+        "surfaceSoft": "#222C49",
+        "surfaceTinted": "#282D50",
+        "ink": "#F4F6FF",
+        "inkMuted": "#C0C8E0",
+        "inkSubtle": "#9DA9C8",
+        "border": "#34415F",
+        "borderStrong": "#536181",
+        "action": "#8DB3FF",
+        "actionHover": "#A8C5FF",
+        "onAction": "#101A33",
+        "info": "#8DB3FF",
+        "infoText": "#B6CEFF",
+        "success": "#62D991",
+        "successText": "#8BE8AD",
+        "warning": "#E5B75E",
+        "warningText": "#F1CC82",
+        "danger": "#F08AA0",
+        "dangerText": "#FFB5C3",
+        "focusRing": "#A8C5FF",
+        "overlay": "rgba(4, 8, 20, 0.68)"
+      },
+      "modules": {
+        "exercise": {
+          "accent": "#59E77A",
+          "deep": "#A5F3B4",
+          "text": "#A5F3B4",
+          "surface": "#203A31"
+        },
+        "study": {
+          "accent": "#72A9FF",
+          "deep": "#B6D0FF",
+          "text": "#B6D0FF",
+          "surface": "#1E304E"
+        },
+        "read": {
+          "accent": "#B795FF",
+          "deep": "#D2BDFF",
+          "text": "#D2BDFF",
+          "surface": "#302747"
+        },
+        "tasks": {
+          "accent": "#FF66CC",
+          "deep": "#FFADE1",
+          "text": "#FFADE1",
+          "surface": "#41213B"
+        }
+      },
+      "components": {
+        "card": {
+          "background": "#18213A",
+          "border": "#34415F"
+        },
+        "button": {
+          "primaryBackground": "#8DB3FF",
+          "primaryText": "#101A33",
+          "secondaryBackground": "#222C49",
+          "secondaryBorder": "#34415F",
+          "secondaryText": "#F4F6FF",
+          "tertiaryText": "#8DB3FF",
+          "destructiveBackground": "#C81E3A",
+          "destructiveText": "#FFFFFF",
+          "focusBorder": "#A8C5FF"
+        },
+        "field": {
+          "background": "#18213A",
+          "text": "#F4F6FF",
+          "border": "#536181",
+          "focusBorder": "#A8C5FF",
+          "errorBorder": "#FFB5C3",
+          "placeholder": "#C0C8E0",
+          "label": "#F4F6FF",
+          "helper": "#C0C8E0",
+          "error": "#FFB5C3"
+        }
+      },
+      "shadows": {
+        "card": {
+          "color": "#050914",
+          "offset": {
+            "width": 0,
+            "height": 4
+          },
+          "opacity": 0.24,
+          "radius": 16,
+          "elevation": 3
+        },
+        "raised": {
+          "color": "#050914",
+          "offset": {
+            "width": 0,
+            "height": 10
+          },
+          "opacity": 0.34,
+          "radius": 30,
+          "elevation": 6
+        },
+        "sheet": {
+          "color": "#030611",
+          "offset": {
+            "width": 0,
+            "height": -8
+          },
+          "opacity": 0.45,
+          "radius": 32,
+          "elevation": 10
+        }
+      }
+    },
+    "highContrast": {
+      "colors": {
+        "canvas": "#FFFFFF",
+        "surface": "#FFFFFF",
+        "surfaceSoft": "#F3F4F6",
+        "surfaceTinted": "#EEF2F7",
+        "ink": "#000000",
+        "inkMuted": "#252B36",
+        "inkSubtle": "#424B5A",
+        "border": "#596273",
+        "borderStrong": "#202938",
+        "action": "#003E8C",
+        "actionHover": "#002F6C",
+        "onAction": "#FFFFFF",
+        "info": "#005FCC",
+        "infoText": "#003E8C",
+        "success": "#08723C",
+        "successText": "#075B31",
+        "warning": "#78500C",
+        "warningText": "#624108",
+        "danger": "#B5314F",
+        "dangerText": "#92253F",
+        "focusRing": "#005FCC",
+        "overlay": "rgba(0, 0, 0, 0.56)"
+      },
+      "modules": {
+        "exercise": {
+          "accent": "#08723C",
+          "deep": "#075B31",
+          "text": "#075B31",
+          "surface": "#E8F7EC"
+        },
+        "study": {
+          "accent": "#003E8C",
+          "deep": "#002F6C",
+          "text": "#002F6C",
+          "surface": "#E8F0FC"
+        },
+        "read": {
+          "accent": "#5630B1",
+          "deep": "#41248C",
+          "text": "#41248C",
+          "surface": "#F0EBFC"
+        },
+        "tasks": {
+          "accent": "#A90080",
+          "deep": "#80005D",
+          "text": "#80005D",
+          "surface": "#FDEAF8"
+        }
+      },
+      "components": {
+        "card": {
+          "background": "#FFFFFF",
+          "border": "#596273"
+        },
+        "button": {
+          "primaryBackground": "#003E8C",
+          "primaryText": "#FFFFFF",
+          "secondaryBackground": "#F3F4F6",
+          "secondaryBorder": "#596273",
+          "secondaryText": "#000000",
+          "tertiaryText": "#003E8C",
+          "destructiveBackground": "#92253F",
+          "destructiveText": "#FFFFFF",
+          "focusBorder": "#005FCC"
+        },
+        "field": {
+          "background": "#FFFFFF",
+          "text": "#000000",
+          "border": "#202938",
+          "focusBorder": "#005FCC",
+          "errorBorder": "#92253F",
+          "placeholder": "#252B36",
+          "label": "#000000",
+          "helper": "#252B36",
+          "error": "#92253F"
+        }
+      },
+      "shadows": {
+        "card": {
+          "color": "#000000",
+          "offset": {
+            "width": 0,
+            "height": 0
+          },
+          "opacity": 0,
+          "radius": 0,
+          "elevation": 0
+        },
+        "raised": {
+          "color": "#000000",
+          "offset": {
+            "width": 0,
+            "height": 0
+          },
+          "opacity": 0,
+          "radius": 0,
+          "elevation": 0
+        },
+        "sheet": {
+          "color": "#000000",
+          "offset": {
+            "width": 0,
+            "height": 0
+          },
+          "opacity": 0,
+          "radius": 0,
+          "elevation": 0
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Screen / DesktopContent",
+      "source": "src/components/bloom-ui.tsx",
+      "purpose": "Safe-area-aware mobile content with bounded desktop width."
+    },
+    {
+      "name": "Panel",
+      "source": "src/components/bloom-ui.tsx",
+      "purpose": "Shared bordered surface/card."
+    },
+    {
+      "name": "Button",
+      "source": "src/components/bloom-ui.tsx",
+      "variants": [
+        "primary",
+        "secondary",
+        "tertiary",
+        "destructive",
+        "busy",
+        "disabled",
+        "hover",
+        "focus"
+      ],
+      "purpose": "Accessible Pressable with theme/module accent."
+    },
+    {
+      "name": "Field",
+      "source": "src/components/bloom-ui.tsx",
+      "variants": [
+        "default",
+        "focused",
+        "error",
+        "helper",
+        "disabled"
+      ],
+      "purpose": "Labeled input with accessibility hint and validation feedback."
+    },
+    {
+      "name": "ModuleTile / FeatureTile",
+      "source": "src/components/bloom-ui.tsx",
+      "purpose": "Pillar-colored launcher and feature navigation."
+    },
+    {
+      "name": "EmptyState / StatusBanner",
+      "source": "src/components/bloom-ui.tsx",
+      "variants": [
+        "info",
+        "success",
+        "warning",
+        "danger"
+      ],
+      "purpose": "Empty, loading/recovery and status messages."
+    },
+    {
+      "name": "ProgressBar",
+      "source": "src/components/bloom-ui.tsx",
+      "purpose": "Labeled goal/progress indicator."
+    },
+    {
+      "name": "Mobile bottom dock",
+      "source": "src/components/app-shell.tsx",
+      "purpose": "Home and visible/assigned four-pillar primary destinations."
+    },
+    {
+      "name": "Desktop rail / section tabs",
+      "source": "src/components/app-shell.tsx",
+      "purpose": "Persistent destination rail and in-pillar navigation."
+    },
+    {
+      "name": "App header / space selector / notices",
+      "source": "src/components/app-shell.tsx",
+      "purpose": "Profile context, notices/reminders and contextual destinations."
+    },
+    {
+      "name": "RouteOverlay",
+      "source": "src/components/route-overlay.tsx",
+      "purpose": "Shared back/close route presentation for selected settings/detail screens."
+    },
+    {
+      "name": "Pillar home cards and local navigation",
+      "source": "src/components/pillar-home-screen.tsx; src/components/growth-module-screen.tsx; src/components/read-module-screen.tsx",
+      "purpose": "Pillar-specific content surfaces and section routes."
+    },
+    {
+      "name": "Platform Focus settings",
+      "source": "src/components/ios-focus-settings.tsx; src/components/android-focus-settings.tsx; src/components/macos-focus.tsx",
+      "purpose": "Platform-specific permission, target and true status experiences."
+    },
+    {
+      "name": "Confirmation dialogs and sheets",
+      "source": "src/app/(app)/new-plan.tsx; src/app/(app)/coach.tsx; family route components",
+      "purpose": "Explicit confirmation, filter and destructive action patterns."
+    },
+    {
+      "name": "Reader view",
+      "source": "src/components/reading-document-view.web.tsx; src/components/reading-document-view.native.tsx",
+      "purpose": "Private PDF/EPUB view with progress, loading and error/retry states."
+    }
+  ],
+  "iconography": {
+    "library": "@expo/vector-icons MaterialIcons",
+    "brandMark": "BloomMark/BloomWordmark in bloom-ui.tsx",
+    "pillarIcons": {
+      "exercise": "fitness-center",
+      "study": "school",
+      "read": "menu-book",
+      "tasks": "check-box"
+    }
+  },
+  "imagery": {
+    "source": "src/assets/images/bloom/ and src/assets/bloom-images.ts",
+    "use": "Existing botanical fields, workspace objects and pillar artwork; do not add music imagery or human/animal faces."
+  },
+  "responsive": {
+    "mobile": "Safe-area layout and floating 5-destination dock (Home plus assigned/visible pillars).",
+    "desktop": "Tauri/macOS or web width >=1024 uses persistent rail; compact rail below 1100; pillar section tabs.",
+    "content": "DesktopContent bounded width; multi-column layouts in selected Activity, Family, Progress and Devices views.",
+    "immersive": "Workout, reader and selected Study sessions hide the shell and use their own exits."
+  }
+}

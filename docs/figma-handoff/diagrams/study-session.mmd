@@ -1,0 +1,16 @@
+flowchart TD
+ A[Study Today] --> B{Modern workspace flag?}
+ B -->|Yes| C[Choose subject/topic]
+ B -->|No| D[Legacy Study entry]
+ C --> E[Start server-timed session]
+ D --> E
+ E --> F[Active Study]
+ F --> G{Pause, finish or cancel?}
+ G -->|Pause/resume| F
+ G -->|Cancel| H[Cancel confirmation]
+ G -->|Finish| I[Completion and reward status]
+ I --> J{Learning check?}
+ J -->|Yes| K[Save reflection/check]
+ J -->|No| L[Today / Progress]
+ K --> L
+ E -->|Offline| M[Cannot start new server-timed session]

@@ -120,7 +120,10 @@ if (brokerLabel !== brokerId || brokerService !== 'true') throw new Error('The w
 const hostExecutable = path.join(appPath, 'Contents', 'MacOS', 'libBloomFilterHost.dylib');
 const monitorExecutable = path.join(appPath, 'Contents', 'MacOS', 'BloomAppMonitor');
 const bridgeExecutable = path.join(appPath, 'Contents', 'MacOS', 'BloomBrowserBridge');
-for (const required of [filterBundle, path.join(filterContents, 'MacOS', 'BloomFilter'), hostExecutable, monitorExecutable, brokerExecutable, bridgeExecutable]) {
+const trashWatcherExecutable = path.join(appPath, 'Contents', 'MacOS', 'BloomTrashWatcher');
+const uninstallerArchive = path.join(appPath, 'Contents', 'Resources', 'BloomUninstaller.zip');
+const builtUninstallerApp = path.join(generatedDir, 'BloomUninstaller.app');
+for (const required of [filterBundle, path.join(filterContents, 'MacOS', 'BloomFilter'), hostExecutable, monitorExecutable, brokerExecutable, bridgeExecutable, trashWatcherExecutable, uninstallerArchive, builtUninstallerApp]) {
   if (!fs.existsSync(required)) throw new Error(`Required macOS component is missing from the app bundle: ${required}`);
 }
 
@@ -156,12 +159,28 @@ if (fs.existsSync(builtSafariAppex) && fs.existsSync(safariProfile)) {
 // Sign nested code first. Tauri signs the outer app during bundling; this pass
 // replaces that signature after embedding the Developer ID profiles.
 sign(filterBundle, filterId, path.join(generatedDir, 'Filter.entitlements'));
+const uninstallerStageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-uninstaller-sign-'));
+try {
+  const stagedUninstallerApp = path.join(uninstallerStageDir, 'BloomUninstaller.app');
+  fs.cpSync(builtUninstallerApp, stagedUninstallerApp, { recursive: true });
+  const stagedFilterBundle = path.join(stagedUninstallerApp, 'Contents', 'Library', 'SystemExtensions', `${filterId}.systemextension`);
+  fs.rmSync(stagedFilterBundle, { recursive: true, force: true });
+  fs.cpSync(filterBundle, stagedFilterBundle, { recursive: true });
+  fs.copyFileSync(hostProfile, path.join(stagedUninstallerApp, 'Contents', 'embedded.provisionprofile'));
+  sign(stagedUninstallerApp, bundleId, path.join(generatedDir, 'Host.entitlements'));
+  run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', stagedUninstallerApp], { stdio: 'inherit' });
+  fs.rmSync(uninstallerArchive, { force: true });
+  run('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', stagedUninstallerApp, uninstallerArchive], { stdio: 'inherit' });
+} finally {
+  fs.rmSync(uninstallerStageDir, { recursive: true, force: true });
+}
 if (bundledSafariAppex) {
   sign(bundledSafariAppex, safariId, path.join(generatedDir, 'SafariExtension.entitlements'));
 }
 sign(hostExecutable, `${bundleId}.host-library`);
 sign(monitorExecutable, `${bundleId}.monitor`, path.join(generatedDir, 'Agent.entitlements'));
 sign(bridgeExecutable, `${bundleId}.browser-bridge`, path.join(generatedDir, 'Agent.entitlements'));
+sign(trashWatcherExecutable, `${bundleId}.trash-watcher`);
 sign(brokerExecutable, brokerId);
 sign(appPath, bundleId, path.join(generatedDir, 'Host.entitlements'));
 run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', appPath], { stdio: 'inherit' });

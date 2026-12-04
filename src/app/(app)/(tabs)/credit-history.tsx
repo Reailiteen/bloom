@@ -57,6 +57,7 @@ export default function CreditHistoryScreen() {
           <View style={sharedStyles.grow}>
             <Label>{entryLabel(entry)}</Label>
             <Body>{entryKind(entry)} · {new Date(entry.created_at).toLocaleString(getAppLocale())}</Body>
+            {entry.offer_bonus_minutes > 0 && <Body>Includes {entry.offer_bonus_minutes.toLocaleString(getAppLocale(), { maximumFractionDigits: 2 })} minutes from the global reward offer.</Body>}
             {entry.expires_at && entry.entry_type === 'earned' && <Body>Expires {new Date(entry.expires_at).toLocaleDateString(getAppLocale())}</Body>}
           </View>
           <Label>{positive ? '+' : ''}{entry.amount_minutes.toLocaleString(getAppLocale())} min</Label>

@@ -1,0 +1,12 @@
+flowchart TD
+ A[Focus setup] --> B{Platform}
+ B -->|iOS| C[Family Controls + target selection + Safari status]
+ B -->|Android| D[Usage Access + Accessibility + targets]
+ B -->|macOS| E[Accessibility + System Extension/Login Items + broker]
+ B -->|Web/Windows| F[Show unsupported enforcement]
+ C --> G{OS reports ready?}
+ D --> G
+ E --> G
+ G -->|Yes| H[Show confirmed state]
+ G -->|Denied/revoked| I[Show recovery steps]
+ I -->|Return from settings| G

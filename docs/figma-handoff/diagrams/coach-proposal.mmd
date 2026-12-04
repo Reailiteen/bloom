@@ -1,0 +1,12 @@
+flowchart TD
+ A[Movement coach] --> B[Set consent/preferences]
+ B --> C{Eligible?}
+ C -->|No| D[Show consent/age/guardian step]
+ C -->|Yes| E[Ask coach]
+ E --> F{Response/proposal?}
+ F -->|Response| G[Conversation]
+ F -->|Proposal| H[Review proposal]
+ H --> I{Approve?}
+ I -->|Yes| J[Save workout plan]
+ I -->|No| K[Reject; plan unchanged]
+ E -->|Error| L[Retry/clear request]

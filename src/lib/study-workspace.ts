@@ -2,6 +2,7 @@ import type { QuestionType } from './study-exam-model';
 import type { GrowthItem } from './growth-modules';
 import { serializeAssessment, type AssessmentDraft, type AssessmentKind } from './study-workspace-model';
 import { supabase } from './supabase';
+import { requestWalletRefresh } from './wallet-refresh-signal';
 
 export const studyWorkspaceEnabled = process.env.EXPO_PUBLIC_BLOOM_STUDY_WORKSPACE === 'true';
 
@@ -125,6 +126,7 @@ export async function transitionIndependentStudy(id: string, revision: number, a
     p_session: id, p_revision: revision, p_action: action, p_operation: operation,
   });
   if (error) throw error;
+  if (action === 'finish') await requestWalletRefresh();
   return data as IndependentStudy;
 }
 
@@ -391,5 +393,6 @@ export async function finishStudyTutoring(activity: StudyTutoring, cancel: boole
     p_session: activity.id, p_revision: activity.revision, p_cancel: cancel,
   });
   if (error) throw error;
+  if (!cancel) await requestWalletRefresh();
   return data as IndependentStudy;
 }

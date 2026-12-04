@@ -178,7 +178,7 @@ export default function FamilyChildScreen() {
       </Panel>
       <CreditRulesEditor key={JSON.stringify(child.settings)} settings={child.settings} subjectLabel={name || 'this child'} onSave={async (rules) => { await updateCreditRules(childId, rules, child.settings.revision); await load(); }} />
       <GrowthRewardControls key={`growth-rewards:${childId}`} profileId={childId} editable={Boolean(profileId)} approvalByDefault
-        allowedModules={assignedGrowthModules} heading="Manage Study, Read & Tasks rewards" />
+        allowedModules={assignedGrowthModules} heading="Manage Study, Read & Tasks rewards" onRewardChanged={load} />
       </>}
       {(section === 'requests') && <><Panel><Label>Coaching</Label><Body>Manage permission and review workout proposals. Private conversations stay with the child.</Body><Button label="Manage coaching" secondary onPress={() => router.push({ pathname: '/child-coaching', params: { childId, name } } as unknown as Href)} /></Panel>
       <Panel><Label>Competitions and search</Label><Body>Control whether this child appears in search and approve event requests.</Body><Button label="Manage competitions" secondary onPress={() => router.push({ pathname: '/child-competitions', params: { childId, name } } as unknown as Href)} /></Panel></>}

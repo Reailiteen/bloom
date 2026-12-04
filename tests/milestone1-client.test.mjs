@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import {
   enqueueOfflineActivity,
   syncOfflineQueue,
@@ -11,6 +10,7 @@ import {
   identifyStoreBilling,
   storeBillingAvailable,
 } from '../src/lib/store-billing.ts';
+import { contrastRatio, darkTheme, highContrastTheme, lightTheme } from '../src/theme.ts';
 
 function memoryStorage() {
   const map = new Map();
@@ -81,7 +81,8 @@ test('store-billing web stub exports identifyStoreBilling and clearStoreBilling'
   await clearStoreBilling();
 });
 
-test('dark theme destructiveButton background maintains >= 4.5:1 contrast with white text', () => {
-  const themeSrc = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
-  assert.match(themeSrc, /destructiveBackground:\s*colors\.ink === '#F4F7FF' \? '#C81E3A' : colors\.dangerText/);
+test('destructive button colors maintain >= 4.5:1 contrast in every theme', () => {
+  for (const theme of [lightTheme, darkTheme, highContrastTheme]) {
+    assert.ok(contrastRatio(theme.components.button.destructiveText, theme.components.button.destructiveBackground) >= 4.5);
+  }
 });

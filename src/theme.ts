@@ -1,13 +1,13 @@
 export const palette = {
-  ink: '#141B35',
-  inkMuted: '#586784',
-  inkSubtle: '#65738B',
-  canvas: '#F7F9FF',
-  surface: '#FFFFFF',
-  surfaceSoft: '#EDF2FA',
-  surfaceTinted: '#EDF3FB',
-  border: '#DFE6F1',
-  borderStrong: '#C6D0E0',
+  ink: '#29352D',
+  inkMuted: '#58665B',
+  inkSubtle: '#68756A',
+  canvas: '#F7F6F0',
+  surface: '#FFFEFA',
+  surfaceSoft: '#EEF0E8',
+  surfaceTinted: '#E6EEE5',
+  border: '#DFE2D8',
+  borderStrong: '#B8C3B7',
   exercise: '#19D96B',
   exerciseDeep: '#087A42',
   study: '#247BFF',
@@ -16,11 +16,11 @@ export const palette = {
   readDeep: '#6D35C7',
   tasks: '#E743C8',
   tasksDeep: '#B21D93',
-  info: '#247BFF',
-  success: '#117A48',
-  warning: '#B87914',
-  danger: '#C14360',
-  focusRing: '#247BFF',
+  info: '#356C8A',
+  success: '#237647',
+  warning: '#9B650F',
+  danger: '#B64B5A',
+  focusRing: '#416F4A',
 } as const;
 
 export const spacing = {
@@ -38,22 +38,22 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  control: 10,
-  input: 12,
-  card: 20,
-  hero: 24,
+  control: 12,
+  input: 14,
+  card: 18,
+  hero: 26,
   sheet: 28,
   pill: 999,
 } as const;
 
 export const typeScale = {
-  display: { fontSize: 32, lineHeight: 38 },
-  page: { fontSize: 26, lineHeight: 32 },
-  section: { fontSize: 20, lineHeight: 26 },
-  card: { fontSize: 17, lineHeight: 23 },
-  body: { fontSize: 15, lineHeight: 22 },
-  supporting: { fontSize: 13, lineHeight: 19 },
-  caption: { fontSize: 11, lineHeight: 16 },
+  display: { fontSize: 36, lineHeight: 43 },
+  page: { fontSize: 30, lineHeight: 36 },
+  section: { fontSize: 22, lineHeight: 28 },
+  card: { fontSize: 18, lineHeight: 24 },
+  body: { fontSize: 16, lineHeight: 24 },
+  supporting: { fontSize: 14, lineHeight: 21 },
+  caption: { fontSize: 12, lineHeight: 17 },
 } as const;
 
 export const fontWeights = {
@@ -73,9 +73,9 @@ export const fontFamilies = {
 } as const;
 
 export const shadows = {
-  card: { color: '#223460', offset: { width: 0, height: 4 }, opacity: 0.06, radius: 16, elevation: 2 },
-  raised: { color: '#223460', offset: { width: 0, height: 10 }, opacity: 0.1, radius: 30, elevation: 5 },
-  sheet: { color: '#121E3E', offset: { width: 0, height: -8 }, opacity: 0.12, radius: 32, elevation: 8 },
+  card: { color: '#243528', offset: { width: 0, height: 4 }, opacity: 0.045, radius: 18, elevation: 2 },
+  raised: { color: '#243528', offset: { width: 0, height: 10 }, opacity: 0.09, radius: 30, elevation: 5 },
+  sheet: { color: '#243528', offset: { width: 0, height: -8 }, opacity: 0.1, radius: 32, elevation: 8 },
 } as const;
 
 export const motion = {
@@ -112,6 +112,7 @@ export type ThemeColors = {
   warningText: string;
   danger: string;
   dangerText: string;
+  dangerFill: string;
   focusRing: string;
   overlay: string;
 };
@@ -160,7 +161,7 @@ function componentTokens(colors: ThemeColors): ThemeComponentTokens {
       secondaryBorder: colors.border,
       secondaryText: colors.ink,
       tertiaryText: colors.action,
-      destructiveBackground: colors.ink === '#F4F7FF' ? '#C81E3A' : colors.dangerText,
+      destructiveBackground: colors.dangerFill,
       destructiveText: '#FFFFFF',
       focusBorder: colors.focusRing,
     },
@@ -195,71 +196,73 @@ const lightColors: ThemeColors = {
     inkSubtle: palette.inkSubtle,
     border: palette.border,
     borderStrong: palette.borderStrong,
-    action: palette.studyDeep,
-    actionHover: '#154B9A',
+    action: '#426B4A',
+    actionHover: '#34593D',
     onAction: '#FFFFFF',
     info: palette.info,
-    infoText: palette.studyDeep,
+    infoText: '#2D5C76',
     success: palette.success,
-    successText: '#08723C',
+    successText: '#276640',
     warning: palette.warning,
-    warningText: '#78500C',
+    warningText: '#78500D',
     danger: palette.danger,
-    dangerText: '#B5314F',
+    dangerText: '#A63849',
+    dangerFill: '#A63849',
     focusRing: palette.focusRing,
-    overlay: 'rgba(16, 21, 43, 0.42)',
+    overlay: 'rgba(36, 43, 35, 0.46)',
 };
 
 export const lightTheme: BloomTheme = {
   colors: lightColors,
   modules: {
-    exercise: { accent: palette.exercise, deep: palette.exerciseDeep, text: '#086239', surface: '#EAF9F0' },
-    study: { accent: palette.study, deep: palette.studyDeep, text: palette.studyDeep, surface: '#EDF4FF' },
-    read: { accent: palette.read, deep: palette.readDeep, text: palette.readDeep, surface: '#F2ECFF' },
-    tasks: { accent: palette.tasks, deep: palette.tasksDeep, text: palette.tasksDeep, surface: '#FBE3F6' },
+    exercise: { accent: palette.exercise, deep: palette.exerciseDeep, text: '#086239', surface: '#EBF5EA' },
+    study: { accent: palette.study, deep: palette.studyDeep, text: palette.studyDeep, surface: '#EAF1F5' },
+    read: { accent: palette.read, deep: palette.readDeep, text: palette.readDeep, surface: '#F0ECF6' },
+    tasks: { accent: palette.tasks, deep: palette.tasksDeep, text: palette.tasksDeep, surface: '#F7EBF2' },
   },
   components: componentTokens(lightColors),
   shadows,
 };
 
 const darkColors: ThemeColors = {
-    canvas: '#10162B',
-    surface: '#18213A',
-    surfaceSoft: '#222C49',
-    surfaceTinted: '#282D50',
-    ink: '#F4F6FF',
-    inkMuted: '#C0C8E0',
-    inkSubtle: '#9DA9C8',
-    border: '#34415F',
-    borderStrong: '#536181',
-    action: '#8DB3FF',
-    actionHover: '#A8C5FF',
-    onAction: '#101A33',
-    info: '#8DB3FF',
-    infoText: '#B6CEFF',
-    success: '#62D991',
-    successText: '#8BE8AD',
-    warning: '#E5B75E',
-    warningText: '#F1CC82',
-    danger: '#F08AA0',
-    dangerText: '#FFB5C3',
-    focusRing: '#A8C5FF',
-    overlay: 'rgba(4, 8, 20, 0.68)',
+    canvas: '#171D18',
+    surface: '#202820',
+    surfaceSoft: '#2A342B',
+    surfaceTinted: '#323D32',
+    ink: '#F0F2E9',
+    inkMuted: '#BEC8BA',
+    inkSubtle: '#A4B09F',
+    border: '#3A463B',
+    borderStrong: '#586657',
+    action: '#A8C9A4',
+    actionHover: '#C1D9BB',
+    onAction: '#1D291E',
+    info: '#8FB8D4',
+    infoText: '#A9CBE1',
+    success: '#73D394',
+    successText: '#92E0AA',
+    warning: '#E1B968',
+    warningText: '#F0D08B',
+    danger: '#F09AA7',
+    dangerText: '#FFC0C8',
+    dangerFill: '#9F394A',
+    focusRing: '#C1D9BB',
+    overlay: 'rgba(5, 10, 6, 0.76)',
 };
 
 export const darkTheme: BloomTheme = {
   colors: darkColors,
   modules: {
-    exercise: { accent: '#59E77A', deep: '#A5F3B4', text: '#A5F3B4', surface: '#203A31' },
-    study: { accent: '#72A9FF', deep: '#B6D0FF', text: '#B6D0FF', surface: '#1E304E' },
-    read: { accent: '#B795FF', deep: '#D2BDFF', text: '#D2BDFF', surface: '#302747' },
-    tasks: { accent: '#FF66CC', deep: '#FFADE1', text: '#FFADE1', surface: '#41213B' },
+    exercise: { accent: '#59E77A', deep: '#A5E7AA', text: '#A5E7AA', surface: '#26382D' },
+    study: { accent: '#72A9FF', deep: '#B6D0FF', text: '#B6D0FF', surface: '#243247' },
+    read: { accent: '#B795FF', deep: '#D2BDFF', text: '#D2BDFF', surface: '#312942' },
+    tasks: { accent: '#FF66CC', deep: '#FFADE1', text: '#FFADE1', surface: '#3B2734' },
   },
   components: componentTokens(darkColors),
   shadows: {
-    card: { color: '#050914', offset: { width: 0, height: 4 }, opacity: 0.24, radius: 16, elevation: 3 },
-    raised: { color: '#050914', offset: { width: 0, height: 10 }, opacity: 0.34, radius: 30, elevation: 6 },
-    sheet: { color: '#030611', offset: { width: 0, height: -8 }, opacity: 0.45, radius: 32, elevation: 10 },
+    card: { color: '#050805', offset: { width: 0, height: 4 }, opacity: 0.25, radius: 18, elevation: 3 },
+    raised: { color: '#050805', offset: { width: 0, height: 10 }, opacity: 0.36, radius: 30, elevation: 6 },
+    sheet: { color: '#050805', offset: { width: 0, height: -8 }, opacity: 0.48, radius: 32, elevation: 10 },
   },
 };
 
@@ -284,6 +287,7 @@ const highContrastColors: ThemeColors = {
     warningText: '#624108',
     danger: '#B5314F',
     dangerText: '#92253F',
+    dangerFill: '#92253F',
     focusRing: '#005FCC',
     overlay: 'rgba(0, 0, 0, 0.56)',
 };
@@ -310,7 +314,7 @@ export const themes: Record<ThemeMode, BloomTheme> = {
   highContrast: highContrastTheme,
 };
 
-// Compatibility aliases let existing screens adopt the light baseline
+// Compatibility aliases keep older screens aligned with the warm light theme
 // incrementally while shared components and the gallery use semantic tokens.
 export const colors = {
   background: lightTheme.colors.canvas,

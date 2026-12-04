@@ -693,6 +693,7 @@ export type Database = {
           growth_source_type: string | null
           id: string
           idempotency_key: string
+          offer_bonus_minutes: number
           user_id: string
           workout_session_id: string | null
         }
@@ -706,6 +707,7 @@ export type Database = {
           growth_source_type?: string | null
           id?: string
           idempotency_key: string
+          offer_bonus_minutes?: number
           user_id: string
           workout_session_id?: string | null
         }
@@ -719,6 +721,7 @@ export type Database = {
           growth_source_type?: string | null
           id?: string
           idempotency_key?: string
+          offer_bonus_minutes?: number
           user_id?: string
           workout_session_id?: string | null
         }
@@ -1288,6 +1291,8 @@ export type Database = {
           created_at: string
           id: string
           module_id: string
+          offer_bonus_minutes: number
+          offer_eligible: boolean
           profile_id: string
           requested_minutes: number
           reviewed_at: string | null
@@ -1301,6 +1306,8 @@ export type Database = {
           created_at?: string
           id?: string
           module_id: string
+          offer_bonus_minutes?: number
+          offer_eligible?: boolean
           profile_id: string
           requested_minutes: number
           reviewed_at?: string | null
@@ -1314,6 +1321,8 @@ export type Database = {
           created_at?: string
           id?: string
           module_id?: string
+          offer_bonus_minutes?: number
+          offer_eligible?: boolean
           profile_id?: string
           requested_minutes?: number
           reviewed_at?: string | null
@@ -3434,6 +3443,7 @@ export type Database = {
         Returns: undefined
       }
       bloom_is_competition_admin: { Args: never; Returns: boolean }
+      bloom_get_credit_reward_offer: { Args: never; Returns: Json }
       bloom_is_session_revoked: {
         Args: { p_session_id: string }
         Returns: boolean
@@ -3562,6 +3572,7 @@ export type Database = {
         Args: { p_approve: boolean; p_event_id: string }
         Returns: number
       }
+      bloom_set_credit_reward_offer: { Args: { p_enabled: boolean }; Returns: Json }
       bloom_revoke_device: { Args: { p_device_id: string }; Returns: Json }
       bloom_save_growth_memory: {
         Args: {

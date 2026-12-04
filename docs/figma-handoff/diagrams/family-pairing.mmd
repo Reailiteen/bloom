@@ -1,0 +1,14 @@
+flowchart TD
+ A[Family Space] --> B{Household exists?}
+ B -->|No| C[Create or join household]
+ B -->|Yes| D[Open child detail]
+ C --> E[Create child profile]
+ E --> D
+ D --> F[Create pairing/link code]
+ F --> G[Child enters code or links account]
+ G --> H{Valid?}
+ H -->|No| I[Ask guardian for new code]
+ H -->|Yes| J[Separate child session/profile]
+ J --> K[Assign modules and review permissions]
+ K --> L[Child Home with assigned modules]
+ L --> M[Parent retains separate profile/wallet]
